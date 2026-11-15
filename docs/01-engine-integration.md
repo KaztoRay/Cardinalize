@@ -25,7 +25,7 @@ outside the guard. So each engine is integrated under one of:
 | Engine | License | Runtime need | Model | Status |
 |--------|---------|--------------|-------|--------|
 | **PentestGPT** | MIT | Python + API key | A | ✅ **Wired** as a reasoning source |
-| CyberStrike | AGPL-3.0 | Bun | A/B | ⏳ SDK/MCP integration pending |
+| **CyberStrike** | AGPL-3.0 | Bun (+LLM key to run agent) | B | ✅ **Wired** via headless-server HTTP bridge (live-validated) |
 | strix | Apache-2.0 | **Docker** | B | ⛔ blocked here (no HW virtualization) |
 | pentagi | MIT | **Docker** | B | ⛔ blocked here (no HW virtualization) |
 | ARTEX | AGPL-3.0 | Go + Postgres (Docker) | A/B | ⛔ blocked here (Docker/Go) |
@@ -41,12 +41,33 @@ tests without PentestGPT installed or any API key (`tests/test_pentestgpt_adapte
 **Live use:** `pip install -e engines/PentestGPT` + an LLM key (e.g. `ANTHROPIC_API_KEY`).
 PentestGPT requires Python ≥ 3.12 (we run 3.12.8).
 
-### CyberStrike — ⏳ pending
-Ships as an interactive opentui **TUI** (`packages/cyberstrike`) with no headless/JSON
-CLI. The programmatic path is its **JS SDK** (`engines/CyberStrike/packages/sdk/js`)
-or its **MCP servers**, both needing `bun install` (Bun 1.4.4 is installed) and SDK
-wiring. Its 3-gate verification output maps cleanly onto Cardinalize `GateResult`s —
-a good fit once the SDK bridge is built.
+### CyberStrike — ✅ wired (headless server, Model B)
+CyberStrike (an opencode fork) ships a headless HTTP server via `cyberstrike serve`.
+Cardinalize drives it directly over HTTP from Python — no TS/Bun bridge needed:
+`cardinalize/engines/cyberstrike_server.py` manages the `bun ... serve` subprocess and
+calls its REST API; `cyberstrike_adapter.py` runs the Model-B flow.
+
+**Live-validated on this host** (server actually started and answered):
+- `bun install` succeeded; `cyberstrike serve` boots (needs `CYBERSTRIKE_SERVER_PASSWORD`,
+  `NODE_ENV=production`, `--conditions=browser`), migrates its sqlite (incl. a rich
+  vulnerability schema), and listens on `127.0.0.1:4096`.
+- Confirmed endpoints: `GET /global/health`, `GET /agent` (31 agents incl. `cyberstrike`,
+  `wstg-agent` + 12 WSTG sub-agents + RE agents), `GET /config/providers`,
+  `POST /session` (creates `ses_...`), `POST /session/{id}/prompt`, `GET /session/{id}/message`.
+- The Python bridge was exercised live against the running server (health/agents/session).
+
+**Still needs for a full vuln run:** a configured LLM provider (API key) on the server —
+`POST .../prompt` requires `{model:{providerID,modelID}, agent, parts}`. Without a provider
+the adapter degrades (`EngineNotWired`). The exact shape of the agent's vulnerability
+output (parsed in `_extract_hypotheses`) is finalized from one live run; every extracted
+item is `UNVERIFIED` and must pass Cardinalize's verifier before it is reportable.
+
+Run the server manually:
+```bash
+cd engines/CyberStrike
+NODE_ENV=production CYBERSTRIKE_SERVER_PASSWORD=... \
+  bun run --cwd packages/cyberstrike --conditions=browser src/index.ts serve --port 4096
+```
 
 ### strix / pentagi / ARTEX — ⛔ blocked on this host
 All need Docker to run (strix sandbox; pentagi & ARTEX compose stacks). This host
