@@ -21,3 +21,6 @@ build/
 # Secrets / local config
 .env
 *.local.yaml
+
+# macOS
+.DS_Store

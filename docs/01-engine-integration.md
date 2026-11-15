@@ -26,9 +26,9 @@ outside the guard. So each engine is integrated under one of:
 |--------|---------|--------------|-------|--------|
 | **PentestGPT** | MIT | Python + API key | A | ✅ **Wired** as a reasoning source |
 | **CyberStrike** | AGPL-3.0 | Bun (+LLM key to run agent) | B | ✅ **Wired** via headless-server HTTP bridge (live-validated) |
-| strix | Apache-2.0 | **Docker** | B | ⛔ blocked here (no HW virtualization) |
-| pentagi | MIT | **Docker** | B | ⛔ blocked here (no HW virtualization) |
-| ARTEX | AGPL-3.0 | Go + Postgres (Docker) | A/B | ⛔ blocked here (Docker/Go) |
+| **strix** | Apache-2.0 | **Docker** | B | ✅ **Wired** (CLI/SARIF, grounded; runs on the Kali Docker host) |
+| **pentagi** | MIT | **Docker** | B | ✅ **Wired** (GraphQL, grounded; runs on the Kali Docker host) |
+| **ARTEX** | AGPL-3.0 | Go + Postgres (Docker) | A/B | ✅ **Wired** (REST, grounded; also the GUI shell — see docs/02) |
 
 ### PentestGPT — ✅ wired (reasoning source, Model A)
 `cardinalize/engines/pentestgpt_adapter.py` drives PentestGPT-legacy's `pentestGPT`
@@ -69,9 +69,39 @@ NODE_ENV=production CYBERSTRIKE_SERVER_PASSWORD=... \
   bun run --cwd packages/cyberstrike --conditions=browser src/index.ts serve --port 4096
 ```
 
-### strix / pentagi / ARTEX — ⛔ blocked on this host
-All need Docker to run (strix sandbox; pentagi & ARTEX compose stacks). This host
-reports `HypervisorPresent=False` — hardware virtualization is not exposed, so Docker
-Desktop cannot run. Unblock by enabling nested virtualization on the hypervisor, or
-run these on a build machine with Docker. ARTEX could alternatively be built as a Go
-binary (+Postgres) without Docker if a Go toolchain is added.
+### strix — ✅ wired (Model B, Docker sandbox)
+`cardinalize/engines/strix_adapter.py` + `strix_runner.py` drive the `strix` CLI
+(`strix --target <t> --non-interactive`). Grounded in usestrix/strix v1.7.1: runs in a
+fresh working dir and reads back `strix_runs/<run>/vulnerabilities.json`
+(`id,title,description,severity,cvss,cwe,cve,evidence`) plus the `findings.sarif`
+sidecar. Every item becomes an **UNVERIFIED** hypothesis; strix's `evidence` string is
+attached as a `POC_RESULT` artifact. The runner executes locally (strix on PATH) **or**
+on a remote Docker host over SSH (`STRIX_SSH=user@host`), so the core can run off the
+Docker host. Needs Docker + `STRIX_LLM` + a provider key at run time.
+
+### pentagi — ✅ wired (Model B, GraphQL)
+`cardinalize/engines/pentagi_adapter.py` + `pentagi_client.py` drive Pentagi's GraphQL
+API. Grounded in vxcontrol/pentagi: `POST {base}/api/v1/auth/login` → JWT; `createFlow(
+modelProvider, input)` → poll `flow(id)`/`tasks(id)` to a terminal `StatusType`
+(`finished|failed`). Pentagi emits a narrative task tree (`Task.result`), so each
+completed task's result is surfaced as one UNVERIFIED hypothesis + a NOTE evidence
+artifact. Config: `PENTAGI_URL`, `PENTAGI_API_TOKEN` or `PENTAGI_EMAIL`/`PENTAGI_PASSWORD`,
+`PENTAGI_PROVIDER`.
+
+### ARTEX — ✅ wired (Model A/B, REST) — also the GUI shell
+`cardinalize/engines/artex_adapter.py` + `artex_client.py` drive ARTEX's REST API.
+Grounded in KaztoRay/artex-ko-plus: `POST /api/auth/login {username,password}` → JWT;
+`POST /api/tasks {description,goal,name}`; pins the admitted target into ARTEX's own
+scope guard (`POST /api/tasks/{id}/scope`); `POST /api/tasks/{id}/control {action:start}`;
+imports `GET /api/exploration/findings` (`id,name,severity,status,summary,evidence`).
+ARTEX's self-grading is **not** trusted — every finding is imported UNVERIFIED and
+re-verified; its defensive artifacts (`/defense`: Sigma/Suricata/ATT&CK) are captured as
+evidence. Config: `ARTEX_API_URL`, `ARTEX_TOKEN` or `ARTEX_PASSWORD`. ARTEX is also the
+Cardinalize GUI shell (Go binary + embedded Next.js), rebranded Cardinalize.
+
+### Running the Docker-dependent engines
+strix, pentagi and ARTEX need Docker. The local macOS host has no hardware
+virtualization, so they run on a dedicated **Kali Linux Docker host** (reached over
+SSH); the Cardinalize core connects to them via the env vars above (or `STRIX_SSH` for
+strix). All adapters ship with dependency-injected clients and unit tests, so they build
+and test without any engine, Docker or API key present.
