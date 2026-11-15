@@ -1,8 +1,10 @@
 # Upstream engines are fetched locally, not vendored (run scripts/setup-engines).
-engines/
+# NOTE: anchored with a leading slash so it only ignores the TOP-LEVEL engines/
+# directory, not the cardinalize/engines/ adapter package.
+/engines/
 
 # Engagement run artifacts (audit logs, evidence, reports) — may contain sensitive data.
-runs/
+/runs/
 
 # Python
 __pycache__/
