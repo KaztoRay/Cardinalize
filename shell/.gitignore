@@ -1,0 +1,9 @@
+# Build artifacts for the ARTEX-based GUI shell (regenerated per docs/02-gui-shell.md).
+artex/web/node_modules/
+artex/web/out/
+artex/web/.next/
+artex/web/next-env.d.ts
+artex/server/webui/dist/
+artex/dist/
+artex/data/
+*.log

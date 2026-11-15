@@ -55,7 +55,9 @@ class ArtexClient:
             base_url or os.environ.get("ARTEX_API_URL") or "http://127.0.0.1:8787"
         ).rstrip("/")
         self.token = token or os.environ.get("ARTEX_TOKEN")
-        self.username = username or os.environ.get("ARTEX_USERNAME") or "artex"
+        # ARTEX is single-user; Cardinalize sets the operator login to "CARDINAL"
+        # (backend auth.go + the web UI's api.login). Override with ARTEX_USERNAME.
+        self.username = username or os.environ.get("ARTEX_USERNAME") or "CARDINAL"
         self.password = password or os.environ.get("ARTEX_PASSWORD")
         self.timeout = timeout
         self._client: Any | None = None
