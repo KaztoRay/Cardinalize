@@ -1,12 +1,12 @@
 // ARTEX domain model — types used across the UI.
-// Derived from the functional spec (section 7: 关键数据形状).
+// Derived from the functional spec (section 7: 핵심 데이터 형태).
 
 export type TaskStatus = "created" | "queued" | "running" | "paused" | "done" | "failed" | "timeout";
 export type EngineMode = "exploring" | "paused" | "stalled" | "idle";
 
 export interface Task {
   id: string;
-  name?: string; // 可选任务名称;空/缺省=未命名,展示时回退到描述
+  name?: string; // 선택적 작업 이름;빈 값/기본값=이름 없음, 표시 시 설명으로 폴백
   category_id?: number;
   category_name?: string;
   pinned?: boolean;
@@ -23,7 +23,7 @@ export interface Task {
   queued?: boolean;
   active?: boolean;
   in_flight?: number;
-  findings?: { critical: number; high: number; medium: number; low: number }; // 已登记漏洞数(按严重度分档)
+  findings?: { critical: number; high: number; medium: number; low: number }; // 등록된 취약점 수(심각도별 구분)
   last_activity?: string;
   stalled?: boolean;
   goals_total?: number;
@@ -38,7 +38,7 @@ export interface Task {
   source_task_ids?: string[]; // directly related tasks inherited as read-only context
   archive_blocked_by_task_id?: string; // live direct dependent that must be archived first
   company_ids?: number[]; // associated company scopes; current company assets join the task at creation
-  coverage_enabled?: boolean; // 资产覆盖度功能开关(创建时定,默认开)；false=不计算/不展示覆盖度
+  coverage_enabled?: boolean; // 자산 커버리지 기능 스위치(생성 시 결정, 기본 켜짐))；false=커버리지 미계산/미표시
 }
 
 export interface TaskCategory {
@@ -54,8 +54,8 @@ export interface TaskTemplate {
   name: string;
   description: string;
   goal: string;
-  category_id?: number | null; // 预设分类；null/缺省=无
-  intercept_rules?: AssetInterceptRuleInput[]; // 预设的任务级拦截/允许规则
+  category_id?: number | null; // 사전 설정 분류; null/기본값=없음
+  intercept_rules?: AssetInterceptRuleInput[]; // 사전 설정된 태스크 레벨 차단/허용 규칙
   created_at: string;
   updated_at: string;
 }
@@ -169,7 +169,7 @@ export interface AssetNode {
   name: string;
   key: string; // nkey
   value?: string;
-  company_id?: string; // 归属公司资产 id；空=未归属
+  company_id?: string; // 귀속 회사 자산 id; 빈 값=미귀속
   state: NodeState;
   confidence: number; // 0..1
   attrs?: Record<string, unknown>;
@@ -284,8 +284,8 @@ export interface TaskAssetScopeMutation {
 }
 
 // ---- Asset coverage graph (per task) ----
-// 力导向「资产覆盖图」的一个节点。key 唯一：资产="a:<id>"、公司="c:<id>"、
-// 无资产行的根域名="r:<domain>"。in_scope=false 的是仅用于连线的灰色上下文节点。
+// 포스 디렉티드 '자산 커버리지 그래프'의 한 노드. key 유일: 자산="a:<id>"、회사="c:<id>"、
+// 자산 행이 없는 루트 도메인="r:<domain>"。in_scope=false 은 연결선용으로만 쓰이는 회색 컨텍스트 노드。
 export interface CoverageGraphNode {
   key: string;
   kind: "company" | "root_domain" | "subdomain" | "ip" | "service" | "app" | "endpoint";
@@ -315,7 +315,7 @@ export interface CoverageGraphData {
   edges: CoverageGraphEdge[];
 }
 
-// 某资产在本任务探索图里关联到的意图/事实/发现（覆盖图节点抽屉用）。
+// 특정 자산이 본 작업 탐색 그래프에서 연결된 의도/사실/발견(커버리지 그래프 노드 드로어용）。
 export interface CoverageAssetRef {
   id: number;
   kind: string;
@@ -350,13 +350,13 @@ export interface WorkspaceFile {
   content?: string;
 }
 
-// 任务测试范围的一条（覆盖度分母 + 授权边界）。
+// 태스크 테스트 범위의 한 항목(커버리지 분모 + 인가 경계）。
 export interface TaskScopeRow {
   id: number;
   task_id: number;
   kind: "company" | "root_domain" | "subdomain" | "ip" | "cidr" | "icp" | "keyword";
   company_id?: number;
-  company_name?: string; // 后端 JOIN companies 解析，仅 kind=company 有值
+  company_name?: string; // 백엔드가 JOIN companies 로 해석, 다만 kind=company 값 있음
   domain?: string;
   net?: string;
   value?: string;
@@ -366,14 +366,14 @@ export interface TaskScopeRow {
 
 export type CompanyScopeKind = "domain" | "ip" | "cidr" | "icp" | "keyword";
 
-// 新增企业时提交的结构化资产范围规则。
+// 기업 추가 시 제출하는 구조화된 자산 범위 규칙。
 export interface CompanyScopeRule {
   kind: CompanyScopeKind;
   value: string;
 }
 
-// 资产范围写入的结果。errors 是本次提交里不合法的行；warnings 是与本次提交无关、
-// 但会让归属结果不符合预期的既有数据问题（如 ip 字段存了主机名的资产）。
+// 자산 범위 기록 결과. errors는 이번 제출의 유효하지 않은 행; warnings는 이번 제출과 무관、
+// 다만 귀속 결과가 예상과 다른 기존 데이터 문제를 유발(예: ip 필드에 호스트명이 저장된 자산)）。
 export interface CompanyScopeMutation {
   added: number;
   skipped: number;
@@ -382,23 +382,23 @@ export interface CompanyScopeMutation {
   warnings?: string[];
 }
 
-// 公司资产范围规则的一条（归属唯一真值来源）。
+// 회사 자산 범위 규칙의 한 항목(귀속의 단일 진실 공급원）。
 export interface ScopeRow {
   id: number;
   company_id: number;
   kind: CompanyScopeKind;
-  domain?: string; // kind=domain 时有值
-  net?: string; // kind=ip|cidr 时有值
-  value?: string; // kind=icp|keyword 时可能由后端直接返回
-  raw: string; // 原始用户输入，用于显示和回填
+  domain?: string; // kind=domain 일 때 값 있음
+  net?: string; // kind=ip|cidr 일 때 값 있음
+  value?: string; // kind=icp|keyword 일 때 백엔드가 직접 반환할 수 있음
+  raw: string; // 원본 사용자 입력, 표시 및 되채움용
   reason?: string;
 }
 
-// 企业：type=company 的资产节点 + 图标 + 资产计数 + 资产范围规则。
+// 기업：type=company 의 자산 노드 + 아이콘 + 자산 카운트 + 자산 범위 규칙。
 export interface Company {
   id: number;
   name: string;
-  logo?: string; // 远程图标 URL；空则前端用名称首字母
+  logo?: string; // 원격 아이콘 URL; 비어 있으면 프런트엔드가 이름 첫 글자 사용
   asset_count: number;
   scope?: ScopeRow[];
 }
@@ -421,11 +421,11 @@ export interface TaskNode {
   ts: string;
   source_task_id?: string;
   inherited?: boolean;
-  delete_reason?: string; // 意图假删除(state='deleted')时的删除原因
+  delete_reason?: string; // 의도 소프트 삭제(state='deleted')시의 삭제 사유
 }
 
-// 播报板一页:按创建顺序分页的节点 + 这一页涉及的边 + 边另一端的节点(refs,按 id 索引),
-// 这样每条播报都能说清「从哪来、产出了什么」,而不用把整张图拉下来。
+// 브로드캐스트 보드 한 페이지: 생성 순서로 페이징된 노드 + 이 페이지가 관련된 엣지 + 엣지 반대편 노드(refs, id로 인덱싱),
+// 이렇게 하면 각 알림이 '어디서 왔고 무엇을 산출했는지'를 명확히 전달하여 전체 그래프를 가져올 필요 없음。
 export interface ExplorationNodePage {
   items: TaskNode[];
   total: number;
@@ -433,7 +433,7 @@ export interface ExplorationNodePage {
   size: number;
   edges: Edge[];
   refs: Record<string, TaskNode>;
-  // 节点 id → 该节点锚定的资产(播报板展开时顺带展示,含本页节点与其邻居)。
+  // 노드 id → 해당 노드가 앵커링한 자산(브로드캐스트 보드 펼침 시 함께 표시, 현재 페이지 노드와 그 이웃 포함)。
   assets: Record<string, FindingAsset[]>;
 }
 
@@ -446,7 +446,7 @@ export interface ExplorationNodeQuery {
   order?: "asc" | "desc";
 }
 
-// 目标管理卡片用的目标(后端已把 payload 拆成 text/vulnclass)。
+// 목표 관리 카드에 쓰는 목표(백엔드가 이미 payload를 분해함 text/vulnclass)。
 export interface TaskGoal {
   id: string;
   text: string;
@@ -456,7 +456,7 @@ export interface TaskGoal {
   ts: string;
 }
 
-// 约束管理卡片用的操作约束(allow=允许 / deny=禁止)。
+// 제약 관리 카드에서 쓰는 작업 제약(allow=허용 / deny=금지)。
 export type ConstraintKind = "allow" | "deny";
 export interface TaskConstraint {
   id: string;
@@ -469,7 +469,7 @@ export interface TaskConstraint {
 // ---- Findings ----
 export type Severity = "critical" | "high" | "medium" | "low";
 
-// 漏洞处置状态:待处理 / 处理中 / 已确认 / 已处理 / 已修复 / 误报 / 忽略 / 重复 / 风险接受。
+// 취약점 처리 상태: 대기 / 처리 중 / 확인됨 / 처리됨 / 수정됨 / 오탐 / 무시 / 중복 / 위험 수용。
 export type FindingStatus =
   | "pending"
   | "in_progress"
@@ -481,7 +481,7 @@ export type FindingStatus =
   | "duplicate"
   | "risk_accepted";
 
-// FindingAsset 是一个漏洞绑定的资产(已在后端预渲染 label)。
+// FindingAsset 한 취약점에 바인딩된 자산(백엔드에서 사전 렌더링됨 label)。
 export interface FindingAsset {
   id: string;
   type: string;
@@ -494,14 +494,14 @@ export interface Finding {
   report_evidence_version?: number;
   report_stale?: boolean;
   id: string;
-  finding_id?: string; // 独立 findings 表的行 id,状态更新的句柄(任务内旧节点可能缺失)
+  finding_id?: string; // 독립 findings 테이블의 행 id, 상태 업데이트 핸들(작업 내 구 노드는 없을 수 있음)
   vulnclass: string;
-  name?: string; // 漏洞名称;为空时展示回退到 vulnclass
+  name?: string; // 취약점 이름;비어 있을 때 다음으로 폴백 표시 vulnclass
   severity: Severity;
   status: FindingStatus;
   summary: string;
   evidence: string;
-  report?: string; // 详细报告(Markdown);仅详情接口返回,列表为空
+  report?: string; // 상세 리포트(Markdown);상세 인터페이스만 반환, 목록은 비어 있음
   intent_id?: string;
   param_id?: string;
   task_id?: string;
@@ -512,7 +512,7 @@ export interface Finding {
   ts: string;
 }
 
-// FindingsPage 是发现列表的服务端分页响应。
+// FindingsPage 발견 목록의 서버 측 페이지네이션 응답。
 export interface FindingsPage {
   items: Finding[];
   total: number;
@@ -522,7 +522,7 @@ export interface FindingsPage {
 
 export interface FindingGroup {
   task_id: string | number | null;
-  task_name?: string; // 可选任务名称;空/缺省=未命名
+  task_name?: string; // 선택적 작업 이름;빈 값/기본값=이름 없음
   task_description: string;
   task_status: string;
   count: number;
@@ -548,7 +548,7 @@ export interface FindingDeepenResponse {
   queued: boolean;
 }
 
-// FindingStats 是发现全表聚合(统计卡 + 漏洞类型下拉),服务端计算,不受分页影响。
+// FindingStats 발견 전체 테이블 집계(통계 카드 + 취약점 유형 드롭다운), 서버에서 계산, 페이지네이션 영향 없음。
 export interface FindingStats {
   total: number;
   pending: number;
@@ -560,34 +560,34 @@ export interface FindingStats {
   tasks: FindingTaskOption[];
 }
 
-// FindingTaskOption 是发现页「按任务」筛选下拉的一项:有漏洞的任务(描述为空表示任务已删除,
-// 前端回退展示 id)及其漏洞条数。
+// FindingTaskOption 발견 페이지 「태스크별」 필터 드롭다운의 한 항목: 취약점이 있는 태스크(설명이 비면 태스크 삭제됨을 의미,
+// 프론트엔드가 id 로 폴백 표시)와 그 취약점 건수。
 export interface FindingTaskOption {
   id: string | number;
-  name?: string; // 可选任务名称;空/缺省=未命名
+  name?: string; // 선택적 작업 이름;빈 값/기본값=이름 없음
   description: string;
   count: number;
 }
 
-// FindingQuery 是发现列表分页/筛选/排序参数。
+// FindingQuery 발견 목록의 페이지/필터/정렬 파라미터。
 export interface FindingQuery {
   page: number;
   pageSize: number;
   severity?: "all" | Severity;
   status?: "all" | FindingStatus;
   vulnclass?: string;
-  task?: string; // 任务 id;"all"/空 = 不按任务筛选
+  task?: string; // 작업 id;"all"/비어 있음 = 작업 기준으로 필터링 안 함
   query?: string;
   sort?: "severity" | "time";
-  // 资产树节点 key;选中一个节点 = 选中它的整棵子树。空 = 不按资产筛选。
+  // 자산 트리 노드 key;노드 하나 선택 = 그것의 전체 서브트리 선택. 비움 = 자산 기준으로 필터링하지 않음。
   assetScope?: string;
 }
 
-// ---- Findings by asset (资产视图) ----
+// ---- Findings by asset (자산 뷰) ----
 export type FindingAssetKind = "company" | "root_domain" | "subdomain" | "ip" | "service" | "app" | "endpoint" | "none";
 
-// FindingAssetNode 是资产树的一个节点。key 形如 a:<id>(资产)、c:<id>(企业)、
-// r:<domain>(库里没有资产行的根域名)、__none__(未关联资产)。
+// FindingAssetNode 자산 트리의 한 노드. key 형식은 a:<id>(자산)、c:<id>(기업)、
+// r:<domain>(DB 에 자산 행이 없는 루트 도메인)、__none__(연결된 자산 없음)。
 export interface FindingAssetNode {
   key: string;
   parent?: string;
@@ -595,8 +595,8 @@ export interface FindingAssetNode {
   label: string;
   asset_id?: number;
   company_id?: number;
-  self: number; // 直接挂在该资产上的发现数
-  total: number; // 含子孙、按发现去重
+  self: number; // 해당 자산에 직접 연결된 발견 수
+  total: number; // 자손 포함, 발견 기준 중복 제거
   critical: number;
   high: number;
   medium: number;
@@ -611,7 +611,7 @@ export interface FindingAssetTree {
   dropped_kinds?: string[];
 }
 
-// FINDING_UNASSIGNED_ASSET 与后端 db.FindingUnassignedAsset 对应。
+// FINDING_UNASSIGNED_ASSET 백엔드 db.FindingUnassignedAsset에 대응。
 export const FINDING_UNASSIGNED_ASSET = "__none__";
 
 // ---- Activity / sessions ----
@@ -629,12 +629,12 @@ export type ActivityKind =
   | "llm_failover" // task-level provider switch / chain exhaustion audit event
   | "intercept_request"; // user-approval request from the intercept layer
 
-// ChatAttachment 是一次上传的文件:path 相对该会话/任务工作目录(即 agent 的 CWD)。
+// ChatAttachment 한 번 업로드된 파일: path는 해당 세션/작업 작업 디렉터리 기준 상대 경로(즉 agent의 CWD)。
 export interface ChatAttachment {
   name: string;
   path: string;
   size: number;
-  abs?: string; // 绝对路径(scope=staging 暂存上传时返回;建任务前把它写进描述)
+  abs?: string; // 절대 경로(scope=staging 임시 저장 업로드 시 반환;작업 생성 전에 설명에 기입)
 }
 
 export interface Activity {
@@ -691,24 +691,24 @@ export interface TaskLLMResolutions {
   worker: TaskLLMResolution;
 }
 
-// ---- Agent triggers (P3 调度，仅自定义 agent) ----
+// ---- Agent triggers (P3 스케줄링, 커스텀만 agent) ----
 export interface AgentTrigger {
   id: number;
   agent_key: string;
   enabled: boolean;
-  interval_sec: number; // 定时:每 N 秒(0=不定时)
-  on_finding: boolean; // 任意任务发现 finding 时触发
-  on_goal_met: boolean; // 任意任务达成目标时触发
-  on_task_timeout: boolean; // 任意任务超时时触发
-  on_tool_call: boolean; // 选中工具被调用(执行完成)时触发
-  on_task_create: boolean; // 任意任务被创建时触发
-  interval_message: string; // 各触发条件的独立用户消息
+  interval_sec: number; // 예약: N 초마다(0=비정기)
+  on_finding: boolean; // 임의 작업에서 finding 발견 시 트리거
+  on_goal_met: boolean; // 임의의 작업이 목표를 달성하면 트리거
+  on_task_timeout: boolean; // 임의 태스크 타임아웃 시 트리거
+  on_tool_call: boolean; // 선택된 도구가 호출(실행 완료)될 때 트리거
+  on_task_create: boolean; // 임의의 작업이 생성될 때 트리거
+  interval_message: string; // 각 트리거 조건의 독립적인 사용자 메시지
   finding_message: string;
   goal_message: string;
   task_timeout_message: string;
   tool_call_message: string;
   task_create_message: string;
-  tool_names: string[]; // on_tool_call 选中的工具 key(至少一个)
+  tool_names: string[]; // on_tool_call 선택된 도구 key(최소 하나)
   last_fire?: string;
 }
 
@@ -794,7 +794,7 @@ export interface BatchControlItem {
   error?: string;
 }
 
-// 批量改分类的逐任务结果。失败只可能是任务已被删除，分类本身的写入是原子的。
+// 일괄 분류 변경의 작업별 결과. 실패는 작업이 이미 삭제된 경우뿐이며, 분류 자체의 쓰기는 원자적임。
 export interface BatchCategoryItem {
   id: string;
   ok: boolean;
@@ -910,8 +910,8 @@ export interface TrafficHost {
 // ---- App settings (runtime toggles) ----
 export interface Settings {
   traffic_capture: boolean;
-  agent_traffic_binding: boolean; // Agent 自动绑定流量证据，默认关闭；不影响人工绑定
-  llm_record: boolean; // LLM 录制开关（默认关）；关闭时不记录任何 LLM 调用
+  agent_traffic_binding: boolean; // Agent 트래픽 증거 자동 바인딩, 기본 꺼짐; 수동 바인딩에는 영향 없음
+  llm_record: boolean; // LLM 녹화 스위치(기본 꺼짐); 끄면 어떤 LLM 호출도 기록 안 함
   // Web search. brave_key_set / tavily_key_set reflect whether a key is stored
   // (the values are never returned). On PUT, send the corresponding field to set/clear.
   web_search_enabled: boolean;
@@ -921,49 +921,49 @@ export interface Settings {
   // write-only: only sent on PUT to store/clear the key.
   brave_search_api_key?: string;
   tavily_search_api_key?: string;
-  // 独立出口代理(http/https/socks5)，用于访问搜索端点；与记录流量的 MITM 代理无关。空=直连。
+  // 독립 아웃바운드 프록시(http/https/socks5), 검색 엔드포인트 접근용; 트래픽을 기록하는 MITM 프록시와 무관. 빈 값=직접 연결。
   web_search_proxy?: string;
-  // 全局出口代理(http/https/socks5，可带 user:pass)，所有目标流量走它。开启流量捕获时作为
-  // MITM 上游；关闭捕获时直接注入 agent 的 bash/WebFetch。空=直连。
+  // 전역 아웃바운드 프록시(http/https/socks5, user:pass 가능), 모든 대상 트래픽이 이를 경유. 트래픽 캡처 활성화 시 역할
+  // MITM 상위; 캡처를 끌 때 agent의 bash/WebFetch에 직접 주입. 빈 값=직접 연결。
   global_proxy?: string;
-  python_interpreter?: string; // 自定义脚本工具的 python 解释器路径(空=运行时检测)
-  workers?: number; // 并发工作 agent 数(默认3)；对之后启动的任务生效
-  // 任务并发上限:同时「运行中」的任务数上限。关闭=不限;开启后新建任务超限则排队,有空位自动启动。
-  task_concurrency_enabled?: boolean; // 默认 false
-  task_concurrency_limit?: number; // 开启后默认 5
-  // LLM 轮询(故障转移)。默认关；开启后「未指定模型」的 agent 在当前配置不可用
-  // （余额不足/key 失效/限流/服务异常）时自动切到下一个配置。
-  llm_pool_enabled?: boolean; // 默认 false
-  // 绑定了指定配置的 agent/任务失败时是否也回落到轮询链。默认 false = 绑定即独占。
+  python_interpreter?: string; // 커스텀 스크립트 도구의 python 인터프리터 경로(비면=런타임 감지)
+  workers?: number; // 동시 작업 agent 수(기본값 3); 이후 시작되는 작업에 적용
+  // 작업 동시 실행 상한: 동시에 '실행 중'인 작업 수 상한. 끄기=제한 없음;활성화 시 신규 태스크가 상한을 초과하면 대기열에 넣고, 빈 자리가 생기면 자동 시작。
+  task_concurrency_enabled?: boolean; // 기본값 false
+  task_concurrency_limit?: number; // 켠 후 기본 5
+  // LLM 폴링(페일오버). 기본 꺼짐; 켜면 「모델 미지정」 agent 가 현재 구성에서 사용 불가
+  // （잔액 부족/key 무효/레이트 리밋/서비스 이상 시 자동으로 다음 설정으로 전환。
+  llm_pool_enabled?: boolean; // 기본값 false
+  // 지정 설정이 바인딩된 agent/작업 실패 시 폴링 체인으로 폴백할지 여부. 기본값 false = 바인딩 시 전용。
   llm_pool_bind_fallback?: boolean;
-  // 操作约束注入范围(默认都开):把任务的 allow/deny 约束拼进对应 agent 的系统提示。
+  // 작업 제약 주입 범위(기본값 모두 켜짐): 작업의 allow/deny 제약을 해당 agent의 시스템 프롬프트에 결합。
   constraints_inject_planner?: boolean;
   constraints_inject_worker?: boolean;
-  // 实验功能:noa 模型驱动上下文压缩(默认关)。开启后平台接入的四类 agent(planner/
-  // worker/主 agent/对话)由 noa 接管上下文压缩,取代内置 compaction;每 run 读一次,对
-  // 之后启动的 run 生效。
+  // 실험 기능: noa 모델 기반 컨텍스트 압축(기본 꺼짐). 켜면 플랫폼에 연결된 네 종류 agent(planner/
+  // worker/메인 agent/대화)의 컨텍스트 압축을 noa 가 맡아 내장 기능을 대체 compaction;run 마다 한 번 읽음, 에 대해
+  // 이후 시작되는 run 에 적용。
   noa_compaction?: boolean;
-  // ---- 漏洞 IM 推送（渠道本身是独立资源，见 /api/notify/*，这里只有三项全局配置）----
-  notify_enabled?: boolean; // 推送总开关，默认开；用于维护期一键止血
-  notify_public_base_url?: string; // 漏洞详情回链的外部访问地址；空=消息不带回链
-  notify_digest_interval_min?: number; // 汇总模式周期（分钟），默认 30
+  // ---- 취약점 IM 푸시(채널 자체는 독립 리소스, 참조 /api/notify/*，여기에는 세 가지 전역 설정만 있음）----
+  notify_enabled?: boolean; // 푸시 마스터 스위치, 기본 켜짐; 유지보수 기간에 원클릭 긴급 차단용
+  notify_public_base_url?: string; // 취약점 상세 백링크의 외부 접근 주소; 비움=메시지에 역링크 미포함
+  notify_digest_interval_min?: number; // 요약 모드 주기(분), 기본값 30
 }
 
-// ---- 漏洞 IM 推送 ----
+// ---- 취약점 IM 푸시 ----
 
-// NotificationFilter 是渠道的过滤条件，字段全部可选，缺省即不过滤。
-// 后端对所有字段都不加校验：配置畸形时按「命中」处理（宁可多推不可漏推）。
+// NotificationFilter 채널의 필터 조건, 필드는 모두 선택적이며, 생략 시 필터링 안 함。
+// 백엔드는 모든 필드에 검증을 하지 않음: 설정이 비정상이면 「적중」으로 처리(과다 전송이 누락보다 나음）。
 export interface NotificationFilter {
   min_severity?: string; // "" | low | medium | high | critical
-  task_ids?: number[]; // 空=不限；非空则要求与漏洞所属任务有交集
-  asset_ids?: number[]; // 空=不限；非空则要求与漏洞锚定资产有交集
-  vulnclass_include?: string[]; // 空=全收；非空则要求漏洞类型命中任一关键词（大小写不敏感子串）
-  vulnclass_exclude?: string[]; // 命中任一关键词即排除（排除优先于包含）
-  on_status_change?: boolean; // 是否也接收漏洞处置状态变更事件
+  task_ids?: number[]; // 비어 있음=제한 없음; 비어 있지 않으면 취약점이 속한 작업과 교집합 필요
+  asset_ids?: number[]; // 비어 있음=제한 없음; 비어있지 않으면 취약점 앵커 자산과 교집합 요구
+  vulnclass_include?: string[]; // 비어 있음=전부 수신; 비어 있지 않으면 취약점 유형이 키워드 중 하나와 일치해야 함(대소문자 무시 부분 문자열）
+  vulnclass_exclude?: string[]; // 키워드 중 하나라도 일치하면 제외(제외가 포함보다 우선）
+  on_status_change?: boolean; // 취약점 처리 상태 변경 이벤트도 수신할지 여부
 }
 
-// NotificationChannel 是一个渠道实例。config 的字段随 kind 而异，
-// 且凭据字段在读取时被替换成 "__masked__" 开头的掩码值——原样回传即表示「不改」。
+// NotificationChannel 하나의 채널 인스턴스. config의 필드는 kind에 따라 다름，
+// 그리고 자격증명 필드는 읽을 때 ...로 대체됨 "__masked__" 로 시작하는 마스킹 값——그대로 반환하면 「변경 안 함」을 의미」。
 export interface NotificationChannel {
   id: number;
   name: string;
@@ -975,12 +975,12 @@ export interface NotificationChannel {
   rate_per_min: number;
   created_at: string;
   updated_at: string;
-  // secret_keys 由后端按渠道类型给出，前端据此渲染密码框与「留空即不改」提示，
-  // 不硬编码任何渠道知识。
+  // secret_keys 백엔드가 채널 유형별로 제공, 프런트엔드가 이에 따라 비밀번호 입력창과 「비워두면 변경 안 함」 안내 렌더링，
+  // 어떤 채널 지식도 하드코딩하지 않음。
   secret_keys: string[];
 }
 
-// NotificationKind 是 /api/notify/meta 返回的渠道类型元数据。
+// NotificationKind /api/notify/meta가 반환하는 채널 유형 메타데이터。
 export interface NotificationKind {
   kind: string;
   default_rate_per_min: number;
@@ -1003,7 +1003,7 @@ export interface NotificationMeta {
   };
 }
 
-// NotificationDelivery 是一条投递记录，用于投递历史与失败重发。
+// NotificationDelivery 하나의 전송 기록, 전송 이력 및 실패 재전송에 사용。
 export interface NotificationDelivery {
   id: number;
   finding_id: string;
@@ -1059,72 +1059,72 @@ export interface LLMProfile {
   rate_per_second: number;
   rate_per_minute: number;
   context_window_k?: number;
-  // 思考开关(thinking.type): ""=不发送(默认) | "disabled"=关闭 | "enabled"=开启
+  // 사고(thinking) 스위치(thinking.type): ""=전송 안 함(기본값) | "disabled"=끄기 | "enabled"=활성화
   thinking_type?: string;
-  // 思考强度: ""=不发送(默认) | "low"/"medium"/"high"/"xhigh"/"max"
+  // 사고 강도: ""=전송 안 함(기본값) | "low"/"medium"/"high"/"xhigh"/"max"
   reasoning_effort?: string;
   // OpenAI Responses API access_programs.cyber. Empty = omit the field.
   cyber_access_program?: "" | "standard" | "daybreak_blue" | "daybreak_red";
   is_default: boolean;
-  // 轮询顺位：越大越先被选中。激活配置恒为链首，与本值无关。
+  // 폴링 순위: 클수록 먼저 선택됨. 활성 구성은 항상 체인 맨 앞이며 이 값과 무관。
   priority?: number;
-  // true = 不作为故障转移目标（仍可被 agent/任务显式绑定使用）。
+  // true = 페일오버 대상으로 삼지 않음(여전히 agent/작업이 명시적으로 바인딩하여 사용 가능）。
   pool_exclude?: boolean;
-  // true（默认）= 流式(SSE) | false = 真·非流式(stream:false，一次性返回)。
+  // true（기본값）= 스트리밍(SSE) | false = 참·비스트리밍(stream:false, 한 번에 반환)。
   streaming?: boolean;
-  // 单次回复的输出上限(token)。0 = 不发送该字段，由服务端默认值决定。
-  // 注意与 context_window_k 区分：后者是模型总容量，只在本地用于压缩阈值。
+  // 단일 응답의 출력 상한(token)。0 = 해당 필드를 전송하지 않고 서버 기본값으로 결정。
+  // context_window_k와 구분 주의: 후자는 모델 총 용량으로, 로컬에서 압축 임계값에만 사용。
   max_tokens?: number;
-  // 上限用哪个请求字段名，仅 format="openai" 有意义：
-  // ""=max_tokens(默认) | "max_completion_tokens"(OpenAI 推理模型只认它)
+  // 상한에 어떤 요청 필드 이름을 쓸지, 만 format="openai" 의미 있음：
+  // ""=max_tokens(기본값) | "max_completion_tokens"(OpenAI 추론 모델은 이것만 인식)
   max_tokens_field?: string;
   // Bedrock Marketplace InvokeModel text adapter: response/request schema and prompt wrapper.
   invoke_schema?: "tgi" | "deepseek";
   prompt_style?: "raw" | "deepseek" | "qwen" | "llama";
-  // 自定义会话头名：非空时每次请求带该 HTTP 头，头值=当前会话/意图的 session id。
-  // ""=不发送。用于按 session-id 头做提示缓存/粘性路由的网关。
+  // 커스텀 세션 헤더명: 비어있지 않으면 매 요청에 해당 HTTP 헤더 포함, 헤더 값=현재 세션/의도의 session id。
+  // ""=미전송. session-id 헤더 기반 프롬프트 캐싱/스티키 라우팅 게이트웨이용。
   session_header_key?: string;
-  // 本配置对重试的覆盖（建连/空响应/同 provider 安全窗口）。留空/全 0 = 跟随全局策略。
+  // 이 설정의 재시도 오버라이드(연결 수립/빈 응답/동일 provider 안전 윈도우). 비워두거나 전부 0 = 전역 정책을 따름。
   retry?: LLMRetryOverride;
 }
 
-// ---- LLM 重试策略 ----
-// 一层重试的两个旋钮。两者都是「0 = 未配置」：
-//   attempts    0=用默认次数 | -1=关闭该层重试 | >0=重试次数
-//   interval_ms 0=用默认的指数退避 | >0=改用这个固定毫秒间隔
+// ---- LLM 재시도 정책 ----
+// 한 레이어 재시도의 두 노브. 둘 다「0 = 미설정」：
+//   attempts    0=기본 횟수 사용 | -1=해당 계층 재시도 비활성화 | >0=재시도 횟수
+//   interval_ms 0=기본 지수 백오프 사용 | >0=이 고정 밀리초 간격으로 변경
 export interface LLMRetryRule {
   attempts: number;
   interval_ms: number;
 }
 
-// 单个 LLM 配置能覆盖的三层（都是「跟着端点走」的重试）。
+// 단일 LLM 구성이 재정의할 수 있는 3개 계층(모두 「엔드포인트를 따르는」 재시도）。
 export interface LLMRetryOverride {
-  connect: LLMRetryRule; // 建连重试：连接重置/超时/429/5xx，流开始前
-  empty: LLMRetryRule; // 空响应重试：完成但没有任何内容（仅 openai 格式）
-  stream: LLMRetryRule; // 同 provider 安全窗口重试：未交付输出前的断流重放
+  connect: LLMRetryRule; // 연결 수립 재시도: 연결 리셋/타임아웃/429/5xx, 스트림 시작 전
+  empty: LLMRetryRule; // 빈 응답 재시도: 완료되었으나 아무 내용 없음(openai 형식만）
+  stream: LLMRetryRule; // 동일 provider 안전 윈도 재시도: 출력 전달 전 스트림 중단 재생
 }
 
-// 全局策略 = 上面三层的默认值 + 两层只有全局的：
-//   breaker 轮询熔断（attempts=连续几次瞬时失败熔断，interval_ms=固定冷却时长）
-//   intent  意图重跑（worker 以 model_error 收场后整条意图重跑）
+// 전역 정책 = 위 세 레이어의 기본값 + 전역만 있는 두 레이어：
+//   breaker 라운드로빈 서킷 브레이커（attempts=연속 몇 차례 일시적 실패 시 서킷 차단，interval_ms=고정 쿨다운 시간）
+//   intent  의도 재실행(worker 가 model_error 로 종료된 후 의도 전체 재실행）
 export interface LLMRetryPolicy extends LLMRetryOverride {
   breaker: LLMRetryRule;
   intent: LLMRetryRule;
 }
 
-// ---- LLM 轮询（故障转移）----
-// 一个配置在轮询链中的位置与健康状态。state:
-//   ok       正常
-//   degraded 有连续失败但未达熔断阈值
-//   tripped  已熔断，冷却期内被跳过（cooldown_secs 为剩余秒数）
+// ---- LLM 폴링(장애 조치）----
+// 폴링 체인 내 설정의 위치와 건강 상태。state:
+//   ok       정상
+//   degraded 연속 실패가 있으나 서킷 차단 임계치 미도달
+//   tripped  서킷 차단됨, 쿨다운 기간 내 건너뜀(cooldown_secs는 남은 초 수）
 export interface LLMPoolMember {
   profile_id: string;
   name: string;
   model: string;
   format: string;
   priority: number;
-  active: boolean; // 是否为当前激活配置（恒为链首）
-  excluded: boolean; // pool_exclude：不参与轮询
+  active: boolean; // 현재 활성 설정인지 여부(항상 체인 선두）
+  excluded: boolean; // pool_exclude：폴링에 참여하지 않음
   state: "ok" | "degraded" | "tripped";
   fails: number;
   trips: number;
@@ -1142,22 +1142,22 @@ export interface LLMPoolStatus {
 // ---- Agents ----
 export interface Agent {
   id: string;
-  key: string; // 内置为 goals/planner/mainagent/worker；自定义为用户自定 key
+  key: string; // 내장은 goals/planner/mainagent/worker; 커스텀은 사용자 정의 key
   name: string;
   description?: string;
   role: string;
   builtin: boolean;
   enabled: boolean;
-  llm_profile_id?: number | null; // 绑定的 LLM 配置；null/absent = 跟随任务/会话/全局
-  max_turns?: number; // 0 = 无限制
-  run_seconds?: number; // worker 单次运行墙钟上限(秒)；0 = 无限制
-  web_search?: boolean; // 是否启用网络搜索(受系统全局开关门控)
-  interactive_shell?: boolean; // 是否启用交互式 shell(持久 PTY 会话工具族)
-  // P3 触发后处理策略(仅自定义 agent 有意义)
-  trigger_run_mode?: "serial" | "parallel"; // 串行排队 / 每次触发各自并发一个会话
-  trigger_merge_mode?: "by_task" | "all" | "none"; // 仅 serial：同任务合并 / 全部合并 / 不合并
-  trigger_max_parallel?: number; // 仅 parallel：每 agent 并发上限；0=不限
-  // 绑定数量(仅列表接口返回)：可见 MCP / 可见 Skill / 绑定工具
+  llm_profile_id?: number | null; // 바인딩된 LLM 설정；null/absent = 작업/세션/전역 따름
+  max_turns?: number; // 0 = 무제한
+  run_seconds?: number; // worker 1회 실행 월클록 상한(초)；0 = 무제한
+  web_search?: boolean; // 네트워크 검색 활성화 여부(시스템 전역 스위치로 게이팅됨)
+  interactive_shell?: boolean; // 대화형 shell 활성화 여부(영속 PTY 세션 도구군)
+  // P3 트리거 후 처리 정책(커스텀 agent 에서만 의미 있음)
+  trigger_run_mode?: "serial" | "parallel"; // 직렬 큐잉 / 트리거마다 각각 세션 하나씩 동시 실행
+  trigger_merge_mode?: "by_task" | "all" | "none"; // serial 만: 동일 태스크 병합 / 전체 병합 / 병합 안 함
+  trigger_max_parallel?: number; // parallel 전용: agent 당 동시 실행 상한；0=제한 없음
+  // 바인딩 개수(목록 인터페이스만 반환): 노출 MCP / 노출 Skill / 바인딩 도구
   mcp_count?: number;
   skill_count?: number;
   tool_count?: number;
@@ -1183,13 +1183,13 @@ export interface AgentDetail {
   variables: PromptVar[];
   versions: PromptVersion[];
   visibility: { mcp: number[]; skill: string[] };
-  // 可绑定的 LLM 配置候选(供「默认模型」下拉)；当前绑定见 agent.llm_profile_id
+  // 바인딩 가능한 LLM 설정 후보('기본 모델' 드롭다운용); 현재 바인딩은 다음 참조 agent.llm_profile_id
   llm_profiles?: { id: number; name: string; model: string; is_default: boolean }[];
-  wrapup_prompt?: string; // 已保存的收尾提示词(空=用内置默认)
-  wrapup_default?: string; // 内置默认收尾提示词(占位/恢复默认)
-  wrapup_max_turns?: number; // 已保存的收尾轮数(0=用内置默认)
-  wrapup_max_turns_default?: number; // 内置默认收尾轮数(供 "0=默认N" 提示)
-  // 任务级超时收尾词(仅 worker/planner，task_timeout_wrapup_supported=true 时才显示该分区)
+  wrapup_prompt?: string; // 저장된 마무리 프롬프트(빈 값=내장 기본값 사용)
+  wrapup_default?: string; // 내장 기본 마무리 프롬프트(플레이스홀더/기본값 복원)
+  wrapup_max_turns?: number; // 저장된 마무리 라운드 수(0=내장 기본값 사용)
+  wrapup_max_turns_default?: number; // 내장 기본 마무리 라운드 수(제공용) "0=기본값N" 힌트)
+  // 태스크 단위 타임아웃 마무리 문구(한정) worker/planner，task_timeout_wrapup_supported=true 일 때만 해당 섹션 표시)
   task_timeout_wrapup_supported?: boolean;
   task_timeout_wrapup_prompt?: string;
   task_timeout_wrapup_default?: string;
@@ -1226,23 +1226,23 @@ export interface SkillItem {
   compatibility?: string; // optional: environment requirements
   mcps?: string[]; // MCP server names this skill unlocks on load
   files: string[]; // files in the skill directory
-  // 调用统计（skill_usage 账本）。从未被调用过的 skill：calls=0、last_used 缺省。
+  // 호출 통계(skill_usage 원장). 한 번도 호출된 적 없는 skill：calls=0、last_used 기본값。
   calls: number;
-  tasks: number; // 加载过它的任务数（chat 会话不计入）
-  usage_agents: string[]; // 加载过它的 agent key
+  tasks: number; // 이를 로드한 태스크 수(chat 세션은 집계 제외）
+  usage_agents: string[]; // 이것을 로드한 적 있는 agent key
   last_used?: string;
 }
 
-// SkillCall 是一次 Skill() 调用（单个 skill 的最近调用列表）。
+// SkillCall 1회 Skill() 호출(단일 skill 의 최근 호출 목록）。
 export interface SkillCall {
   ts: string;
   agent_key: string;
-  task_id: number; // 0 = 非任务场景（对话会话）
+  task_id: number; // 0 = 비작업 시나리오(대화 세션）
   session_id: string;
   args_len: number;
 }
 
-// MissingSkill 是被点名但不存在的 skill —— "想用但没有"的缺口。
+// MissingSkill 지목되었으나 존재하지 않는 skill —— "쓰려 하지만 없음"의 공백。
 export interface MissingSkill {
   skill: string;
   calls: number;
@@ -1250,7 +1250,7 @@ export interface MissingSkill {
   last_used?: string;
 }
 
-// ---- Tools (内置工具目录) ----
+// ---- Tools (내장 도구 목록) ----
 // key + handler live in Go; only these fields are page-editable. system tools lock
 // the key and the parameter *structure* (name/type/required) — the per-param
 // description/default and the agent binding are what move.
@@ -1262,10 +1262,10 @@ export interface Tool {
   schema: Record<string, any>; // full JSON-Schema (object with properties)
   agents: string[]; // bound agent keys
   enabled: boolean;
-  kind?: "builtin" | "shell" | "command" | "script" | "http"; // 自定义工具类型
+  kind?: "builtin" | "shell" | "command" | "script" | "http"; // 커스텀 도구 유형
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  exec?: Record<string, any>; // 自定义工具执行规格(kind!=builtin)
-  deferred?: boolean; // schema 延迟(SearchExtraTools/ExecuteExtraTool)
+  exec?: Record<string, any>; // 커스텀 도구 실행 규격(kind!=builtin)
+  deferred?: boolean; // schema 지연(SearchExtraTools/ExecuteExtraTool)
   calls?: number; // persistent runtime invocation count (older APIs may omit it)
 }
 
@@ -1301,7 +1301,7 @@ export interface InterceptRule {
   updated_at: string;
 }
 
-// ---- Asset Intercept Rules（资产拦截：全局黑名单） ----
+// ---- Asset Intercept Rules（자산 차단: 전역 블랙리스트） ----
 export type AssetInterceptKind =
   | "exact_domain"
   | "exact_ip"
@@ -1311,10 +1311,10 @@ export type AssetInterceptKind =
   | "fuzzy_url"
   | "cidr";
 
-// action 仅用于任务级规则：block=拦截(禁止测试) allow=允许(白名单)。
+// action 작업 수준 규칙에만 사용：block=차단(테스트 금지) allow=허용(화이트리스트)。
 export type AssetInterceptAction = "block" | "allow";
 
-// 任务级资产拦截/允许规则的录入项（创建任务、任务详情编辑使用）。
+// 작업 수준 자산 차단/허용 규칙의 입력 항목(작업 생성, 작업 상세 편집에서 사용）。
 export interface AssetInterceptRuleInput {
   action: AssetInterceptAction;
   kind: AssetInterceptKind;
@@ -1326,7 +1326,7 @@ export interface AssetInterceptRuleInput {
 export interface AssetInterceptRule {
   id: number;
   enabled: boolean;
-  action?: AssetInterceptAction; // 全局规则不带此字段（恒为拦截）；任务级规则区分 block/allow
+  action?: AssetInterceptAction; // 전역 규칙은 이 필드 없음(항상 차단); 작업 단위 규칙은 구분 block/allow
   kind: AssetInterceptKind;
   pattern: string;
   note: string;
@@ -1346,20 +1346,20 @@ export interface InterceptPending {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   tool_input: Record<string, any>;
   status: "pending" | "allowed" | "denied" | "timeout";
-  reason: string; // 规则 message 或模型判定理由(模型判定带 [模型] 前缀)
+  reason: string; // 규칙 message 또는 모델 판정 사유(모델 판정은 다음 포함 [모델] 접두사)
   decided_at?: string;
   created_at: string;
 }
 
-// JudgeConfig: 模型兜底审批(仅当没有任何拦截规则命中时由模型判断)的全局配置。
+// JudgeConfig: 모델 폴백 승인(차단 규칙이 하나도 적중하지 않을 때만 모델이 판단)의 전역 설정。
 export interface JudgeConfig {
   enabled: boolean;
-  profile_id: number; // 0 = 跟随激活/默认配置
-  prompt: string; // 判定提示词;GET 未设置时后端回填内置模板全文
-  timeout_seconds: number; // 模型调用超时
-  fail_action: "allow" | "ask" | "deny"; // 模型出错/超时/不可解析时的回退
-  ask_timeout_seconds: number; // 模型判 ask 转人工后的审批等待超时
-  ask_timeout_action: "allow" | "deny"; // 审批超时后的默认动作
+  profile_id: number; // 0 = 활성/기본 설정 추종
+  prompt: string; // 판정 프롬프트;GET 미설정 시 백엔드가 내장 템플릿 전문을 채워 넣음
+  timeout_seconds: number; // 모델 호출 타임아웃
+  fail_action: "allow" | "ask" | "deny"; // 모델 오류/타임아웃/파싱 불가 시의 폴백
+  ask_timeout_seconds: number; // 모델이 ask 로 판정해 사람에게 넘긴 뒤 승인 대기 타임아웃
+  ask_timeout_action: "allow" | "deny"; // 승인 타임아웃 후의 기본 동작
 }
 
 export interface InterceptApprovalFilter {
@@ -1374,7 +1374,7 @@ export interface InterceptApprovalRow extends InterceptPending {
   rule_name: string; // "" if rule was deleted
 }
 
-// ── 资产同步 (ScopeSentry 数据源) ──────────────────────────────────────────────
+// ── 자산 동기화 (ScopeSentry 데이터 소스) ──────────────────────────────────────────────
 export interface SSProject {
   id: string; // MongoDB ObjectID — used as filter.project
   name: string;
@@ -1415,7 +1415,7 @@ export interface CommandRecord {
   created_at: string;
 }
 
-// 单个工具的调用统计（/commands/stats）；errors 为其中失败的次数。
+// 개별 도구의 호출 통계(/commands/stats); errors는 그중 실패 횟수。
 export interface ToolStat {
   tool: string;
   total: number;
@@ -1443,9 +1443,9 @@ export interface LLMRecordItem {
 export interface LLMRecordDetail extends LLMRecordItem {
   request_body: string;
   response_body: string;
-  // provider 实际收发的 HTTP 原文：请求为 buildBody() 发出的完整 body（含工具
-  // schema），响应为原始 SSE 帧。上面的 request_body/response_body 是归一化视图，
-  // 丢弃了工具 schema 与 tool_use 块。旧记录为空。
+  // provider 실제 송수신한 HTTP 원문: 요청은 buildBody()가 보낸 전체 body(도구 포함)
+  // schema），응답은 원본 SSE 프레임. 위의 request_body/response_body는 정규화된 뷰，
+  // 도구 schema와 tool_use 블록을 버림. 구 기록은 비어 있음。
   raw_request?: string;
   raw_response?: string;
 }
@@ -1575,41 +1575,41 @@ export interface FindingTrafficDetail {
   response: EvidenceBodyPreview;
 }
 
-/** GET /api/update/check —— 当前版本与 GitHub 最新正式版的比较结果。 */
+/** GET /api/update/check —— 현재 버전과 GitHub 최신 정식 버전의 비교 결과。 */
 export interface UpdateCheck {
-  /** 当前运行的版本；开发构建为 "dev" 或 git describe 的带后缀形式。 */
+  /** 현재 실행 중인 버전; 개발 빌드는 "dev" 또는 git describe 의 접미사 형식。 */
   current: string;
-  /** 运行形态。docker 下换装只作用于容器可写层，重建容器会退回镜像版本。 */
+  /** 실행 형태. docker에서 교체는 컨테이너 쓰기 가능 레이어에만 적용, 컨테이너 재생성 시 이미지 버전으로 되돌아감。 */
   mode: "docker" | "binary";
   os: string;
   arch: string;
   repo: string;
-  /** 是否存在可回滚的上一版本（artex.old）。 */
+  /** 롤백 가능한 이전 버전이 존재하는지 여부（artex.old）。 */
   has_backup: boolean;
-  /** 本次启动时自更新自举的结论（换装失败 / 已回滚等），无事发生时为空。 */
+  /** 이번 시작 시 자가 업데이트 부트스트랩 결과(교체 실패 / 롤백됨 등), 아무 일 없으면 비움。 */
   boot_notice?: string;
   rolled_back?: boolean;
-  /** 查询 GitHub 失败时给出原因，此时下面的字段都不会有。 */
+  /** GitHub 조회 실패 시 원인을 제공하며, 이때 아래 필드는 모두 값이 없음。 */
   error?: string;
   latest?: string;
   notes?: string;
   html_url?: string;
   published_at?: string;
-  /** 当前平台对应的发布包名，以及该 Release 是否真的带了它。 */
+  /** 현재 플랫폼에 해당하는 릴리스 패키지명, 그리고 해당 Release가 실제로 그것을 포함하는지。 */
   asset?: string;
   asset_available?: boolean;
   size?: number;
   has_update?: boolean;
-  /** 双方版本号是否可比较；开发构建为 false，此时禁用一键更新。 */
+  /** 양쪽 버전 번호가 비교 가능한지; 개발 빌드는 false 이며, 이때 원클릭 업데이트 비활성화。 */
   comparable?: boolean;
-  /** comparable 为 false 时的说明。 */
+  /** comparable false 일 때의 설명。 */
   reason?: string;
 }
 
-/** /api/update/stream 推送的一条更新进度。 */
+/** /api/update/stream 푸시되는 업데이트 진행 상황 한 건。 */
 export interface UpdateProgress {
   phase: "idle" | "downloading" | "verifying" | "extracting" | "staged" | "failed";
-  /** 仅下载阶段有意义（0-100）；其余阶段为 -1。 */
+  /** 다운로드 단계에서만 의미 있음(0-100); 나머지 단계는 -1。 */
   percent: number;
   message: string;
   version?: string;

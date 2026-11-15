@@ -95,7 +95,7 @@ export function NavMain({ items }: NavMainProps) {
   const t = useTranslations("nav");
   const ta = useTranslations("Aegis");
   const rawPath = usePathname();
-  // 路由段含中文，pathname 可能是百分号编码，解码后再与导航 url 比较，保证高亮命中。
+  // 라우트 세그먼트에 중국어가 포함되어 pathname 이 퍼센트 인코딩일 수 있으므로, 디코딩 후 내비게이션 url 과 비교해 하이라이트 일치 보장。
   const path = (() => {
     try {
       return decodeURIComponent(rawPath).replace(/\/$/, "") || "/";

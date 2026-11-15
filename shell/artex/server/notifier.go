@@ -12,62 +12,62 @@ import (
 	"github.com/Autumn-27/artex/notify"
 )
 
-// 全局设置键（存在 settings 键值表里，无需建表）。
+// 전역 설정 키(settings 키-값 테이블에 저장되며 테이블 생성 불필요）。
 const (
-	// settingNotifyEnabled 是推送总开关。默认开：它用于维护期一键止血，
-	// 而不是功能的启用条件——真正的启用条件是「有没有配渠道」。
+	// settingNotifyEnabled 푸시 마스터 스위치. 기본 켜짐: 유지보수 기간 원클릭 차단에 사용，
+	// 기능의 활성화 조건이 아니라——진짜 활성화 조건은 '채널을 설정했는지 여부'임」。
 	settingNotifyEnabled = "notify_enabled"
-	// settingNotifyPublicBaseURL 是生成漏洞详情回链的外部访问地址
-	// （如 https://artex.example.com）。留空则消息里不带回链按钮。
-	// 项目里没有可复用的外部地址配置，所以这里新增一项。
+	// settingNotifyPublicBaseURL 취약점 상세 역링크 생성용 외부 접근 주소
+	// （예: https://artex.example.com). 비우면 메시지에 되돌아가기 링크 버튼이 없음。
+	// 프로젝트에 재사용 가능한 외부 주소 구성이 없어 여기서 항목 하나 추가。
 	settingNotifyPublicBaseURL = "notify_public_base_url"
-	// settingNotifyDigestMinutes 是汇总模式的周期（分钟）。
+	// settingNotifyDigestMinutes 요약 모드의 주기(분）。
 	settingNotifyDigestMinutes = "notify_digest_interval_min"
 )
 
 const (
-	// notifyTick 是投递引擎的轮询间隔。3 秒是该引擎实时性的上限，
-	// 也是「漏洞落库」到「消息到达 IM」之间的主要延迟来源。
+	// notifyTick 전달 엔진의 폴링 간격. 3초는 해당 엔진 실시간성의 상한，
+	// '취약점 DB 저장'에서 '메시지의 IM 도달'까지의 주요 지연 원인이기도 함。
 	notifyTick = 3 * time.Second
-	// notifyBackgroundDisabledEnv 가 설정되면 서버가 백그라운드 투递 루프
+	// notifyBackgroundDisabledEnv 가 설정되면 서버가 백그라운드 투전달 루프
 	// (newNotifier(s).Run)를 띄우지 않는다. 통합 테스트는 stepRealtime·stepDigest 를
 	// 직접 호출해 분배 결과를 결정론적으로 검증하는데, 3 초 주기의 백그라운드 루프가
 	// 같은 채널을 동시에 처리하면 집계가 타이밍에 따라 흔들린다. 이를 막기 위한
 	// 테스트 전용 스위치이며, 변수가 없으면 평소대로 기동한다(프로덕션 동작 불변).
 	notifyBackgroundDisabledEnv = "ARTEX_NOTIFY_BACKGROUND_DISABLED"
-	// notifyLease 是领取投递时的租约时长。必须显著大于单次投递的最坏耗时
-	// （notify 包的 HTTP 客户端超时 15 秒），否则会出现同一行被两个
-	// dispatcher 同时投递。
+	// notifyLease 전달을 수령할 때의 리스 기간. 단일 전달의 최악 소요 시간보다 현저히 커야 함
+	// （notify 패키지의 HTTP 클라이언트 타임아웃 15 초), 그렇지 않으면 동일 행이 두 개에
+	// dispatcher 동시 전송。
 	notifyLease = 3 * time.Minute
-	// notifyFanOutPerTick 限制每轮分派的事件数，避免首次启用渠道时
-	// 一次性把历史积压全部展开成投递任务。
+	// notifyFanOutPerTick 라운드당 디스패치 이벤트 수 제한, 채널 최초 활성화 시 방지
+	// 과거 적체분을 한 번에 전부 전송 작업으로 펼침。
 	notifyFanOutPerTick = 200
-	// notifyDefaultDigestMinutes 是汇总周期的默认值。
+	// notifyDefaultDigestMinutes 요약 주기의 기본값。
 	notifyDefaultDigestMinutes = 30
-	// notifyUnlimitedBurstPerTick 是渠道未设限流时的每轮投递上限。
-	// 存在的意义是防止「一个渠道配成不限流 + 一次扫出上千条漏洞」把
-	// 单轮循环拖成长时间阻塞。
+	// notifyUnlimitedBurstPerTick 채널에 레이트 리밋이 설정되지 않았을 때의 라운드별 전송 상한。
+	// 존재 의의는 「한 채널이 속도 제한 없음으로 설정됨 + 한 번에 수천 건의 취약점 발견」이 ~를 막는 것
+	// 단일 루프가 장시간 블로킹으로 늘어짐。
 	notifyUnlimitedBurstPerTick = 50
-	// notifyMaxSendsPerChannelPerTick 是单渠道每轮最多投递几条。
+	// notifyMaxSendsPerChannelPerTick 단일 채널이 라운드당 최대 몇 개를 전달하는지。
 	//
-	// 这个上限由**租约时长**倒推：领取时给行打的是租约（notifyLease = 3 分钟），
-	// 若一轮里串行投递的条数多到最坏耗时超过租约，后几条还没发完租约就过期了。
-	// 单进程内无所谓（Run 是单个 goroutine 串行跑，tick 不会重入），但**两个
-	// 进程连同一个库**时，对端会把租约过期的行重新领走并重复发送，还会把
-	// attempts 双份递增、在原进程仍在投递时就判成失败。
+	// 이 상한은 ~에 의해**리스 기간**역산: 수령 시 행에 찍는 것은 리스（notifyLease = 3 분），
+	// 한 라운드에서 직렬 전송 건수가 너무 많아 최악의 소요 시간이 리스를 초과하면, 뒤 몇 건을 다 보내기 전에 리스가 만료됨。
+	// 단일 프로세스 내에서는 상관없음(Run은 단일 goroutine이 직렬로 실행되어 tick이 재진입하지 않음), 하지만**두 개
+	// 프로세스가 동일한 DB 에 연결**일 때, 상대측이 리스 만료된 행을 다시 가져가 중복 전송하고, 또한
+	// attempts 이중 증가, 원 프로세스가 아직 전달 중일 때 실패로 판정됨。
 	//
-	// 取值：3 分钟租约 / 30 秒单次超时 = 6 是**刚好用满租约**、零余量，
-	// 不能取；取 5 让最坏耗时 150 秒留出 30 秒余量。这个关系由
-	// TestNotifyTickBudgetFitsWithinLease 钉死——改 notifyLease、
-	// notifySendTimeout 或本值中的任意一个都会让那条断言失败。
+	// 값: 3분 리스 / 30초 단일 타임아웃 = 6 임**리스를 정확히 꽉 채워 사용**、여유 없음，
+	// 취할 수 없음; 5를 취하면 최악의 소요 시간 150초에 30초 여유를 남김. 이 관계는
+	// TestNotifyTickBudgetFitsWithinLease 고정——변경 notifyLease、
+	// notifySendTimeout 또는 이 값 중 어느 하나라도 그 단언을 실패하게 함。
 	notifyMaxSendsPerChannelPerTick = 5
-	// notifySendTimeout 是单次投递的超时。它同时决定上一条常量的取值，
-	// 两者相乘不能超过 notifyLease，见 TestNotifyTickBudgetFitsWithinLease。
+	// notifySendTimeout 단일 전달의 타임아웃. 동시에 위 상수의 값을 결정함，
+	// 둘의 곱이 notifyLease를 초과할 수 없음, 참조 TestNotifyTickBudgetFitsWithinLease。
 	notifySendTimeout = 30 * time.Second
 )
 
-// notifyBackoff 是失败重试的退避序列，下标为已尝试次数。
-// 3 次机会（含首次）与 db.MaxNotifyAttempts 对应，两者必须一起改。
+// notifyBackoff 실패 재시도의 백오프 시퀀스, 인덱스는 이미 시도한 횟수。
+// 3 번의 기회(첫 회 포함)로 db.MaxNotifyAttempts에 대응, 둘은 반드시 함께 변경해야 함。
 var notifyBackoff = []time.Duration{
 	time.Second,
 	5 * time.Second,
@@ -88,26 +88,26 @@ const (
 	errDeliveryBatchAllUnparseable     = "요약 배치의 전달 %d건을 모두 해석하지 못했습니다"
 )
 
-// Notifier 是漏洞推送的投递引擎。
+// Notifier 취약점 푸시의 전송 엔진。
 //
-// 与 Scheduler 并列，作为独立 goroutine 运行（见 server.New）。刻意不复用
-// Scheduler 的 tick：推送的实时性要求（3 秒）与触发器的业务节奏不同，
-// 且两者的失败互不牵连——推送卡住不该影响 agent 触发。
+// Scheduler와 나란히 독립 goroutine으로 실행(server.New 참조). 의도적으로 재사용하지 않음
+// Scheduler 의 tick: 푸시의 실시간성 요구(3 초)와 트리거의 비즈니스 리듬이 다름，
+// 그리고 둘의 실패는 서로 연루되지 않음——푸시 지연이 agent 트리거에 영향을 주면 안 됨。
 type Notifier struct {
 	s  *Server
 	pg *db.DB
 
-	// mu 保护 buckets。渠道数量少、竞争低，一把互斥锁足够，
-	// 不值得为它引入更细粒度的结构。
+	// mu buckets 보호. 채널 수가 적고 경쟁이 낮아 뮤텍스 하나로 충분，
+	// 이것을 위해 더 세분화된 구조를 도입할 가치는 없음。
 	mu      sync.Mutex
 	buckets map[int64]*notifyBucket
 }
 
-// notifyBucket 是单渠道的令牌桶。
+// notifyBucket 단일 채널의 토큰 버킷。
 //
-// 用令牌桶而不是「每分钟计数后清零」的滑动窗口，是因为后者的边界效应很糟：
-// 在窗口末尾发满 20 条、下一瞬间再发 20 条，对平台来说是一秒内 40 条，
-// 会被限流；令牌桶以恒定速率补充，天然避免这种突发。
+// '분당 카운트 후 리셋'하는 슬라이딩 윈도 대신 토큰 버킷을 쓰는 이유는 후자의 경계 효과가 매우 나쁘기 때문：
+// 윈도우 끝에서 20건을 꽉 채워 보내고 다음 순간 또 20건을 보내면, 플랫폼 입장에서는 1초 내 40건，
+// 레이트 리밋에 걸림; 토큰 버킷은 일정 속도로 보충되어 이런 버스트를 자연스럽게 피함。
 type notifyBucket struct {
 	tokens   float64
 	lastFill time.Time
@@ -117,7 +117,7 @@ func newNotifier(s *Server) *Notifier {
 	return &Notifier{s: s, pg: s.m.pg, buckets: map[int64]*notifyBucket{}}
 }
 
-// Run 循环直到 ctx 结束。由 server.New 启动一次。
+// Run ctx 가 끝날 때까지 루프. server.New 가 한 번 시작。
 func (n *Notifier) Run(ctx context.Context) {
 	if n.pg == nil {
 		return
@@ -134,10 +134,10 @@ func (n *Notifier) Run(ctx context.Context) {
 	}
 }
 
-// step 跑一轮：先分派新事件，再投递到期的任务。
+// step 한 라운드 실행: 먼저 새 이벤트 분배, 그 다음 만기된 작업 전송。
 //
-// 任何一步失败都只记日志、不中断循环——通知系统的故障绝不能升级成进程级问题。
-// 每个 tick 都是独立的，下一轮会自然重试。
+// 어느 단계가 실패해도 로그만 기록, 루프 중단 안 함——알림 시스템의 장애가 결코 프로세스 레벨 문제로 확대되어서는 안 됨。
+// 각 tick은 독립적이며 다음 라운드에서 자연스럽게 재시도。
 func (n *Notifier) step(ctx context.Context) {
 	if !n.enabled() {
 		return
@@ -156,12 +156,12 @@ func (n *Notifier) step(ctx context.Context) {
 		if !ch.IsEnabled() {
 			continue
 		}
-		// 令牌桶的计量单位是**消息条数**（等价于 HTTP 请求数），不是漏洞条数。
-		// 实时模式下两者相同（一条漏洞一条消息）；汇总模式下一整批漏洞合成
-		// 一条消息，所以只消耗一个令牌。
+		// 토큰 버킷의 계량 단위는**메시지 개수**（HTTP 요청 수와 동등), 취약점 건수가 아님。
+		// 실시간 모드에서는 둘이 동일(취약점 1건당 메시지 1건); 집계 모드에서는 한 배치 전체 취약점을 합성
+		// 메시지 하나, 그래서 토큰 하나만 소비。
 		//
-		// 两种模式都先问令牌桶、再按额度去领——顺序不能反，否则被限流挡下的
-		// 投递已经消耗过重试次数。
+		// 두 모드 모두 먼저 토큰 버킷에 묻고 그다음 쿼터에 따라 획득——순서를 바꾸면 안 됨, 그렇지 않으면 레이트 리밋에 막힌 것
+		// 전송이 이미 재시도 횟수를 소비함。
 		now := time.Now()
 		if ch.Mode == db.NotifyModeDigest {
 			tokens, claimLimit := digestTickPlan()
@@ -179,28 +179,28 @@ func (n *Notifier) step(ctx context.Context) {
 	}
 }
 
-// digestTickPlan 返回汇总渠道本轮的令牌消耗与批次大小上界。
+// digestTickPlan 요약 채널의 이번 라운드 토큰 소비량과 배치 크기 상한을 반환。
 //
-// 两个返回值是**两个不同的量纲**，这正是独立成函数的理由：
+// 두 반환값은**서로 다른 두 척도**，이것이 바로 별도 함수로 분리한 이유：
 //
-//   - tokens 是消息条数。一批漏洞合成一条消息、发一次 HTTP 请求，所以恒为 1。
-//     rate_per_min 因此仍然对 digest 生效（每分钟最多这么多条汇总消息）。
-//   - claimLimit 是这一批最多装几条漏洞。它只受内存上界约束，与请求预算无关。
+//   - tokens 메시지 건수임. 취약점 한 배치를 메시지 하나로 합쳐 HTTP 요청 한 번 발송, 그래서 항상 1。
+//     rate_per_min 따라서 여전히 digest에 적용됨(분당 최대 이만큼의 요약 메시지）。
+//   - claimLimit 이 배치에 최대 몇 건의 취약점을 담는가. 메모리 상한에만 제약되며 요청 예산과 무관。
 //
-// 曾经为了让 rate_per_min 对 digest 生效，把每轮请求预算
-// （notifyMaxSendsPerChannelPerTick，由租约倒推而来）直接当批次大小传下去。
-// 后果是 rate_per_min=20 的渠道在 3 秒的 tick 里只补到 1 个令牌，于是每条汇总
-// 消息只装 1 个漏洞——digest 退化成「带汇总文案的实时推送」，读者收到的是一串
-// 「近 30 分钟新增 1 个漏洞」，而 db.MaxDigestBatchSize 永不可达。
+// 예전에 rate_per_min을 digest에 적용하기 위해 매 라운드 요청 예산을
+// （notifyMaxSendsPerChannelPerTick，리스로부터 역산)하여 그대로 배치 크기로 전달。
+// 결과는 rate_per_min=20 채널이 3 초 tick 동안 토큰을 1 개만 채워, 요약마다
+// 메시지에 취약점 1건만 담음——digest '요약 문구가 달린 실시간 푸시'로 폴백됨, 수신자가 받는 것은 일련의
+// 「최근 30분간 취약점 1개 추가', 그리고 db.MaxDigestBatchSize에는 영원히 도달하지 못함。
 //
-// 这个症状在端到端测试里不容易发现（现有用例都手动传一个够大的 limit 给
-// stepDigest，绕过了 step 里的额度计算），所以把决策收在这里由
-// TestDigestTickPlanDecouplesBatchSizeFromSendBudget 直接钉住。
+// 이 증상은 종단 간 테스트에서 발견하기 어려움(기존 케이스는 모두 충분히 큰 limit을 수동으로 전달)
+// stepDigest，step 안의 할당량 계산을 우회함), 따라서 결정을 여기로 모아서
+// TestDigestTickPlanDecouplesBatchSizeFromSendBudget 바로 고정。
 func digestTickPlan() (tokens, claimLimit int) {
 	return 1, db.MaxDigestBatchSize
 }
 
-// stepRealtime 领取并投递某渠道的实时任务，一条漏洞一条消息。
+// stepRealtime 특정 채널의 실시간 태스크를 수령하여 전달, 취약점 하나당 메시지 하나。
 func (n *Notifier) stepRealtime(ctx context.Context, ch *db.NotificationChannel, allow int, baseURL string) {
 	deliveries, err := n.pg.ClaimRealtimeDeliveries(ctx, ch.ID, allow, notifyLease)
 	if err != nil {
@@ -218,7 +218,7 @@ func (n *Notifier) stepRealtime(ctx context.Context, ch *db.NotificationChannel,
 	for _, dl := range deliveries {
 		msg, err := n.renderSingle(ctx, dl, baseURL)
 		if err != nil {
-			// 渲染失败是本地数据问题，重试不会变好。
+			// 렌더링 실패는 로컬 데이터 문제, 재시도해도 나아지지 않음。
 			_ = n.pg.FailDeliveries(ctx, []int64{dl.ID}, err.Error())
 			continue
 		}
@@ -226,7 +226,7 @@ func (n *Notifier) stepRealtime(ctx context.Context, ch *db.NotificationChannel,
 	}
 }
 
-// stepDigest 在批次到期时把某渠道的待发投递聚合成一条消息发出。
+// stepDigest 배치 만료 시 특정 채널의 발송 대기 전송분을 메시지 하나로 모아 발송。
 func (n *Notifier) stepDigest(ctx context.Context, ch *db.NotificationChannel, allow int, baseURL string) {
 	window := n.digestInterval()
 	due, err := n.pg.DigestBatchDue(ctx, ch.ID, window)
@@ -255,9 +255,9 @@ func (n *Notifier) stepDigest(ctx context.Context, ch *db.NotificationChannel, a
 		_ = n.pg.FailDeliveries(ctx, deliveryIDs(deliveries), err.Error())
 		return
 	}
-	// 快照坏掉、没能进消息的那些投递要显式判失败。不这么做的话它们会留在
-	// included 之外、既不进消息也不进失败列表——发送成功时它们的状态会被
-	// 之后的批量标记漏掉，永远停在 sending 直到租约过期被反复领取。
+	// 스냅샷이 손상되어 메시지에 들어가지 못한 전송들은 명시적으로 실패 판정해야 함. 그렇게 하지 않으면 그것들이 ~에 남게 됨
+	// included 그 외, 메시지에도 실패 목록에도 들어가지 않음——전송 성공 시 그것들의 상태가
+	// 이후의 일괄 표시를 누락해 리스 만료로 반복 수령될 때까지 영원히 sending 에 머묾。
 	if skipped := excludeDeliveries(deliveries, included); len(skipped) > 0 {
 		reason := errDeliverySnapshotUnrenderable
 		if fErr := n.pg.FailDeliveries(ctx, deliveryIDs(skipped), reason); fErr != nil {
@@ -265,28 +265,28 @@ func (n *Notifier) stepDigest(ctx context.Context, ch *db.NotificationChannel, a
 		}
 		log.Printf("[notify] 跳过 %d 条快照无法解析的投递 channel=%d", len(skipped), ch.ID)
 	}
-	// 只把进了消息的那些交给 send：included[i] 与 msg.Items[i] 严格对应，
-	// send 依赖这个对应关系把「渠道回报装下了前 K 条」落到正确的投递行上。
+	// 메시지에 들어간 것들만 다음에 전달 send：included[i] 및 msg.Items[i] 엄격히 대응，
+	// send 이 대응 관계에 의존하여 「채널이 앞 K건을 담았다고 회신」을 올바른 전송 행에 반영。
 	n.send(ctx, channel, cfg, msg, included)
 }
 
-// send 投递并按结果流转状态。
+// send 전달하고 결과에 따라 상태 전이。
 //
-// 同一批投递（汇总模式下可能几十条）共享一个发送结果：要么送达、要么整批重试。
-// 不做逐条重试——汇总消息是一条，重发其中一部分会让批次语义错乱。
+// 동일 배치 전달(요약 모드에서는 수십 개 가능)이 하나의 전송 결과를 공유: 전달되거나, 배치 전체 재시도。
+// 건별 재시도는 안 함——집계 메시지는 한 건, 그중 일부만 재전송하면 배치 의미가 어긋남。
 //
-// 唯一的例外是**渠道长度上限导致的分段**：渠道回报实际只装下了前 K 条，
-// 那么第 K+1 条起必须留到下一批，而不是跟着一起被标记成功。否则被截掉的
-// 那些漏洞既不在消息里、也不在失败列表里，彻底消失。
+// 유일한 예외는**채널 길이 상한으로 인한 분할**：채널이 실제로는 앞 K건만 담았다고 회신，
+// 그러면 K+1번째부터는 반드시 다음 배치로 미뤄야 하며, 함께 성공으로 표시되면 안 됨. 그렇지 않으면 잘려 나간
+// 그 취약점들은 메시지에도 실패 목록에도 없이 완전히 사라짐。
 func (n *Notifier) send(ctx context.Context, channel notify.Channel, cfg map[string]any, msg notify.Message, deliveries []*db.NotificationDelivery) {
-	// 单次投递设上限，避免某个渠道卡住把这一轮剩余渠道全部拖住。
+	// 단일 전달에 상한을 두어, 특정 채널이 막혀 이 라운드의 나머지 채널 전체를 지연시키는 것을 방지。
 	sendCtx, cancel := context.WithTimeout(ctx, notifySendTimeout)
 	defer cancel()
 	delivered, err := channel.Send(sendCtx, cfg, msg)
 	if err == nil && delivered > 0 {
 		if delivered > len(deliveries) {
-			// 渠道回报的条数不可能超过投递数；真发生了说明渲染层算错了，
-			// 按全部送达处理并把问题记下来，总好过把记录写乱。
+			// 채널이 보고한 건수가 전송 수를 초과할 수 없음; 실제 발생했다면 렌더링 계층의 계산 오류，
+			// 전부 전달된 것으로 처리하고 문제를 기록하는 편이 기록을 엉망으로 쓰는 것보다 나음。
 			log.Printf("[notify] 渠道回报送达条数 %d 超过投递数 %d channel=%s，按全部送达处理",
 				delivered, len(deliveries), channel.Kind())
 			delivered = len(deliveries)
@@ -296,9 +296,9 @@ func (n *Notifier) send(ctx context.Context, channel notify.Channel, cfg map[str
 			log.Printf("[notify] 标记已送达失败 channel=%s ids=%v: %v", channel.Kind(), deliveryIDs(sent), err)
 		}
 		if len(rest) > 0 {
-			// 本条消息已达渠道长度上限：剩下的立刻回队，由下一个 tick 续发。
-			// 用 DeferDeliveries 而非 RescheduleDeliveries —— 这不是失败，
-			// 不该消耗重试预算（领取时已经乐观 +1 了，那里会减回去）。
+			// 이 메시지가 채널 길이 상한에 도달함: 나머지는 즉시 큐로 되돌려 다음 tick이 이어서 전송。
+			// DeferDeliveries를 사용, ...이 아님 RescheduleDeliveries —— 이것은 실패가 아님，
+			// 재시도 예산을 소모하면 안 됨(수령 시 이미 낙관적으로 +1 했고, 거기서 다시 뺌）。
 			if err := n.pg.DeferDeliveries(ctx, deliveryIDs(rest),
 				fmt.Sprintf(errDeliveryChannelLengthCapped, delivered)); err != nil {
 				log.Printf("[notify] 分段续发排队失败 channel=%s ids=%v: %v", channel.Kind(), deliveryIDs(rest), err)
@@ -307,17 +307,17 @@ func (n *Notifier) send(ctx context.Context, channel notify.Channel, cfg map[str
 		return
 	}
 	if err == nil {
-		// 渠道既没报错也没说送达了多少条。按失败处理（走退避），
-		// 免得这条投递被反复领取却永远标记不掉。
+		// 채널이 에러도 안 내고 몇 건 전달했는지도 안 알림. 실패로 처리(백오프 적용），
+		// 이 전달이 반복해서 획득되면서도 영원히 마킹되지 않는 것을 방지。
 		err = fmt.Errorf(errDeliveryNoDeliveredCount, delivered)
 	}
 
-	// 失败处置**逐条**决定，而不是拿整批的最大尝试次数做判断。
+	// 실패 처리**항목별로**로 결정, 전체 배치의 최대 시도 횟수로 판단하지 않음。
 	//
-	// 曾经是 `if maxAttempts(deliveries) >= MaxNotifyAttempts` 整批判死，但批次里
-	// 各条的尝试次数并不相同：一个已经重试两次的老投递（attempts=2）会把同一批里
-	// 全新的投递（attempts=1）一起拖进 failed——新漏洞一条重试都没用上就永久丢了，
-	// 与「不让老行拖新行下水」的初衷正好相反。
+	// 예전에는 `if maxAttempts(deliveries) >= MaxNotifyAttempts` 배치 전체를 사형 선고, 하지만 배치 안에서
+	// 각 항목의 시도 횟수는 동일하지 않음: 이미 두 번 재시도한 오래된 전달（attempts=2）동일 배치 내의
+	// 완전히 새로운 전달（attempts=1）함께 끌어들임 failed——새 취약점이 재시도 한 번 써보지도 못하고 영구히 유실됨，
+	// '오래된 행이 새 행을 끌어내리지 않게 한다'는 본래 의도와 정반대。
 	permanent := notify.IsPermanent(err)
 	var failIDs, exhaustedIDs []int64
 	byDelay := map[time.Duration][]int64{}
@@ -344,8 +344,8 @@ func (n *Notifier) send(ctx context.Context, channel notify.Channel, cfg map[str
 			log.Printf("[notify] 标记失败状态出错 channel=%s ids=%v: %v", channel.Kind(), exhaustedIDs, fErr)
 		}
 	}
-	// 按延迟分组重排：只有 3 档退避，分组数天然很小，不必为每条单独发一次
-	// UPDATE（那会让一个 500 条的批次产生 500 次往返）。
+	// 지연별로 그룹화 재정렬: 백오프 구간이 3 개뿐이라 그룹 수가 본래 적어, 각 항목마다 따로 보낼 필요 없음
+	// UPDATE（그러면 500 건 배치가 500 번 왕복을 일으킴）。
 	for delay, group := range byDelay {
 		if rErr := n.pg.RescheduleDeliveries(ctx, group, delay, err.Error()); rErr != nil {
 			log.Printf("[notify] 重排投递失败 channel=%s ids=%v: %v", channel.Kind(), group, rErr)
@@ -357,8 +357,8 @@ func (n *Notifier) send(ctx context.Context, channel notify.Channel, cfg map[str
 	}
 }
 
-// excludeDeliveries 返回 all 中不在 keep 里的那些（按指针身份比较）。
-// 用于找出「没能进消息」的投递——它们必须被显式处置，不能留在灰色地带。
+// excludeDeliveries all 중 keep에 없는 것들을 반환(포인터 동일성으로 비교）。
+// 「메시지에 들어가지 못한」 전달을 찾아내는 데 사용——이들은 반드시 명시적으로 처리해야 하며, 회색 지대에 남겨둘 수 없음。
 func excludeDeliveries(all, keep []*db.NotificationDelivery) []*db.NotificationDelivery {
 	inKeep := make(map[*db.NotificationDelivery]bool, len(keep))
 	for _, dl := range keep {
@@ -373,8 +373,8 @@ func excludeDeliveries(all, keep []*db.NotificationDelivery) []*db.NotificationD
 	return out
 }
 
-// adapt 取渠道实现并解析其配置。
-// 返回 ok=false 表示类型未注册，投递应直接判失败而不是无限重试。
+// adapt 채널 구현을 가져와 그 구성을 파싱。
+// 반환 ok=false 타입 미등록을 의미, 전송은 무한 재시도가 아니라 바로 실패 판정해야 함。
 func (n *Notifier) adapt(ch *db.NotificationChannel) (notify.Channel, map[string]any, bool) {
 	channel, ok := notify.Get(ch.Kind)
 	if !ok {
@@ -382,8 +382,8 @@ func (n *Notifier) adapt(ch *db.NotificationChannel) (notify.Channel, map[string
 	}
 	var cfg map[string]any
 	if len(ch.Config) > 0 {
-		// 配置解析失败时给一个空 map：渠道自身的 Validate 会报出「缺哪个字段」，
-		// 那个错误比 JSON 解析错误更能指导用户修复。
+		// 설정 파싱 실패 시 빈 map 제공: 채널 자체의 Validate가 '어느 필드가 누락됐는지'를 보고함」，
+		// 그 에러가 JSON 파싱 에러보다 사용자의 수정을 더 잘 안내함。
 		_ = json.Unmarshal(ch.Config, &cfg)
 	}
 	if cfg == nil {
@@ -392,7 +392,7 @@ func (n *Notifier) adapt(ch *db.NotificationChannel) (notify.Channel, map[string
 	return channel, cfg, true
 }
 
-// renderSingle 渲染单条漏洞消息。
+// renderSingle 단일 취약점 메시지 렌더링。
 func (n *Notifier) renderSingle(ctx context.Context, dl *db.NotificationDelivery, baseURL string) (notify.Message, error) {
 	snap, err := parseSnapshot(dl)
 	if err != nil {
@@ -405,22 +405,22 @@ func (n *Notifier) renderSingle(ctx context.Context, dl *db.NotificationDelivery
 	return notify.Message{Items: []notify.Item{item}, HomeURL: baseURL}, nil
 }
 
-// renderBatch 渲染汇总消息。逐条解析快照——单条坏了只跳过那一条，
-// 不让它把整批汇总拖没。
+// renderBatch 요약 메시지 렌더링. 스냅샷을 하나씩 파싱——한 항목이 깨지면 그 하나만 건너뜀，
+// 그것이 배치 요약 전체를 끌고 사라지지 않게 함。
 //
-// 返回值 included 与 msg.Items **严格一一对应**（第 i 个投递 ↔ 第 i 个条目）。
-// 这个对应关系是硬要求：调用方按「渠道回报装下了前 K 条」来决定前 K 个投递
-// 标记已送达。若这里跳过了坏快照却不把跳过的投递从 included 里剔除，
-// 下标就会错位——本该失败的坏条目会被标成已送达，而好条目被误判为未送达。
-// 坏掉的那些由调用方显式标记失败，见 stepDigest。
+// 반환값 included 와 msg.Items **엄격하게 일대일 대응**（i번째 전달 ↔ i번째 항목）。
+// 이 대응 관계는 필수 요건임: 호출자는 「채널이 앞 K건을 담았다고 회신」에 따라 앞 K개의 전송을 결정
+// 전달됨으로 표시. 여기서 잘못된 스냅샷을 건너뛰면서 건너뛴 전달을 included에서 제거하지 않으면，
+// 인덱스가 어긋남——실패해야 할 불량 항목이 도달로 표시되고, 정상 항목이 미도달로 오판됨。
+// 손상된 것들은 호출자가 명시적으로 실패 표시, 참조 stepDigest。
 func (n *Notifier) renderBatch(ctx context.Context, deliveries []*db.NotificationDelivery, baseURL string, windowMinutes int) (notify.Message, []*db.NotificationDelivery, error) {
 	items := make([]notify.Item, 0, len(deliveries))
 	included := make([]*db.NotificationDelivery, 0, len(deliveries))
 	for _, dl := range deliveries {
 		snap, err := parseSnapshot(dl)
 		if err != nil {
-			// 坏快照不进消息，也不进 included——它的处置由调用方负责
-			// （显式标记失败，而不是混在「已送达」里蒙混过关）。
+			// 잘못된 스냅샷은 메시지에도 안 들어가고 다음에도 안 들어감 included——그 처리는 호출자가 담당
+			// （'전송 완료'에 섞어 넘어가지 않고 명시적으로 실패로 표시）。
 			log.Printf("[notify] 汇总批次中跳过无法解析的快照 delivery=%d: %v", dl.ID, err)
 			continue
 		}
@@ -442,12 +442,12 @@ func (n *Notifier) renderBatch(ctx context.Context, deliveries []*db.Notificatio
 	}, included, nil
 }
 
-// itemFor 把事件快照渲染成待推送条目，顺带解析资产名与详情回链。
+// itemFor 이벤트 스냅샷을 푸시 대기 항목으로 렌더링하면서 자산명과 상세 백링크도 함께 파싱。
 func (n *Notifier) itemFor(ctx context.Context, snap notify.Snapshot, baseURL string) (notify.Item, error) {
 	assets, err := n.pg.NotificationAssetNames(ctx, snap.AssetIDs)
 	if err != nil {
-		// 资产名解析失败不该阻止推送：读不到名字比收不到通知轻得多，
-		// 消息里少一行资产而已。
+		// 자산명 파싱 실패가 푸시를 막아서는 안 됨: 이름을 못 읽는 것이 알림을 못 받는 것보다 훨씬 가벼움，
+		// 메시지에 자산 한 줄이 빠질 뿐。
 		log.Printf("[notify] 解析资产名失败 finding=%d: %v", snap.FindingID, err)
 	}
 	item := notify.Item{
@@ -461,24 +461,24 @@ func (n *Notifier) itemFor(ctx context.Context, snap notify.Snapshot, baseURL st
 		ToStatus:   snap.ToStatus,
 	}
 	if baseURL != "" {
-		// 详情页路由见 web/src/app/(main)/function/findings/detail/page.tsx，
-		// 它从 query 参数 id 读取漏洞 id。
+		// 상세 페이지 라우트는 다음 참조 web/src/app/(main)/function/findings/detail/page.tsx，
+		// query 파라미터 id에서 취약점을 읽음 id。
 		item.DetailURL = fmt.Sprintf("%s/function/findings/detail?id=%d", baseURL, snap.FindingID)
 	}
 	return item, nil
 }
 
-// takeTokens 从渠道令牌桶里取走**最多 want 个**令牌，返回实际取到的数量。
+// takeTokens 채널 토큰 버킷에서 가져감**최대 want 개**토큰, 실제로 가져온 수량을 반환。
 //
-// 一个令牌 = 一条消息（一次 HTTP 请求）。实时模式下调用方要几条就传几条；
-// 汇总模式下一整批漏洞只发一条消息，传 1。
+// 토큰 하나 = 메시지 한 건(HTTP 요청 1 회). 실시간 모드에서는 호출자가 원하는 만큼 전달；
+// 집계 모드에서는 한 배치 전체 취약점을 메시지 한 건으로만 전송, 전달 1。
 //
-// 桶容量为该渠道每分钟上限，按恒定速率补充。ratePerMin<=0 表示不限流，
-// 返回一个有限但足够大的值，防止单轮循环被无限积压拖住。
+// 버킷 용량은 해당 채널의 분당 상한, 일정 속도로 보충。ratePerMin<=0 레이트 리밋 없음을 의미，
+// 유한하지만 충분히 큰 값을 반환, 단일 라운드 루프가 무한 백로그에 끌려가지 않도록 방지。
 //
-// want 这个上限是必需的：没有它就只能把桶整个抽空，而调用方自己还有每轮上限，
-// 多取的令牌既用不上、又在下次补充前凭空消失——攒下来的突发容量永远不可达，
-// 连「这一轮没有任何待发投递」都会照扣一笔。
+// want 이 상한은 필수임: 그것이 없으면 버킷을 통째로 비울 수밖에 없는데, 호출자 자체도 매 라운드 상한이 있음，
+// 초과로 가져온 토큰은 쓰지도 못하고 다음 보충 전에 허공으로 사라짐——쌓인 버스트 용량에 영원히 도달 불가，
+// 「이번 라운드에 발송 대기 전송이 전혀 없음」조차 그대로 한 번 차감。
 func (n *Notifier) takeTokens(channelID int64, ratePerMin, want int, now time.Time) int {
 	if want <= 0 {
 		return 0
@@ -493,14 +493,14 @@ func (n *Notifier) takeTokens(channelID int64, ratePerMin, want int, now time.Ti
 		b = &notifyBucket{tokens: float64(ratePerMin), lastFill: now}
 		n.buckets[channelID] = b
 	}
-	// 按经过的真实时间补充，速率是 ratePerMin/60 每秒。
+	// 경과한 실제 시간에 따라 보충, 속도는 초당 ratePerMin/60。
 	if elapsed := now.Sub(b.lastFill).Seconds(); elapsed > 0 {
 		b.tokens = minF(float64(ratePerMin), b.tokens+elapsed*float64(ratePerMin)/60)
 		b.lastFill = now
 	}
-	// 加一个极小 epsilon 再取整：令牌数是浮点累加出来的，分两次补满时
-	// 0.5 + 0.5 可能得到 0.9999999999，直接 int() 会被截成 0——
-	// 数学上已满的桶却取不出令牌。1e-9 远小于一个令牌，不会放过真正的欠额。
+	// 아주 작은 epsilon을 더한 뒤 반올림: 토큰 수는 부동소수점 누적으로 나온 것, 두 번에 나눠 채울 때
+	// 0.5 + 0.5 0.9999999999가 나올 수 있으며, int()를 바로 쓰면 다음으로 잘림 0——
+	// 수학적으로 가득 찬 버킷인데 토큰을 못 꺼내는 경우. 1e-9은 토큰 하나보다 훨씬 작아 실제 부족분을 놓치지 않음。
 	take := min(int(b.tokens+1e-9), want)
 	if take <= 0 {
 		return 0
@@ -509,12 +509,12 @@ func (n *Notifier) takeTokens(channelID int64, ratePerMin, want int, now time.Ti
 	return take
 }
 
-// enabled 读取总开关。
+// enabled 마스터 스위치 읽기。
 func (n *Notifier) enabled() bool {
 	return n.pg.GetBool(settingNotifyEnabled, true)
 }
 
-// publicBaseURL 返回回链用的外部地址，去掉尾部斜杠。
+// publicBaseURL 백링크용 외부 주소를 반환, 끝 슬래시 제거。
 func (n *Notifier) publicBaseURL() string {
 	v, ok, err := n.pg.GetSetting(settingNotifyPublicBaseURL)
 	if err != nil || !ok {
@@ -523,7 +523,7 @@ func (n *Notifier) publicBaseURL() string {
 	return trimTrailingSlash(v)
 }
 
-// digestInterval 返回汇总周期，非法或未配置时回落到默认值。
+// digestInterval 요약 주기 반환, 부적합하거나 미설정 시 기본값으로 폴백。
 func (n *Notifier) digestInterval() time.Duration {
 	v, ok, err := n.pg.GetSetting(settingNotifyDigestMinutes)
 	if err != nil || !ok {
@@ -536,7 +536,7 @@ func (n *Notifier) digestInterval() time.Duration {
 	return time.Duration(m) * time.Minute
 }
 
-// parseSnapshot 解析投递对应事件的快照。
+// parseSnapshot 전송에 대응하는 이벤트 스냅샷 파싱。
 func parseSnapshot(dl *db.NotificationDelivery) (notify.Snapshot, error) {
 	var snap notify.Snapshot
 	if len(dl.Snapshot) == 0 {
@@ -546,7 +546,7 @@ func parseSnapshot(dl *db.NotificationDelivery) (notify.Snapshot, error) {
 		return snap, fmt.Errorf(errDeliverySnapshotParse, dl.ID, err)
 	}
 	if snap.Kind == "" {
-		// 事件类型以事件行为准，快照里那份可能由旧版本写过。
+		// 이벤트 유형은 이벤트 행을 기준으로 함, 스냅샷 안의 것은 구 버전이 썼을 수 있음。
 		snap.Kind = dl.EventKind
 	}
 	return snap, nil

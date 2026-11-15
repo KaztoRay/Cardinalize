@@ -13,8 +13,8 @@ import (
 	actool "github.com/Autumn-27/norma/tool"
 )
 
-// assetInterceptCandidates 提取一条待插入资产输入项的 域名/IP/URL 候选串，用于资产拦截匹配。
-// URL 的 host 会拆出归类，使「只带 URL」的服务/端点资产也能被 域名/IP 规则命中。
+// assetInterceptCandidates 삽입 대기 중인 자산 입력 항목의 도메인/IP/URL 후보 문자열 추출, 자산 차단 매칭에 사용。
+// URL 의 host를 분리하여 분류해 'URL만 있는' 서비스/엔드포인트 자산도 도메인/IP 규칙에 적중되게 함。
 func assetInterceptCandidates(item assetInputItem) (domains, ips, urls []string) {
 	add := func(dst *[]string, s string) {
 		if s = strings.TrimSpace(s); s != "" {
@@ -42,7 +42,7 @@ func assetInterceptCandidates(item assetInputItem) (domains, ips, urls []string)
 	return domains, ips, urls
 }
 
-// assetInputLabel 返回一条待插入资产的简短标识，用于拦截说明消息。
+// assetInputLabel 삽입 예정 자산의 짧은 식별자 하나 반환, 차단 설명 메시지에 사용。
 func assetInputLabel(item assetInputItem) string {
 	typ := strings.TrimSpace(item.Type)
 	var target string
@@ -127,7 +127,7 @@ func (t *ToolSet) insertAssets() actool.CoreTool {
 			"auth/technologies/params 为追加合并(append)，不覆盖原值。\n"+
 			"返回：{results:[{index,id,type}], errors:[{index,error}]}",
 		obj(map[string]any{
-			// task_id 不暴露给模型：worker 归属哪个 task 由程序经 SetTaskID 权威赋值(见 handler)。
+			// task_id 모델에 노출하지 않음: worker가 어느 task에 귀속되는지는 프로그램이 SetTaskID로 권위 있게 할당(참조) handler)。
 			"assets": map[string]any{
 				"type":        "array",
 				"description": "资产数组，每个元素对应一条资产记录",
@@ -187,7 +187,7 @@ func (t *ToolSet) insertAssets() actool.CoreTool {
 						"description": "发现的认证信息列表，每条含 type/username/password 等字段（可选，追加不覆盖）",
 						"items":       map[string]any{"type": "object"},
 					},
-					// service (other，非 HTTP)
+					// service (other，비(non-) HTTP)
 					"service_name": str("服务名称，如 ssh/mysql/redis（service 非 HTTP 时必填）"),
 					"port":         intp("端口号（service 非 HTTP 时必填）"),
 					// endpoint
@@ -210,8 +210,8 @@ func (t *ToolSet) insertAssets() actool.CoreTool {
 			if err := json.Unmarshal(in, &a); err != nil {
 				return actool.Errorf("invalid input: " + err.Error()), nil
 			}
-			// task_id 由程序权威赋值(worker: SetTaskID)，不接受模型传入——避免模型漏传/错传
-			// 导致资产未归任务或归错任务。无任务上下文的调用方(auto/pentest/chat)其 t.taskID=0。
+			// task_id 프로그램이 권위 있게 할당(worker: SetTaskID), 모델 입력은 허용 안 함——모델의 누락 전달/오전달 방지
+			// 자산이 작업에 귀속되지 않거나 잘못 귀속되게 함. 작업 컨텍스트가 없는 호출 측(auto/pentest/chat)의 t.taskID=0。
 			taskID := t.taskID
 
 			type result struct {
@@ -227,8 +227,8 @@ func (t *ToolSet) insertAssets() actool.CoreTool {
 			var results []result
 			var errs []errEntry
 
-			// 资产闸门规则一次性载入；读取失败则跳过判定（不阻断插入）。
-			// 拦截规则 = 全局 ∪ 任务级 block；允许规则 = 任务级 allow。
+			// 자산 게이트 규칙을 일괄 로드; 읽기 실패 시 판정 건너뜀(삽입을 막지 않음）。
+			// 차단 규칙 = 전역 ∪ 작업 수준 block; 허용 규칙 = 작업 단위 allow。
 			blockRules, _ := t.as.ListAssetInterceptRules()
 			var allowRules []db.AssetInterceptRule
 			if t.taskID > 0 {
@@ -239,7 +239,7 @@ func (t *ToolSet) insertAssets() actool.CoreTool {
 			}
 
 			for i, item := range a.Assets {
-				// 资产闸门：先拦截后允许，被拒的资产禁止插入（跳过 Upsert 及后续副作用）。
+				// 자산 게이트: 먼저 차단 후 허용, 거부된 자산은 삽입 금지(Upsert 및 후속 부작용 건너뜀）。
 				domains, ips, urls := assetInterceptCandidates(item)
 				if d := db.EvaluateAssetGate(blockRules, allowRules, domains, ips, urls); !d.Allowed {
 					errs = append(errs, errEntry{
@@ -352,10 +352,10 @@ func (t *ToolSet) insertAssets() actool.CoreTool {
 					}
 					_ = t.as.SetTaskAssetSource(taskID, id, "agent", summary, sourceNodeID)
 				}
-				// 自动入测试范围(source='auto')：只对 worker 顶层显式插入的这一项，按其
-				// 类型加保守范围；side-effect 派生的资产不经此处，故范围不盲目扩大。taskID=0 时无操作。
-				// 与覆盖度开关无关：task_scope 是任务的范围边界(list/查询的过滤基准)，
-				// 覆盖度开关只决定要不要把它当分母去算指标，不决定要不要累积范围本身。
+				// 테스트 범위에 자동 포함(source='auto')：worker 최상위에 명시적으로 삽입된 이 항목에 대해서만, 그것의 ~에 따라
+				// 유형에 보수적 범위 추가; side-effect로 파생된 자산은 여기를 거치지 않으므로 범위를 함부로 넓히지 않음。taskID=0 시 동작 없음。
+				// 커버리지 스위치와 무관: task_scope 는 작업의 범위 경계(list/조회의 필터 기준)，
+				// 커버리지 스위치는 이를 분모로 지표 계산에 쓸지만 결정, 범위 자체의 누적 여부는 결정하지 않음。
 				{
 					svcIP := item.ServiceIP
 					if svcIP == "" {
@@ -455,7 +455,7 @@ func (t *ToolSet) addTaskScope() actool.CoreTool {
 			}
 			var a struct {
 				Entries    []scopeEntry `json:"entries"`
-				scopeEntry              // 单条模式
+				scopeEntry              // 단건 모드
 				Reason     string       `json:"reason"`
 			}
 			_ = json.Unmarshal(in, &a)
@@ -587,7 +587,7 @@ func (t *ToolSet) listAssets() actool.CoreTool {
 	)
 }
 
-// listCompanies lets an agent enumerate companies (企业) with their scope + asset count.
+// listCompanies lets an agent enumerate companies (기업) with their scope + asset count.
 func (t *ToolSet) listCompanies() actool.CoreTool {
 	return readTool(
 		"list_companies",
@@ -647,20 +647,20 @@ func splitLines(s string) []string {
 // WorkerTools returns the tool set for a work agent.
 func (t *ToolSet) WorkerTools() []actool.CoreTool {
 	return []actool.CoreTool{
-		// list_findings 保留：报漏洞前先查本任务已确认漏洞，避免重复上报同一漏洞。
+		// list_findings 유지: 취약점 보고 전에 이 작업에서 이미 확인된 취약점을 먼저 조회하여 동일 취약점의 중복 보고 방지。
 		t.listFindings(),
 		t.addFinding(), t.recordFact(),
 		// asset management (handlers guard nil store internally)。
-		// add_company_scope 不给 worker：定义企业资产范围属规划/主控/Auto 的职责，worker 只执行探索。
+		// add_company_scope worker에게 주지 않음: 기업 자산 범위 정의는 플래닝/메인/Auto의 책무, worker는 탐색만 수행。
 		t.insertAssets(), t.listAssets(),
-		// 跨 work 回看：worker 也可复用其他 work 的观察，避免重复劳动。
-		// search_all_worker_traces：不必先知道 intent_id，按关键字全局捞命中步骤；
-		// get_worker_trace：锁定某条 work 后列步骤/就地搜/取完整内容。
+		// work 간 회고: worker도 다른 work의 관찰을 재사용하여 중복 작업을 피할 수 있음。
+		// search_all_worker_traces：intent_id를 미리 알 필요 없이 키워드로 전역에서 적중 단계를 건져 올림；
+		// get_worker_trace：특정 work 를 고정한 후 단계 나열/현장 검색/전체 내용 취득。
 		t.searchAllWorkerTraces(), t.getWorkerTrace(),
-		// node_detail：worker 拿到 intent_id/节点 id 后可查该节点完整详情（配合上面的回看）。
+		// node_detail：worker intent_id/노드 id 를 얻은 후 해당 노드 전체 상세 조회 가능(위의 재조회와 함께）。
 		t.nodeDetail(),
-		// 以下工具仍【不给】worker，只留给 planner/main（读上下文、跨 work 复盘是规划职责，
-		// worker 只做单条意图的执行与写回）：list_facts / list_companies / list_worker_traces。
+		// 아래 도구는 여전히 worker 에게 【주지 않음】, planner/main 전용(컨텍스트 읽기, work 간 회고는 계획 책무，
+		// worker 단일 의도의 실행과 기록만 수행）：list_facts / list_companies / list_worker_traces。
 	}
 }
 
@@ -670,17 +670,17 @@ func (t *ToolSet) MainAgentTools() []actool.CoreTool {
 		t.graphOverview(), t.listFindings(), t.listFacts(), t.nodeDetail(),
 		t.expandDigest(), // cold-digest §6.1
 		t.getWorkerOutput(), t.getWorkerTrace(), t.searchAllWorkerTraces(), t.addHint(), t.addIntent(),
-		// steer_work：人可对某条正在运行的意图(work)实时注入纠偏指令（不打断、不丢进展）。
+		// steer_work：사람이 실행 중인 의도(work)에 실시간으로 교정 지시를 주입할 수 있음(중단하지 않고 진행을 잃지 않음）。
 		t.steerWorkTool(),
-		// set_goals：人可在运行时给本任务补一个新的最终目标（规划者据此重判是否达成）。
+		// set_goals：사람이 런타임에 본 태스크에 새 최종 목표를 추가 가능(플래너가 이를 근거로 달성 여부 재판정)）。
 		t.setGoals(),
-		// set_constraints：人可在运行时给本任务补/改操作约束（allow/deny），约束 planner/worker 的探索边界。
+		// set_constraints：사람이 런타임에 본 작업에 작업 제약(allow/deny)을 보완/변경하여 planner/worker의 탐색 경계를 제약할 수 있음。
 		t.setConstraints(),
 		// asset management (handlers guard nil store internally)
 		t.insertAssets(), t.addCompanyScope(), t.listAssets(),
 		t.addFinding(), t.recordFact(),
 		t.addTaskScope(),
-		// list_untested_assets：按需查本任务范围内未测资产(类型+分页)，自行决定补测。
+		// list_untested_assets：필요 시 본 작업 범위 내 미테스트 자산(유형+페이지) 조회, 보완 테스트 여부는 자체 판단。
 		t.listUntestedAssets(),
 	}
 }

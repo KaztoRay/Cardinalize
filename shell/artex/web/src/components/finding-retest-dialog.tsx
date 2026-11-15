@@ -28,7 +28,7 @@ interface FindingRetestDialogProps {
   onStarted?: (retest: FindingRetest) => void;
 }
 
-// 仅在打开时挂载，关闭后清空说明；列表与详情共用提交锁及错误处理，启动后留在当前页。
+// 열릴 때만 마운트, 닫히면 설명 비움; 목록과 상세가 제출 락과 오류 처리를 공유, 시작 후 현재 페이지에 머묾。
 export function FindingRetestDialog({ findingId, findingName, onClose, onStarted }: FindingRetestDialogProps) {
   const t = useTranslations("retest.dialog");
   const notesId = React.useId();

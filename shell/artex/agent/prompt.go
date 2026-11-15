@@ -26,15 +26,15 @@ type GoalsVars struct{ EngagementDescription, DataDir, Now string }
 // elapsed time (e.g. a timed benchmark's "last N hours" window).
 func nowStr() string { return time.Now().Format("2006-01-02 15:04:05 MST") }
 
-// renderSystem returns the rendered system-prompt BODY (段 [A]) for agentKey.
+// renderSystem returns the rendered system-prompt BODY (단락 [A]) for agentKey.
 // Precedence: the DB-stored template (if any) over the built-in default template
 // (def). BOTH are Go templates now — the built-in default is seeded into the DB
 // verbatim, so the two paths render identically until a user edits the prompt.
 // Rendering always runs (def used to be pre-substituted plain text; it is now a
 // {{.Var}} template like the DB one). On any render error we fall back to the
 // default template, then to the raw default string — an agent never starts with a
-// half-rendered prompt. Callers append the code-owned tail (trafficTool / 中间产物
-// 输出规约) AFTER this, so those can't be edited away via the DB body.
+// half-rendered prompt. Callers append the code-owned tail (trafficTool / 중간 산출물
+// 출력 규약) AFTER this, so those can't be edited away via the DB body.
 func renderSystem(agentKey, def string, vars any) string {
 	tmpl := def
 	if PromptOverride != nil {
@@ -56,7 +56,7 @@ func renderSystem(agentKey, def string, vars any) string {
 // appended AFTER the rendered body and the artifact/traffic tails on every
 // user-facing agent role, so a DB-edited prompt body can never drop it — the same
 // guarantee artifactSpec gives. It does NOT translate the agent "brain": the
-// benchmarked Chinese reasoning body (段 [A]) stays verbatim. It only constrains
+// benchmarked Chinese reasoning body (단락 [A]) stays verbatim. It only constrains
 // the LANGUAGE of what the agent SHOWS to the user. Written in Chinese so it stays
 // in the body's language (keeping the model's reasoning register stable) while
 // forcing Korean OUTPUT — this is the localization approach: preserve behavior,
@@ -66,7 +66,7 @@ func renderSystem(agentKey, def string, vars any) string {
 //
 // Two anti-drift clauses were added after the end-to-end run (L1): live models
 // leaked (1) Chinese into the planner's situation summary — mirroring the Chinese
-// brain body (段 [A]) — and (2) English into report_finding's structured fields —
+// brain body (단락 [A]) — and (2) English into report_finding's structured fields —
 // mirroring an English target app/evidence. The directive now names the planner
 // situation summary as a user-facing field and explicitly forbids mirroring BOTH
 // the Chinese instruction language AND the target/material language in the display

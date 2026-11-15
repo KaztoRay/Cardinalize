@@ -12,18 +12,18 @@ import (
 	"github.com/Autumn-27/artex/db"
 )
 
-// 任务级超时协调器(见 docs/任务级超时与收尾设计.md §4/§8.5)。
-// 绝对墙钟:每个带 timeout 的任务一个定时 goroutine,到点驱动有序收尾时序:
-//   ① settling → ② worker 停领新意图 / ③ planner 丢弃普通 notify
-//   ④ 等在跑 worker drain(受 grace) → ⑤ 终局一轮 planner 判定 → ⑥ 定终态(带守卫)
+// 작업 수준 타임아웃 코디네이터(docs/작업 수준 타임아웃 및 마무리 설계 참조.md §4/§8.5)。
+// 절대 월 클록: timeout이 있는 태스크마다 타이머 goroutine 하나, 시점 도달 시 순차 마무리 시퀀스 구동:
+//   ① settling → ② worker 새 의도 수령 중단 / ③ planner 일반 ...을 폐기 notify
+//   ④ 실행 중인 worker drain 대기(의 제약을 받음 grace) → ⑤ 종료 라운드 planner 판정 → ⑥ 종료 상태 확정(가드 포함)
 
 const (
-	settleDrainGrace     = 90 * time.Second // 等在跑 worker 优雅收尾的上限;超过则硬 cancel
-	deadlinePollInterval = 2 * time.Second  // deadline 未盖章/LLM 未就绪时的轮询间隔
-	deadlineMaxSleep     = 30 * time.Second // 单次最长睡眠(便于周期复查终态)
+	settleDrainGrace     = 90 * time.Second // 실행 중 worker 의 우아한 마무리 대기 상한;초과하면 강제 cancel
+	deadlinePollInterval = 2 * time.Second  // deadline 미승인/LLM 미준비 시의 폴링 간격
+	deadlineMaxSleep     = 30 * time.Second // 단일 최대 슬립(종료 상태 주기적 재확인 용이))
 )
 
-// ---------- settling 状态 ----------
+// ---------- settling 상태 ----------
 
 func (e *Engine) isSettling(taskID string) bool {
 	v, _ := e.settling.Load(taskID)
@@ -37,7 +37,7 @@ func (e *Engine) markSettling(taskID string) bool {
 	return !loaded
 }
 
-// ---------- 在跑计数(worker.Execute + planner.Plan),用于 drain ----------
+// ---------- 실행 중 카운트(worker.Execute + planner.Plan), 용도: drain ----------
 
 func (e *Engine) inflightCounter(taskID string) *int64 {
 	v, _ := e.inflight.LoadOrStore(taskID, new(int64))
@@ -103,7 +103,7 @@ func (e *Engine) stampFirstRun(t *Task) {
 	dl, err := e.m.StampTaskFirstRun(t.ID)
 	if err != nil {
 		log.Printf("[deadline] task %s 盖章 first_run 失败: %v", t.ID, err)
-		e.stamped.Delete(t.ID) // 允许下次重试
+		e.stamped.Delete(t.ID) // 다음 재시도 허용
 		return
 	}
 	if dl > 0 {
@@ -123,7 +123,7 @@ func (e *Engine) clockCtx(base context.Context, t *Task, final bool) context.Con
 	return agent.WithTaskClock(base, agent.TaskClock{DeadlineUnix: dl, Final: final})
 }
 
-// ---------- 协调器 ----------
+// ---------- 코디네이터 ----------
 
 // startDeadlineCoordinator launches the per-task deadline timer once (idempotent).
 // Called from Run() and from the restart reload path, so non-active timeout tasks
@@ -187,30 +187,30 @@ func (e *Engine) settleTask(ctx context.Context, t *Task) {
 	}
 	log.Printf("[deadline] task %s 到达超时上限,进入收尾时序", t.ID)
 
-	// ④ 等在跑 worker/planner drain(在跑 run 因夹逼的 MaxDuration 自行进收尾);
-	// 超过 grace 仍未清空 → 硬 cancel 该任务 exec ctx(settling-aware 分支正确归类)。
+	// ④ 실행 중인 worker/planner drain 대기(실행 중인 run은 조여진 MaxDuration으로 스스로 마무리에 진입);
+	// grace를 초과해도 여전히 비워지지 않음 → 해당 작업의 exec ctx를 하드 cancel(settling-aware 분기가 올바르게 분류)。
 	hardStop := time.Now().Add(settleDrainGrace)
 	for e.inflightCount(t.ID) > 0 {
 		if time.Now().After(hardStop) {
 			log.Printf("[deadline] task %s drain 超时(%s),硬取消在跑 run", t.ID, settleDrainGrace)
 			e.cancelExec(t.ID, agent.AbortSettleDrainTimeout)
-			_ = sleepCtx(ctx, 3*time.Second) // 给 worker 分支一点时间落库/归类
+			_ = sleepCtx(ctx, 3*time.Second) // worker 분기에 DB 저장/분류할 시간을 약간 줌
 			break
 		}
 		if sleepCtx(ctx, 500*time.Millisecond) {
-			return // 引擎整体关停
+			return // 엔진 전체 종료
 		}
 	}
 
-	// ⑤ 终局一轮 planner(任务超时词,最后目标判定,不产新意图)。
+	// ⑤ 종국 1라운드 planner(작업 타임아웃 문구, 최종 목표 판정, 새 의도 생성 안 함)。
 	met := e.runFinalPlannerRound(ctx, t)
 	if !e.beginTaskOperation(t.ID) {
 		return
 	}
 	defer e.decInflight(t.ID)
 
-	// ⑥ 定终态(带守卫):met → done(completed);否则 timeout。若常规路径已先落 done,
-	// 守卫(SetTaskStatusGuarded)会拒绝覆盖,保留 completed 语义。
+	// ⑥ 종료 상태 확정(가드 포함):met → done(completed);아니면 timeout. 일반 경로가 먼저 기록했다면 done,
+	// 가드(SetTaskStatusGuarded)가 덮어쓰기를 거부하여 completed 의미를 유지。
 	status := "timeout"
 	if met {
 		status = "done"
@@ -250,7 +250,7 @@ func (e *Engine) runFinalPlannerRound(ctx context.Context, t *Task) (met bool) {
 		}
 		planner, _ = e.snapshotFor(t)
 	}
-	// 独立 ctx(不挂 execCancel,避免 pause/硬 cancel 打断这最后一轮),带 Final 注入任务超时词。
+	// 독립 ctx(execCancel 에 걸지 않음, pause/하드 cancel 이 이 마지막 라운드를 끊는 것을 방지), Final 로 태스크 타임아웃 문구 주입。
 	fctx := e.clockCtx(ctx, t, true)
 	if !e.beginTaskOperation(t.ID) {
 		return false

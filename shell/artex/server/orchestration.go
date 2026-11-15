@@ -24,11 +24,11 @@ func jsonResult(v any) (actool.Result, error) {
 	return actool.Text(string(b)), nil
 }
 
-// 本文件实现 P2「跨任务编排工具集」(docs/跑分编排 §2 P2)。这些是 host 工具——需要
-// 访问 Manager(任意任务的 Store)、Engine(暂停)、以及建任务流程,所以住在 server 层。
-// 读类工具把「现有 per-task 工具」重定向到目标任务的 store 上跑(建一个临时 ToolSet
-// 并 Call 其对应工具),从而复用完全相同的逻辑;控制类(spawn/pause)直接调 Manager/Engine。
-// 它们像流量工具一样 seed 进 tools 表、按 agent 绑定(只绑给编排 agent 才可见)。
+// 이 파일은 P2 '교차 작업 오케스트레이션 도구 집합'을 구현(docs/벤치마크 오케스트레이션 §2 P2)。이것들은 host 도구——필요
+// Manager(임의 작업의 Store), Engine(일시정지), 그리고 작업 생성 흐름에 접근하므로 server 레이어에 위치。
+// 읽기 계열 도구는 '기존 per-task 도구'를 대상 작업의 store로 리다이렉트하여 실행(임시 하나 생성 ToolSet
+// 그리고 해당 도구를 Call), 이로써 완전히 동일한 로직을 재사용;제어류(spawn/pause)는 직접 호출 Manager/Engine。
+// 이들은 트래픽 도구처럼 tools 테이블에 시드되고 agent 별로 바인딩됨(오케스트레이션 agent 에만 바인딩해야 보임)。
 
 // hostTools is the runtime host-tool provider fed to ToolAugment: traffic tools
 // (gated by capture) + cross-task orchestration tools + user-defined custom tools.
@@ -40,7 +40,7 @@ func jsonResult(v any) (actool.Result, error) {
 func (s *Server) hostTools() ([]actool.CoreTool, map[string][]string) {
 	tools := append(s.m.HostTools(), s.orchestrationTools()...)
 	tools = append(tools, s.findingRetestTools()...)
-	tools = append(tools, s.platformTools()...) // 平台操作工具(建改 skill/工具/MCP，给 Auto 用)
+	tools = append(tools, s.platformTools()...) // 플랫폼 작업 도구(skill/도구/MCP 생성·수정, Auto용)
 	custom, err := s.customTools()
 	if err != nil {
 		log.Printf("[custom-tool] 加载失败: %v", err)
@@ -166,8 +166,8 @@ func (s *Server) delegateToTask(ctx context.Context, in json.RawMessage, pick fu
 	if s.m.Assets() != nil {
 		tsx.SetAssetStore(s.m.Assets(), s.m.Assets().Companies())
 	}
-	tsx.SetNotify(t.Notify)         // 通用唤醒（无专用回调的写操作走它；读工具为 no-op）
-	tsx.SetNotifyHint(t.NotifyHint) // add_hint → 记一条「人新增了 N 条战略提示：…」触发并唤醒 planner
+	tsx.SetNotify(t.Notify)         // 범용 웨이크(전용 콜백이 없는 쓰기 작업은 이를 경유; 읽기 도구는 다음) no-op）
+	tsx.SetNotifyHint(t.NotifyHint) // add_hint → 「사람이 전략 힌트 N건을 추가함」을 한 건 기록：…」트리거하여 깨움 planner
 	return pick(tsx).Call(ctx, inner, nil)
 }
 
@@ -272,7 +272,7 @@ func (s *Server) toolSpawnTask() actool.CoreTool {
 			if a.TimeoutSeconds < 0 {
 				a.TimeoutSeconds = 0
 			}
-			// 只读继承来源任务：数量上限 + 每个 id 有效/去重/存在，校验规则与 HTTP 建任务一致。
+			// 읽기 전용 상속 소스 작업: 수량 상한 + 각 id의 유효성/중복 제거/존재 여부, 검증 규칙은 HTTP 작업 생성과 동일。
 			if len(a.SourceTaskIDs) > db.MaxTaskSourceCount {
 				return actool.Errorf(fmt.Sprintf("关联任务最多选择 %d 个", db.MaxTaskSourceCount)), nil
 			}
@@ -320,9 +320,9 @@ func (s *Server) toolSpawnTask() actool.CoreTool {
 					_ = s.m.PG().SetParentRef(id, a.ParentRef)
 				}
 			}
-			// 共享的建后流程,与 HTTP 建任务(server.go createTask)复用同一段 launchTask:
-			// seed + 后台可见地做目标分解(第0轮/LLM步骤/逐条goal) + engine.Run。
-			// seed_first_intent 默认 false(标准先规划再执行);简单任务可开启直接下发一 work 测试。
+			// 공유되는 생성 후 프로세스로, HTTP 작업 생성(server.go createTask)과 동일 구간을 재사용 launchTask:
+			// seed + 백그라운드에서 가시적으로 목표 분해(0라운드/LLM 스텝/건별)goal) + engine.Run。
+			// seed_first_intent 기본값 false(표준 방식인 먼저 계획 후 실행);단순 작업은 work 하나를 바로 하달해 테스트하도록 켤 수 있음。
 			s.launchTask(t, a.Description+" "+a.Goal, a.SeedFirstIntent)
 			return actool.Text(fmt.Sprintf("task created: %s", t.ID)), nil
 		})
@@ -438,7 +438,7 @@ func (s *Server) toolUpdateFindingReport() actool.CoreTool {
 				Report          string          `json:"report"`
 			}
 			_ = json.Unmarshal(in, &a)
-			nodeID := parseProfileID(a.FindingID) // 复用「数字或数字字符串」解析
+			nodeID := parseProfileID(a.FindingID) // 「숫자 또는 숫자 문자열」 파싱 재사용
 			if nodeID <= 0 {
 				return actool.Errorf("finding_id 无效"), nil
 			}
@@ -471,8 +471,8 @@ func (s *Server) deriveTaskStatus(t *Task) string {
 // are bindable per-agent (default: bound to nobody — opt-in for orchestration
 // agents). First-insert only, like the traffic seeds.
 func (s *Server) seedOrchestrationTools() {
-	// task-op + platform tools default-bind to the built-in Auto agent (它天生用来
-	// 操作平台)。SeedTool 首插入生效;老库已 seed 的行由 seedAutoDefaultBindings 补绑。
+	// task-op + platform tools default-bind to the built-in Auto agent (본래 ~용으로 만들어짐
+	// 운영 플랫폼). SeedTool 최초 삽입 시 적용;구 DB에 이미 seed된 행은 seedAutoDefaultBindings가 추가 바인딩。
 	autoAgents, _ := json.Marshal([]string{"auto"})
 	for _, t := range s.orchestrationTools() {
 		schema, _ := json.Marshal(t.InputSchema())
@@ -491,26 +491,26 @@ func (s *Server) seedOrchestrationTools() {
 	s.seedPlannerDefaultBindings()
 	s.seedPlannerListAssetsBinding()
 	s.seedCompanyScopeRebind()
-	s.seedWorkerReadToolsUnbind() // list_facts/list_companies/list_worker_traces 从 worker 默认解绑(一次性)
-	s.seedWorkerReadbackRebind()  // 修复旧迁移误删：把 search_all_worker_traces/get_worker_trace/node_detail 补绑回 worker(一次性)
+	s.seedWorkerReadToolsUnbind() // list_facts/list_companies/list_worker_traces worker에서 기본 바인딩 해제(일회성)
+	s.seedWorkerReadbackRebind()  // 구 마이그레이션의 오삭제 복구: search_all_worker_traces/get_worker_trace/node_detail을 worker에 재바인딩(일회성))
 	s.seedAutoReportFindingBinding()
 	s.unbindGoalMetDefault()
-	s.reseedGoalsPrompt()             // goals 提示词加入「抽操作约束」步 → 旧库追加一版新默认(一次性)
-	s.reseedMainAgentPrompt()         // mainagent 提示词加入「目标达成后 add_intent 反问是否建目标」(一次性)
-	s.reseedPlannerPrompt()           // planner 提示词:重写「0 意图」正当理由 + 加量化验收核对(一次性)
-	s.reseedWorkerPrompt()            // worker 提示词:加否定结论证据门槛(一次性)
-	s.seedReporterAgent()             // 预置「보고서 작성」agent + 工具绑定 + finding 触发器(一次性)
-	s.upgradeReporterTriggerMessage() // 老库补迁移:让 reporter 回传 evidence_version(一次性)
-	s.seedFindingTrafficTools()       // 增加可选证据参数及只读证据工具，保留用户配置
+	s.reseedGoalsPrompt()             // goals 프롬프트에 「작업 제약 추출」 스텝 추가 → 구 DB에 새 기본값 한 버전 추가(일회성)
+	s.reseedMainAgentPrompt()         // mainagent 프롬프트에 「목표 달성 후 add_intent 로 목표 생성 여부 되물음」을 추가(일회성)
+	s.reseedPlannerPrompt()           // planner 프롬프트: 「0 의도」 정당 사유 재작성 + 정량 검수 대조 추가(일회성)
+	s.reseedWorkerPrompt()            // worker 프롬프트: 부정 결론 증거 임계치 추가(일회성)
+	s.seedReporterAgent()             // 사전 설정「보고서 작성」agent + 도구 바인딩 + finding 트리거(일회성)
+	s.upgradeReporterTriggerMessage() // 구 DB 마이그레이션 보완: reporter가 evidence_version을 회신하게 함(일회성))
+	s.seedFindingTrafficTools()       // 선택적 증거 파라미터와 읽기 전용 증거 도구 추가, 사용자 설정 유지
 	s.seedFindingWorkflowTools()
-	// 注：pentest 的默认工具绑定无需迁移——BuiltinToolSeeds 在全新初始化时就把
-	// list_assets/insert_assets/report_finding/list_findings/list_companies 连同
-	// pentest 一起 seed 好了（项目尚无旧库，不做迁移）。
+	// 참고: pentest의 기본 도구 바인딩은 마이그레이션 불필요——BuiltinToolSeeds 완전 신규 초기화 시에
+	// list_assets/insert_assets/report_finding/list_findings/list_companies ~와 함께
+	// pentest 함께 시드함(프로젝트에 아직 구 DB 없음, 마이그레이션 안 함）。
 }
 
 // refreshBuiltinToolSchemas propagates code schema/description changes on the
 // orchestration + platform tools into already-seeded rows ONCE per version flag —
-// SeedTool is first-insert-only, so a new param (e.g. spawn_task 的 llm_profile) never
+// SeedTool is first-insert-only, so a new param (e.g. spawn_task 의 llm_profile) never
 // reaches an old DB otherwise. Preserves each tool's agent binding + enabled flag.
 // Bump the flag whenever these tools' schemas/descriptions change in code.
 func (s *Server) refreshBuiltinToolSchemas() {
@@ -525,13 +525,13 @@ func (s *Server) refreshBuiltinToolSchemas() {
 			log.Printf("[tools] refresh %s schema failed: %v", t.Name(), err)
 		}
 	}
-	// 同时把部分内置 agent 工具刷成代码默认：
-	//   - goal_met：旧库 seed 的描述带“结束本轮规划”的误导，会让 planner 把它当成
-	//     “结束空轮”的手段、刚开跑就误判整个任务完成。
-	//   - insert_assets：新增 related 入参(标记资产是否与当前任务相关、决定是否入覆盖度)，
-	//     SeedTool 首插入only，旧库已 seed 的 schema 否则收不到这个新参数。
-	//   - list_facts：改为分页，新增 limit/before/q 入参；旧库已 seed 的空 schema 否则
-	//     在工具管理页显示「无参数」，模型也拿不到这几个参数说明。
+	// 동시에 일부 내장 agent 도구를 코드 기본값으로 갱신：
+	//   - goal_met：구 DB의 seed 설명에 포함됨“이번 라운드 계획 종료”의 오도, planner가 그것을 다음으로 간주하게 함
+	//     “공회전 라운드 종료”의 수단, 막 시작하자마자 전체 작업 완료로 오판。
+	//   - insert_assets：related 입력 파라미터 추가(자산이 현재 태스크와 관련 있는지 표시, 커버리지 포함 여부 결정)，
+	//     SeedTool 최초 삽입 only, 이미 seed 된 구 DB 의 schema 는 아니면 이 새 파라미터를 받지 못함。
+	//   - list_facts：페이지네이션으로 변경, limit/before/q 입력 파라미터 추가; 구 DB 가 이미 시드한 빈 schema 는 그러지 않으면
+	//     도구 관리 페이지에 '파라미터 없음' 표시, 모델도 이 파라미터 설명들을 받지 못함。
 	refreshBuiltin := map[string]bool{"goal_met": true, "insert_assets": true, "list_facts": true}
 	for _, sd := range agent.BuiltinToolSeeds() {
 		if !refreshBuiltin[sd.Key] {
@@ -563,26 +563,26 @@ func (s *Server) unbindGoalMetDefault() {
 	_ = s.m.pg.SetSetting(flag, "true")
 }
 
-// reseedGoalsPrompt 把 goals 目标拆解器的提示词刷成【当前代码默认】——因为默认正文新增了
-// 「先抽操作约束(set_constraints)再拆目标」这一步,而 SeedPromptIfEmpty 首插入only,旧库
-// 已有的 version 1 收不到这步。这里用版本管理【追加一个新版本】并切过去(ResetPromptToDefault),
-// 旧的版本仍保留在历史里,用户若自定义过可从版本记录找回。settings flag 守卫 → 只做一次;
-// 以后默认再变就 bump 这个 flag。全新库无需处理(SeedPromptIfEmpty 已 seed 最新默认)。
+// reseedGoalsPrompt goals 목표 분해기의 프롬프트를 [현재 코드 기본값]으로 갱신】——기본 본문에 ~가 추가되었기 때문
+// 「'먼저 작업 제약 추출(set_constraints) 후 목표 분해' 단계, 반면 SeedPromptIfEmpty는 최초 삽입만, 구 DB
+// 기존 version 1 은 이 단계를 받지 못함. 여기서는 버전 관리로 【새 버전 추가】하고 전환(ResetPromptToDefault),
+// 구 버전은 이력에 그대로 보존, 사용자가 커스터마이즈했다면 버전 기록에서 복원 가능. settings flag 로 가드 → 한 번만 수행;
+// 이후 기본값이 또 바뀌면 이 flag를 bump. 완전 새 DB는 처리 불필요(SeedPromptIfEmpty가 이미 최신 기본값 seed함)。
 func (s *Server) reseedGoalsPrompt() {
 	const flag = "goals_prompt_constraint_step_v1"
 	if v, _, _ := s.m.pg.GetSetting(flag); v == "true" {
 		return
 	}
-	defer func() { _ = s.m.pg.SetSetting(flag, "true") }() // 无论成功与否只尝试一次
+	defer func() { _ = s.m.pg.SetSetting(flag, "true") }() // 성공 여부와 무관하게 한 번만 시도
 	a, err := s.m.pg.GetAgentByKey("goals")
 	if err != nil || a == nil {
-		return // 全新库尚未建 agent 行时,seedPrompts 会直接 seed 最新默认,无需此迁移
+		return // 완전히 새 DB에 아직 agent 행이 없으면 seedPrompts가 최신 기본값을 바로 seed하므로 이 마이그레이션 불필요
 	}
 	tmpl := agent.BuiltinPromptSeeds()["goals"]
 	if tmpl == "" {
 		return
 	}
-	// 全新库 seedPrompts 已 seed 最新默认 → 当前版本已等于代码默认,不必再追加重复版本。
+	// 신규 DB의 seedPrompts에 최신 기본값 seed 완료 → 현재 버전이 코드 기본값과 동일하므로 중복 버전을 추가할 필요 없음。
 	if cur, err := s.m.pg.CurrentPrompt(a.ID); err == nil && cur == tmpl {
 		return
 	}
@@ -593,26 +593,26 @@ func (s *Server) reseedGoalsPrompt() {
 	log.Printf("[prompts] goals 提示词已追加新默认版本(加入抽操作约束步,一次性)")
 }
 
-// reseedMainAgentPrompt 把 mainagent 提示词刷成【当前代码默认】——默认正文新增了「目标全部
-// 达成后 add_intent 直投意图时,反问人是否登记为正式目标」这段引导,而 SeedPromptIfEmpty 首插入
-// only,旧库已有版本收不到。用版本管理【追加一个新版本】并切过去(ResetPromptToDefault),旧版本仍
-// 保留在历史里,用户若自定义过可从版本记录找回。settings flag 守卫 → 只做一次。全新库无需处理
-// (SeedPromptIfEmpty 已 seed 最新默认)。与 reseedGoalsPrompt 完全同构。
+// reseedMainAgentPrompt mainagent 프롬프트를 [현재 코드 기본값]으로 갱신】——기본 본문에 「목표 전부」가 추가됨
+// 달성 후 add_intent로 의도를 직접 투입할 때 사람에게 정식 목표로 등록할지 되묻기' 안내, 반면 SeedPromptIfEmpty는 최초 삽입
+// only,구 DB 의 기존 버전은 받지 못함. 버전 관리로 【새 버전 추가】하고 전환(ResetPromptToDefault), 구 버전은 여전히
+// 이력에 보존, 사용자가 커스터마이즈했다면 버전 기록에서 복원 가능. settings flag 로 가드 → 한 번만 수행. 완전히 새 DB 는 처리 불필요
+// (SeedPromptIfEmpty 이미 최신 기본값 seed됨). reseedGoalsPrompt와 완전히 동형。
 func (s *Server) reseedMainAgentPrompt() {
 	const flag = "mainagent_prompt_goalless_intent_v1"
 	if v, _, _ := s.m.pg.GetSetting(flag); v == "true" {
 		return
 	}
-	defer func() { _ = s.m.pg.SetSetting(flag, "true") }() // 无论成功与否只尝试一次
+	defer func() { _ = s.m.pg.SetSetting(flag, "true") }() // 성공 여부와 무관하게 한 번만 시도
 	a, err := s.m.pg.GetAgentByKey("mainagent")
 	if err != nil || a == nil {
-		return // 全新库尚未建 agent 行时,seedPrompts 会直接 seed 最新默认,无需此迁移
+		return // 완전히 새 DB에 아직 agent 행이 없으면 seedPrompts가 최신 기본값을 바로 seed하므로 이 마이그레이션 불필요
 	}
 	tmpl := agent.BuiltinPromptSeeds()["mainagent"]
 	if tmpl == "" {
 		return
 	}
-	// 全新库 seedPrompts 已 seed 最新默认 → 当前版本已等于代码默认,不必再追加重复版本。
+	// 신규 DB의 seedPrompts에 최신 기본값 seed 완료 → 현재 버전이 코드 기본값과 동일하므로 중복 버전을 추가할 필요 없음。
 	if cur, err := s.m.pg.CurrentPrompt(a.ID); err == nil && cur == tmpl {
 		return
 	}
@@ -623,27 +623,27 @@ func (s *Server) reseedMainAgentPrompt() {
 	log.Printf("[prompts] mainagent 提示词已追加新默认版本(加入目标达成后反问建目标,一次性)")
 }
 
-// reseedPlannerPrompt 把 planner 提示词刷成【当前代码默认】——默认正文做了精简重构,并把「克制」降级为
-// 仅去重、新增「深度优先于覆盖度」「硬底线:目标未达成且无在跑意图必须产出」、给否定结论复核加上界。
-// 每次默认有实质变更就 bump 下面的 flag(当前 v2)让存量旧库再刷一次。SeedPromptIfEmpty 首插入only,旧库已有版本收不到,故用版本管理
-// 【追加一个新版本】并切过去(ResetPromptToDefault),旧版本仍保留在历史里,用户若自定义过可从版本记录
-// 找回。settings flag 守卫 → 只做一次。全新库无需处理(SeedPromptIfEmpty 已 seed 最新默认)。与
-// reseedGoalsPrompt 完全同构。
+// reseedPlannerPrompt planner 프롬프트를 [현재 코드 기본값]으로 갱신】——기본 본문을 간소화 리팩터링하고 「절제」를 ~로 격하
+// 중복 제거만, '깊이가 커버리지보다 우선', '하드 바텀라인: 목표 미달성이고 실행 중 의도가 없으면 반드시 산출해야 함' 추가, 부정 결론 재검토에 상한 추가。
+// 기본값에 실질적 변경이 있을 때마다 아래 flag(현재 v2)를 bump 하여 기존 구 DB 를 한 번 더 갱신. SeedPromptIfEmpty 는 최초 삽입만 하므로 구 DB 의 기존 버전은 받지 못하여 버전 관리 사용
+// 【새 버전 추가】 후 그쪽으로 전환(ResetPromptToDefault), 구 버전은 이력에 그대로 보존, 사용자가 커스터마이즈했다면 버전 기록에서
+// 복구. settings flag 가드 → 한 번만 수행. 완전 새 DB는 처리 불필요(SeedPromptIfEmpty가 이미 최신 기본값 seed함). 다음과
+// reseedGoalsPrompt 완전히 동형。
 func (s *Server) reseedPlannerPrompt() {
 	const flag = "planner_prompt_compact_realistic_v2"
 	if v, _, _ := s.m.pg.GetSetting(flag); v == "true" {
 		return
 	}
-	defer func() { _ = s.m.pg.SetSetting(flag, "true") }() // 无论成功与否只尝试一次
+	defer func() { _ = s.m.pg.SetSetting(flag, "true") }() // 성공 여부와 무관하게 한 번만 시도
 	a, err := s.m.pg.GetAgentByKey("planner")
 	if err != nil || a == nil {
-		return // 全新库尚未建 agent 行时,seedPrompts 会直接 seed 最新默认,无需此迁移
+		return // 완전히 새 DB에 아직 agent 행이 없으면 seedPrompts가 최신 기본값을 바로 seed하므로 이 마이그레이션 불필요
 	}
 	tmpl := agent.BuiltinPromptSeeds()["planner"]
 	if tmpl == "" {
 		return
 	}
-	// 全新库 seedPrompts 已 seed 最新默认 → 当前版本已等于代码默认,不必再追加重复版本。
+	// 신규 DB의 seedPrompts에 최신 기본값 seed 완료 → 현재 버전이 코드 기본값과 동일하므로 중복 버전을 추가할 필요 없음。
 	if cur, err := s.m.pg.CurrentPrompt(a.ID); err == nil && cur == tmpl {
 		return
 	}
@@ -654,26 +654,26 @@ func (s *Server) reseedPlannerPrompt() {
 	log.Printf("[prompts] planner 提示词已追加新默认版本(精简重构+克制降级去重+深度优先+否定复核上界,一次性)")
 }
 
-// reseedWorkerPrompt 把 worker 提示词刷成【当前代码默认】——默认正文 record_fact 段删掉了「否定类结论
-// 写观察+试探性读法」整句、并把 confidence(observed/inferred)与「是否穷尽本意图手段」解耦(这些易误导规划者),
-// 同时把 facts 数组分条收紧为「彼此完全独立、无法归并」的极少数例外。bump flag 至 v3 让存量旧库再刷一次。
-// SeedPromptIfEmpty 首插入only,旧库已有版本收不到,故用版本管理【追加一个新版本】并切过去,旧版本仍保留在历史里可找回。
-// settings flag 守卫 → 只做一次。全新库无需处理。与 reseedGoalsPrompt 完全同构。
+// reseedWorkerPrompt worker 프롬프트를 【현재 코드 기본값】으로 갱신】——기본 본문 record_fact 절에서 '부정 유형 결론' ...을 삭제함
+// 관찰 + 탐색적 해석」 전체 문장을 작성하고, confidence(observed/inferred)와 「이 의도의 수단을 소진했는지」를 디커플링(이들은 플래너를 오도하기 쉬움),
+// 동시에 facts 배열을 건별로 「서로 완전 독립, 병합 불가」한 극소수 예외로 조임. bump flag 를 v3 로 올려 기존 구 DB 를 한 번 더 갱신。
+// SeedPromptIfEmpty 최초 삽입 전용, 구 DB 에 이미 있는 버전은 받지 못하므로 버전 관리로 【새 버전 추가】 후 전환, 구 버전은 이력에 보존되어 복구 가능。
+// settings flag 가드 → 한 번만 수행. 완전히 새 DB는 처리 불필요. reseedGoalsPrompt와 완전히 동형。
 func (s *Server) reseedWorkerPrompt() {
 	const flag = "worker_prompt_compact_v4"
 	if v, _, _ := s.m.pg.GetSetting(flag); v == "true" {
 		return
 	}
-	defer func() { _ = s.m.pg.SetSetting(flag, "true") }() // 无论成功与否只尝试一次
+	defer func() { _ = s.m.pg.SetSetting(flag, "true") }() // 성공 여부와 무관하게 한 번만 시도
 	a, err := s.m.pg.GetAgentByKey("worker")
 	if err != nil || a == nil {
-		return // 全新库尚未建 agent 行时,seedPrompts 会直接 seed 最新默认,无需此迁移
+		return // 완전히 새 DB에 아직 agent 행이 없으면 seedPrompts가 최신 기본값을 바로 seed하므로 이 마이그레이션 불필요
 	}
 	tmpl := agent.BuiltinPromptSeeds()["worker"]
 	if tmpl == "" {
 		return
 	}
-	// 全新库 seedPrompts 已 seed 最新默认 → 当前版本已等于代码默认,不必再追加重复版本。
+	// 신규 DB의 seedPrompts에 최신 기본값 seed 완료 → 현재 버전이 코드 기본값과 동일하므로 중복 버전을 추가할 필요 없음。
 	if cur, err := s.m.pg.CurrentPrompt(a.ID); err == nil && cur == tmpl {
 		return
 	}
@@ -684,32 +684,32 @@ func (s *Server) reseedWorkerPrompt() {
 	log.Printf("[prompts] worker 提示词已追加新默认版本(查上下文段收敛为 list_assets/list_findings,去掉 list_facts/node_detail/asset_neighbors,一次性)")
 }
 
-// reporterToolCallMessage 必须无条件要求先读一次 get_finding_traffic 再写报告。
-// 该工具是只读的、「不依赖捕获开关」,自动绑定关不关都能读到人工绑定的证据。若这里
-// 写成「启用自动绑定才读」,默认关闭配置下 reporter 就不会传 evidence_version,
-// SetFindingReportVersionByNodeID 便按 legacy 语义写 -1,漏洞详情与 Markdown 导出
-// 从此常驻「证据已变更，报告待更新」,而 UI 上没有任何入口能把它清掉。
+// reporterToolCallMessage 보고서를 쓰기 전에 반드시 무조건 get_finding_traffic을 한 번 읽도록 요구해야 함。
+// 이 도구는 읽기 전용이고 '캡처 스위치에 의존하지 않음', 자동 바인딩이 켜졌든 꺼졌든 수동 바인딩된 증거를 읽을 수 있음. 만약 여기서
+// 「자동 바인딩 활성화 시에만 읽음」으로 작성, 기본 꺼짐 설정에서는 reporter 가 전달하지 않음 evidence_version,
+// SetFindingReportVersionByNodeID legacy 의미에 따라 -1 로 씀, 취약점 상세와 Markdown 내보내기
+// 이후 「증거가 변경됨, 보고서 갱신 대기」가 상주하는데 UI 에 이를 지울 수 있는 진입점이 없음。
 const reporterToolCallMessage = "上面刚有一个漏洞被 report_finding 登记。请读取返回 JSON 的 finding_id（独立漏洞记录 ID）与 finding_node_id（探索节点 ID），" +
 	"先用 get_finding_traffic(finding_id) 读取当前证据清单及其 version（空清单是正常情况，照常写报告）；" +
 	"若运行指引启用自动绑定，在读取前先核实并关联本次漏洞的流量。节点详情使用 finding_node_id。" +
 	"最后调用 update_finding_report(finding_id=finding_node_id, report, evidence_version=实际读取版本) 保存，" +
 	"evidence_version 必须传，否则报告会被永久标记为待更新。不要混用两种编号。"
 
-// 旧版触发消息(0.3.8 及更早)。只有仍与它逐字相同的记录才会被迁移覆盖，用户改过的保持原样。
+// 구 버전 트리거 메시지(0.3.8 및 이전). 아직 그것과 글자 그대로 동일한 기록만 마이그레이션으로 덮어씀, 사용자가 변경한 것은 그대로 유지。
 const reporterToolCallMessageV1 = "上面刚有一个漏洞被 report_finding 登记。请从触发上下文里取出 finding_id" +
 	"（工具返回 \"finding recorded: <id>\" 里的数字）与任务 id，按你的职责撰写该漏洞的详细报告，" +
 	"最后调用 update_finding_report(finding_id, report) 保存。"
 
-// upgradeReporterTriggerMessage 把老库里仍是默认文案的 reporter 触发消息刷成新版本。
-// seedReporterAgent 受 reporter_agent_seed_v1 守卫且只在新建 agent 时写触发器，所以
-// 升级上来的库拿不到新文案 —— 工具 schema 由 seedFindingTrafficTools 补齐了
-// evidence_version，但没有任何东西告诉 reporter 去用它。一次性，且只覆盖未被改动的文案。
+// upgradeReporterTriggerMessage 기존 DB에서 여전히 기본 문구인 reporter 트리거 메시지를 새 버전으로 갱신。
+// seedReporterAgent reporter_agent_seed_v1의 보호를 받으며 신규 agent 생성 시에만 트리거를 기록, 따라서
+// 업그레이드된 DB 는 새 문구를 얻지 못함 —— 도구 schema 는 seedFindingTrafficTools 가 보완함
+// evidence_version，그러나 reporter 에게 그것을 쓰라고 알려주는 것이 없음. 일회성이며 변경되지 않은 문구만 덮어씀。
 func (s *Server) upgradeReporterTriggerMessage() {
 	const flag = "reporter_trigger_evidence_version_v1"
 	if v, _, _ := s.m.pg.GetSetting(flag); v == "true" {
 		return
 	}
-	defer func() { _ = s.m.pg.SetSetting(flag, "true") }() // 只尝试一次
+	defer func() { _ = s.m.pg.SetSetting(flag, "true") }() // 한 번만 시도
 	triggers, err := s.m.pg.ListTriggersFor("reporter")
 	if err != nil {
 		log.Printf("[reporter] 读取触发器失败: %v", err)
@@ -717,7 +717,7 @@ func (s *Server) upgradeReporterTriggerMessage() {
 	}
 	for _, t := range triggers {
 		if !t.OnToolCall || t.ToolCallMessage != reporterToolCallMessageV1 {
-			continue // 用户改过或不是 finding 触发器，不动。
+			continue // 사용자가 변경했거나 finding 트리거가 아니면 건드리지 않음。
 		}
 		t.ToolCallMessage = reporterToolCallMessage
 		if err := s.m.pg.UpdateTrigger(t); err != nil {
@@ -729,7 +729,7 @@ func (s *Server) upgradeReporterTriggerMessage() {
 }
 
 // reporterAgentName·reporterAgentDescription 은 시드되는 reporter 에이전트의 표시 전용
-// 라벨이다(한국어화). 에이전트의 두뇌(段[A] agent.ReporterDefaultPrompt)와 트리거 주입
+// 라벨이다(한국어화). 에이전트의 두뇌(단락[A] agent.ReporterDefaultPrompt)와 트리거 주입
 // 메시지(reporterToolCallMessage)는 모델 입력이라 중국어 원문을 보존하지만, 이 이름·설명은
 // `agentDTO` 로 system/agents UI 에만 렌더되고(server_mgmt.go) 어떤 프롬프트·에이전트 선택에도
 // 들어가지 않는 순수 UI 라벨이라 한국어화한다(BRIEF 사용자 노출 산출물 한국어화 범위). 트리거는
@@ -738,19 +738,19 @@ func (s *Server) upgradeReporterTriggerMessage() {
 const reporterAgentName = "보고서 작성"
 const reporterAgentDescription = "취약점 상세 보고서 작성: 취약점을 발견하면 자동으로 트리거되어, 증거와 실행 과정을 조회한 뒤 Markdown 보고서를 작성해 해당 취약점에 기록합니다."
 
-// seedReporterAgent 预置一个「보고서 작성」自定义 agent(builtin=false，可在 UI 编辑/删除)：
-// 绑定 update_finding_report + 任务查询工具，并挂一个「report_finding 被调用即触发」的
-// 触发器 —— 每登记一个漏洞就唤起它写详细报告。一次性(settings flag 守卫)：用户删掉后不再重建。
-// 依赖：orchestration 工具已在本函数上方 SeedTool 入库，故绑定得上。
+// seedReporterAgent 하나를 사전 설정「보고서 작성」커스텀 agent(builtin=false，UI 에서 편집/삭제 가능)：
+// update_finding_report + 작업 조회 도구 바인딩, 그리고 'report_finding 호출 즉시 트리거'를 하나 부착
+// 트리거 —— 취약점 하나를 등록할 때마다 이를 깨워 상세 리포트 작성. 일회성(settings flag 가드): 사용자가 삭제하면 재생성 안 함。
+// 의존: orchestration 도구가 이미 본 함수 상단의 SeedTool에서 DB에 등록되어 바인딩 가능。
 func (s *Server) seedReporterAgent() {
 	const flag = "reporter_agent_seed_v1"
 	if v, _, _ := s.m.pg.GetSetting(flag); v == "true" {
 		return
 	}
-	defer func() { _ = s.m.pg.SetSetting(flag, "true") }() // 无论成功与否只尝试一次
+	defer func() { _ = s.m.pg.SetSetting(flag, "true") }() // 성공 여부와 무관하게 한 번만 시도
 
 	if exist, _ := s.m.pg.GetAgentByKey("reporter"); exist != nil {
-		return // key 已被占用(用户手建过)——不覆盖
+		return // key 이미 점유됨(사용자가 수동 생성한 적 있음)——덮어쓰지 않음
 	}
 	a, err := s.m.pg.CreateAgent("reporter", reporterAgentName, reporterAgentDescription)
 	if err != nil {
@@ -760,13 +760,13 @@ func (s *Server) seedReporterAgent() {
 	if err := s.m.pg.SeedPromptIfEmpty(a.ID, agent.ReporterDefaultPrompt); err != nil {
 		log.Printf("[reporter] seed prompt 失败: %v", err)
 	}
-	// 触发运行策略：parallel + none —— 一漏洞一报告、多个 finding 并发各写各的。
-	// merge 必须为 none：否则(默认 all)一波 finding 会被合并成一次运行，并行就没意义。
-	// maxParallel=5：同时最多 5 个报告会话，避免瞬时太多 LLM 调用。
+	// 실행 정책 트리거：parallel + none —— 취약점 하나당 리포트 하나, 여러 finding이 동시에 각자 작성。
+	// merge 반드시 none이어야 함: 그렇지 않으면(기본 all) 한 무더기의 finding이 한 번의 실행으로 병합되어 병렬의 의미가 없어짐。
+	// maxParallel=5：동시에 최대 5개 리포트 세션, 순간적으로 LLM 호출이 너무 많아지는 것 방지。
 	if err := s.m.pg.SetAgentTriggerBehavior("reporter", "parallel", "none", 5); err != nil {
 		log.Printf("[reporter] 设置触发运行策略失败: %v", err)
 	}
-	// 绑定它需要的工具：写报告 + 读证据/执行过程/态势。
+	// 그것이 필요로 하는 도구 바인딩: 보고서 쓰기 + 증거/실행 과정/상황 읽기。
 	if err := s.m.pg.AddAgentToToolBinding("reporter", []string{
 		"update_finding_report", "get_task_node_detail", "list_task_findings",
 		"get_task_worker_trace", "list_task_worker_traces", "search_task_worker_traces",
@@ -774,8 +774,8 @@ func (s *Server) seedReporterAgent() {
 	}); err != nil {
 		log.Printf("[reporter] 绑定工具失败: %v", err)
 	}
-	// 触发器：report_finding 被调用即触发（工具返回 "finding recorded: <id>" 带上 finding_id，
-	// 任务 id 也在触发消息里）。
+	// 트리거: report_finding 호출 시 발동(도구 반환 "finding recorded: <id>" 포함 finding_id，
+	// 작업 id도 트리거 메시지에 있음）。
 	if _, err := s.m.pg.CreateTrigger(&db.AgentTrigger{
 		AgentKey:        "reporter",
 		Enabled:         true,
@@ -842,7 +842,7 @@ func (s *Server) seedPlannerListAssetsBinding() {
 // PlannerTools() and lack worker via WorkerTools(); this only backfills old rows.
 // One-shot + flag-guarded so a user who later re-binds worker isn't overridden.
 func (s *Server) seedCompanyScopeRebind() {
-	const flag = "company_scope_rebind_v1" // worker→planner 默认绑定切换
+	const flag = "company_scope_rebind_v1" // worker→planner 기본 바인딩 토글
 	if v, _, _ := s.m.pg.GetSetting(flag); v == "true" {
 		return
 	}
@@ -879,7 +879,7 @@ func (s *Server) seedWorkerReadToolsUnbind() {
 	} {
 		if err := s.m.pg.RemoveAgentFromTool("worker", k); err != nil {
 			log.Printf("[worker] %s 从 worker 解绑失败: %v", k, err)
-			return // 出错则不落 flag，下次启动重试
+			return // 오류 시 flag 미기록, 다음 시작 시 재시도
 		}
 	}
 	_ = s.m.pg.SetSetting(flag, "true")
@@ -892,7 +892,7 @@ func (s *Server) seedWorkerReadToolsUnbind() {
 // Fresh DBs already have them via WorkerTools() and this is a harmless no-op there.
 // One-shot + flag-guarded so a user who later deliberately unbinds them isn't overridden.
 func (s *Server) seedWorkerReadbackRebind() {
-	const flag = "worker_readback_rebind_v2" // v2: 追加 node_detail
+	const flag = "worker_readback_rebind_v2" // v2: 추가 node_detail
 	if v, _, _ := s.m.pg.GetSetting(flag); v == "true" {
 		return
 	}
@@ -900,7 +900,7 @@ func (s *Server) seedWorkerReadbackRebind() {
 		"search_all_worker_traces", "get_worker_trace", "node_detail",
 	}); err != nil {
 		log.Printf("[worker] 回看/详情工具补绑失败: %v", err)
-		return // 出错则不落 flag，下次启动重试
+		return // 오류 시 flag 미기록, 다음 시작 시 재시도
 	}
 	_ = s.m.pg.SetSetting(flag, "true")
 }
@@ -910,7 +910,7 @@ func (s *Server) seedWorkerReadbackRebind() {
 // before Auto existed still give Auto its default toolset — without re-adding it
 // after a user deliberately unbinds.
 func (s *Server) seedAutoDefaultBindings() {
-	const flag = "auto_default_bindings_v3" // v3: 替换旧资产工具名，加入 insert_assets/add_company_scope
+	const flag = "auto_default_bindings_v3" // v3: 구 자산 도구명 교체, 추가 insert_assets/add_company_scope
 	if v, _, _ := s.m.pg.GetSetting(flag); v == "true" {
 		return
 	}
@@ -919,7 +919,7 @@ func (s *Server) seedAutoDefaultBindings() {
 		keys = append(keys, t.Name())
 	}
 	keys = append(keys, platformToolKeys...)
-	// 资产工具：Auto 操作平台常要看/登记资产、管理公司范围。
+	// 자산 도구: Auto가 플랫폼을 조작할 때 자주 자산 조회/등록, 회사 범위 관리 필요。
 	keys = append(keys, "insert_assets", "add_company_scope", "list_assets")
 	if err := s.m.pg.AddAgentToToolBinding("auto", keys); err != nil {
 		log.Printf("[auto] 默认绑定失败: %v", err)

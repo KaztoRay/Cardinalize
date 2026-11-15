@@ -90,8 +90,8 @@ type taskLLMSelection struct {
 	profileID int64
 	revision  int64
 	provider  llm.Provider
-	// retry 是这次选中的配置解析出来的重试参数(profile 覆盖 → 全局策略 → 内置默认)。
-	// 同 provider 安全窗口重试按它走,所以换了 profile 就换一套重试节奏。
+	// retry 이번에 선택된 설정에서 파싱한 재시도 파라미터(profile이 덮어씀 → 전역 정책 → 내장 기본값)。
+	// 동일 provider 안전 구간 재시도가 이를 따름, 따라서 profile을 바꾸면 재시도 리듬도 바뀜。
 	retry agent.RetryConfig
 }
 
@@ -102,11 +102,11 @@ type taskLLMStreamHooks struct {
 }
 
 // current resolves the provider this role runs on, by precedence:
-// Agent 绑定 → 任务 LLM 配置链 → 全局/环境配置。
-// 绑定优先于任务链：某个角色被显式指定了模型，就一直跑在那个模型上；绑定不存在或
-// 构建失败时才降级到任务链，任务链为空时再降级到全局配置。
-// 返回的 profile id 只有走任务链时才非零 —— streamTaskLLM 以此判断额度错误是否
-// 应该推进任务的故障转移状态（绑定/全局路径不改任务链状态，沿用既有语义）。
+// Agent 바인딩 → 작업 LLM 설정 체인 → 전역/환경 설정。
+// 바인딩이 작업 체인보다 우선: 어떤 역할에 모델이 명시 지정되면 계속 그 모델로 실행; 바인딩이 없거나
+// 빌드 실패 시에만 작업 체인으로 강등, 작업 체인이 비면 전역 구성으로 다시 강등。
+// 반환되는 profile id는 작업 체인을 거칠 때만 0이 아님 —— streamTaskLLM 이것으로 쿼터 오류 여부를 판단
+// 태스크의 페일오버 상태를 진전시켜야 함(바인딩/전역 경로는 태스크 체인 상태를 바꾸지 않고 기존 의미 유지)）。
 func (r *taskLLMRuntime) current() (taskLLMSelection, error) {
 	taskNum, err := parseTaskID(r.taskID)
 	if err != nil {
@@ -184,7 +184,7 @@ func (r *taskLLMRuntime) nonStreaming() bool {
 // maxTokens returns the currently-active source's per-reply output cap.
 // Unresolvable → 0, i.e. send no cap, matching the pre-setting behaviour.
 func (r *taskLLMRuntime) maxTokens() int {
-	cfg, _ := r.activeCfg() // 未解析出配置时是零值 0
+	cfg, _ := r.activeCfg() // 설정이 파싱되지 않았을 때는 제로 값 0
 	return cfg.MaxTokens
 }
 
@@ -258,8 +258,8 @@ func completeTaskLLM(ctx context.Context, taskID string, req llm.CompletionReque
 			usage   llm.Usage
 			callErr error
 		)
-		// 同 provider 安全窗口重试:非流式调用要么整体成功、要么整体失败,没有
-		// 中途已交付输出的问题,所以任何瞬时失败都可原样重试。
+		// 동일 provider 안전 구간 재시도: 비스트리밍 호출은 전체 성공이거나 전체 실패이며, ...이 없음
+		// 중간에 이미 출력을 전달한 문제이므로, 모든 일시적 실패는 그대로 재시도 가능。
 		retries, backoffOf := sameProviderRetryPolicy(selection.retry)
 		for attempt := 0; ; attempt++ {
 			msg, sr, usage, callErr = selection.provider.Complete(ctx, req)
@@ -269,7 +269,7 @@ func completeTaskLLM(ctx context.Context, taskID string, req llm.CompletionReque
 				log.Printf("[task-llm] task %s 非流式调用失败,%v 后同 provider 重试 (%d/%d): %v",
 					taskID, backoff, attempt+1, retries, callErr)
 				if sleepCtx(ctx, backoff) {
-					break // 退避期间 ctx 取消 → 停止重试
+					break // 백오프 중 ctx 취소 → 재시도 중단
 				}
 				continue
 			}
@@ -278,7 +278,7 @@ func completeTaskLLM(ctx context.Context, taskID string, req llm.CompletionReque
 		if callErr == nil {
 			return msg, sr, usage, nil
 		}
-		// profileID=0: 显式链已被清空;非额度错误:透传。二者都不改任务 failover 状态。
+		// profileID=0: 명시적 체인이 비워짐;할당량 외 에러: 그대로 전달. 둘 다 작업 failover 상태를 변경하지 않음。
 		if selection.profileID == 0 || !isQuotaExhaustedError(callErr) {
 			return llm.Message{}, "", llm.Usage{}, callErr
 		}
@@ -292,7 +292,7 @@ func completeTaskLLM(ctx context.Context, taskID string, req llm.CompletionReque
 		if !transition.Stale && transition.NextProfileID == nil {
 			return llm.Message{}, "", llm.Usage{}, &taskLLMError{taskID: taskID, chainExhausted: transition.ChainExhausted, cause: callErr}
 		}
-		// 没有任何输出交付给调用方,换下一个 profile 重放同一逻辑请求是安全的。
+		// 호출자에게 전달된 출력이 전혀 없으면, 다음 profile로 바꿔 동일 논리 요청을 재전송하는 것은 안전함。
 	}
 }
 
@@ -308,9 +308,9 @@ func streamTaskLLM(ctx context.Context, taskID string, req llm.CompletionRequest
 			var pending []llm.StreamEvent
 			var streamErr error
 			retries, backoffOf := sameProviderRetryPolicy(selection.retry)
-			// 同 provider 安全窗口重试:committed 之前(还没向调用方交付任何输出)
-			// 的瞬时失败可以原样重放,不会重复模型输出或工具执行。committed 之后、
-			// ctx 取消、或确定性/额度错误则跳出,交给下方原有的透传/故障转移逻辑。
+			// 동일 provider 안전 윈도 재시도: committed 이전(아직 호출자에게 어떤 출력도 전달 안 함))
+			// 의 일시적 실패는 그대로 재생할 수 있으며, 모델 출력이나 도구 실행을 중복하지 않음. committed 이후에는、
+			// ctx 취소 또는 결정적/할당량 오류면 탈출하여 아래의 기존 패스스루/장애 조치 로직에 넘김。
 			for attempt := 0; ; attempt++ {
 				committed = false
 				pending = nil
@@ -343,7 +343,7 @@ func streamTaskLLM(ctx context.Context, taskID string, req llm.CompletionRequest
 					log.Printf("[task-llm] task %s 提交前流失败,%v 后同 provider 重试 (%d/%d): %v",
 						taskID, backoff, attempt+1, retries, streamErr)
 					if sleepCtx(ctx, backoff) {
-						break // 退避期间 ctx 取消 → 停止重试
+						break // 백오프 중 ctx 취소 → 재시도 중단
 					}
 					continue
 				}
@@ -406,23 +406,23 @@ func streamEventCommitsOutput(event llm.StreamEvent) bool {
 	}
 }
 
-// 提交前安全窗口内、对同一 provider 的【默认】重试次数。SDK 的 doStream 只重试建连
-// 阶段(拿到 200 之前);流一旦开始,中途断流 / overloaded / 流内 429 等瞬时故障会直接
-// 冒泡成 model_error,零重试。只要一个 token 都还没交给调用方(!committed),重放
-// 完全相同的请求就不会重复模型输出或工具副作用,因此这里补一层同 provider 退避重试,
-// 把这类抖动挡在意图整体重跑之前。可被 LLM 配置的重试覆盖/全局重试策略改写。
+// 제출 전 안전 윈도우 내, 동일 provider 에 대한 【기본】 재시도 횟수. SDK 의 doStream 은 연결 수립만 재시도
+// 단계(200 을 받기 전);스트림이 일단 시작되면 중간 단절/overloaded/스트림 내 429 등 일시적 장애는 바로
+// model_error로 버블업, 재시도 없음. token을 하나라도 호출자에 전달하지 않은 한(!committed),재생
+// 완전히 동일한 요청은 모델 출력이나 도구 부작용을 중복하지 않으므로, 여기에 동일 provider 백오프 재시도 레이어를 하나 추가,
+// 이런 흔들림을 의도 전체 재실행 이전에 막음. LLM 설정의 재시도 오버라이드/전역 재시도 정책으로 재정의 가능。
 const sameProviderStreamRetries = 2
 
-// sameProviderRetryBackoff 是第 attempt 次重试前的【默认】退避(0.5s、1s…,上限 4s),
-// 与 SDK 的指数梯度同风格但封顶更小,避免拖住 worker 的收尾/取消响应。
-// 以变量形式暴露,便于测试将退避置零。
+// sameProviderRetryBackoff attempt 번째 재시도 전의 【기본】 백오프(0.5s、1s…,상한 4s),
+// SDK 의 지수 증가와 같은 스타일이나 상한이 더 작음, worker 의 마무리/취소 응답을 지체시키지 않기 위함。
+// 변수 형태로 노출, 테스트에서 백오프를 0 으로 설정하기 편하게。
 var sameProviderRetryBackoff = func(attempt int) time.Duration {
 	return min(500*time.Millisecond*(1<<attempt), 4*time.Second)
 }
 
-// sameProviderRetryPolicy 解析这次调用用哪套同 provider 重试参数:配置里设了次数就
-// 用配置的(负数 = 关掉这层重试),设了间隔就把指数退避换成固定间隔,两者都没设时
-// 与改可配之前逐字节一致。
+// sameProviderRetryPolicy 이번 호출이 어떤 동일 provider 재시도 파라미터 세트를 쓸지 파싱: 설정에 횟수가 지정되어 있으면
+// 설정된 값 사용(음수 = 이 계층의 재시도를 끔), 간격을 설정하면 지수 백오프를 고정 간격으로 교체, 둘 다 미설정 시
+// 설정 가능하게 바꾸기 이전과 바이트 단위로 일치。
 func sameProviderRetryPolicy(r agent.RetryConfig) (retries int, backoff func(int) time.Duration) {
 	retries, backoff = sameProviderStreamRetries, sameProviderRetryBackoff
 	if r.StreamAttempts != 0 {
@@ -435,11 +435,11 @@ func sameProviderRetryPolicy(r agent.RetryConfig) (retries int, backoff func(int
 	return retries, backoff
 }
 
-// isRetryableStreamError 判断「提交前的流失败」是否值得在同一 provider 上重放。
-// 瞬时的传输中断 / 供应商过载 / 限流会自行恢复,可安全重试;而以下三类不重试:
-//   - 额度耗尽:交给 profile 故障转移处理,别在这里白烧重试
-//   - 上下文过长:相同请求重放也没用,交给 harness 的 reactive 压缩兜底
-//   - 4xx 确定性拒绝(400/401/403/404/422):到哪个 provider 都一样会失败
+// isRetryableStreamError '커밋 전 스트림 실패'를 동일 provider에서 재생할 가치가 있는지 판단。
+// 일시적인 전송 중단 / 공급자 과부하 / 속도 제한은 자동 복구되므로 안전하게 재시도 가능;그리고 다음 세 가지는 재시도 안 함:
+//   - 쿼터 소진: profile 페일오버에 맡김, 여기서 헛되이 재시도 소모하지 말 것
+//   - 컨텍스트 과다: 동일 요청을 재전송해도 소용없음, harness의 reactive 압축에 넘겨 커버
+//   - 4xx 결정론적 거부(400/401/403/404/422): 어느 provider로 가도 동일하게 실패
 func isRetryableStreamError(err error) bool {
 	if err == nil {
 		return false
@@ -459,8 +459,8 @@ func isRetryableStreamError(err error) bool {
 			return false
 		}
 	}
-	// 其余(传输 reset/EOF/timeout、408/429/5xx、流内 error 事件如 anthropic
-	// overloaded_error 等)一律视为瞬时,允许重试。
+	// 나머지(전송 reset/EOF/timeout, 408/429/5xx, 스트림 내 error 이벤트 예:) anthropic
+	// overloaded_error 등)은 모두 일시적으로 간주하여 재시도 허용。
 	return true
 }
 
@@ -577,37 +577,37 @@ func (s *Server) agentsForTask(t *Task) *taskAgentBundle {
 	wk := agent.NewWorker(workerRuntime, "task-router", s.m.dir, tx, window, s.agentMaxTurns("worker"))
 	wk.SetFindingRecorder(s.evidenceStore())
 	wk.SetCompactionWindowResolver(workerRuntime.CompactionWindow)
-	wk.SetNonStreaming(workerRuntime.nonStreaming) // 按任务当前激活 profile 的流式开关(每轮读)
-	wk.SetMaxTokens(workerRuntime.maxTokens)       // 同上,输出上限也跟随当前激活 profile
-	wk.SetNoaEnabled(s.m.NoaCompactionEnabled)     // 实验功能:noa 上下文压缩(平台级开关,每 run 读)
+	wk.SetNonStreaming(workerRuntime.nonStreaming) // 작업의 현재 활성 profile의 스트리밍 스위치에 따름(매 라운드 읽음)
+	wk.SetMaxTokens(workerRuntime.maxTokens)       // 위와 같음, 출력 상한도 현재 활성화된 것을 따름 profile
+	wk.SetNoaEnabled(s.m.NoaCompactionEnabled)     // 실험 기능: noa 컨텍스트 압축(플랫폼 레벨 스위치, 매 run 읽음)
 	wk.SetRunTimeout(time.Duration(s.agentRunSeconds("worker")) * time.Second)
 	wk.SetProxy(s.m.ProxyAddr(), s.m.ProxyCACert())
 	wk.SetWebSearch(s.webSearchFor("worker"))
-	wk.SetConstraintInject(s.constraintInjectWorker) // 操作约束注入 worker(可配置,默认开)
+	wk.SetConstraintInject(s.constraintInjectWorker) // 조작 제약을 worker 에 주입(설정 가능, 기본 켬)
 	pl := agent.NewPlanner(plannerRuntime, "task-router", s.m.dir, tx, plannerRuntime.CompactionWindow(), s.agentMaxTurns("planner"))
 	pl.SetFindingRecorder(s.evidenceStore())
 	pl.SetCompactionWindowResolver(plannerRuntime.CompactionWindow)
 	pl.SetNonStreaming(plannerRuntime.nonStreaming)
 	pl.SetMaxTokens(plannerRuntime.maxTokens)
-	pl.SetNoaEnabled(s.m.NoaCompactionEnabled) // 实验功能:noa 上下文压缩(平台级开关,每 run 读)
+	pl.SetNoaEnabled(s.m.NoaCompactionEnabled) // 실험 기능: noa 컨텍스트 압축(플랫폼 레벨 스위치, 매 run 읽음)
 	pl.SetKillWork(s.engine.KillWork)
 	pl.SetSteerWork(s.engine.SteerWork)
 	pl.SetProxy(s.m.ProxyAddr(), s.m.ProxyCACert())
 	pl.SetWebSearch(s.webSearchFor("planner"))
-	pl.SetConstraintInject(s.constraintInjectPlanner) // 操作约束注入 planner(可配置,默认开)
-	// cold-digest §7: 冷节点后台压缩。引擎经权威解析器实际驱动的就是这套 per-task planner
-	// (agentsForTask),Compactor 必须接在这里。走任务路由的 planner provider(§4:与 agent
-	// 同模型,随任务 LLM 链解析),压缩用 Complete 一次性生成 body。
+	pl.SetConstraintInject(s.constraintInjectPlanner) // 작업 제약을 planner 에 주입(구성 가능, 기본 켜짐)
+	// cold-digest §7: 콜드 노드 백그라운드 압축. 엔진이 권위 있는 파서를 통해 실제 구동하는 것이 바로 이 세트 per-task planner
+	// (agentsForTask),Compactor 반드시 여기에 연결. 작업 라우팅을 거치는 planner provider(§4:및 agent
+	// 동일 모델, 태스크 LLM 체인에 따라 해석), 압축은 Complete로 일괄 생성 body。
 	pl.SetCompactor(agent.NewCompactor(plannerRuntime, "task-router"))
 	main := agent.NewMainAgent(mainRuntime, "task-router", s.m.dir, tx, mainRuntime.CompactionWindow(), s.agentMaxTurns("mainagent"))
 	main.SetFindingRecorder(s.evidenceStore())
 	main.SetCompactionWindowResolver(mainRuntime.CompactionWindow)
 	main.SetNonStreaming(mainRuntime.nonStreaming)
 	main.SetMaxTokens(mainRuntime.maxTokens)
-	main.SetNoaEnabled(s.m.NoaCompactionEnabled) // 实验功能:noa 上下文压缩(平台级开关,每 run 读)
+	main.SetNoaEnabled(s.m.NoaCompactionEnabled) // 실험 기능: noa 컨텍스트 압축(플랫폼 레벨 스위치, 매 run 읽음)
 	main.SetProxy(s.m.ProxyAddr(), s.m.ProxyCACert())
 	main.SetWebSearch(s.webSearchFor("mainagent"))
-	main.SetSteerWork(s.engine.SteerWork) // steer_work：人对运行中 work 实时纠偏
+	main.SetSteerWork(s.engine.SteerWork) // steer_work：사람이 실행 중인 work를 실시간으로 교정
 	bundle := &taskAgentBundle{
 		runtime: goalRuntime, plannerRuntime: plannerRuntime, workerRuntime: workerRuntime,
 		mainRuntime: mainRuntime, pl: pl, wk: wk, main: main,

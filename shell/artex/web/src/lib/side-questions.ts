@@ -41,9 +41,9 @@ async function request<T>(path: string, method = "GET", body?: unknown): Promise
 }
 
 export const sideAPI = {
-  // 历史必须归一化后再交给调用方:items 一旦不是数组,消费端的 setState updater 会抛,
-  // 而 React 会把 updater 的异常推迟到 render 阶段重抛 —— 那时调用方的 catch 已经够不着,
-  // 整页直接被错误边界接管。
+  // 이력은 정규화 후 호출자에 전달해야 함: items가 배열이 아니면 소비 측의 setState updater가 예외 발생,
+  // 그리고 React는 updater의 예외를 render 단계로 미뤄 다시 던짐 —— 그 시점에는 호출자의 catch가 이미 미치지 못함,
+  // 전체 페이지가 오류 경계에 바로 넘겨짐。
   history: async (parent: string, before = 0) => {
     const data = await request<Partial<SideHistory>>(`${parent}/side-questions?before=${before}`);
     return {

@@ -59,7 +59,7 @@ export interface SelectedMention {
   start: number;
 }
 
-// 토큰의 분류 라벨(漏洞·资产…)은 백엔드 와이어 포맷이라 중국어로 고정한다
+// 토큰의 분류 라벨(취약점·자산…)은 백엔드 와이어 포맷이라 중국어로 고정한다
 // (server/chat_mentions.go 의 chatMentionPattern 과 동일). 화면에 보이는 분류명은
 // 여기서 영어 kind 로 되돌려 주고, 소비 컴포넌트가 mentionTextarea.kind 로 한국어화한다.
 export function selectedMentions(value: string): SelectedMention[] {

@@ -23,7 +23,7 @@ import (
 // actool.Errorf)에는 닿지 않으므로 한국어로 번역한다. 반대로 도구 설명
 // (get_finding_retest_context·record_finding_retest_result)·파라미터 설명·
 // actool.Errorf(153행 회차 미연결 안내)와 seedFindingRetester 의 DB 시드 에이전트
-// 이름(漏洞复测)·프로필·note(内置默认)는 에이전트가 읽는 두뇌 입력이거나 시드라
+// 이름(취약점 재검증)·프로필·note(내장 기본값)는 에이전트가 읽는 두뇌 입력이거나 시드라
 // 원문을 보존한다(각 지점 주석 참조, F16 두뇌 경계 계열).
 const (
 	errFindingRetestNotesTooLong    = "재검증 보충 설명은 최대 4000자까지 입력할 수 있습니다"

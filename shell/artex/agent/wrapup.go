@@ -6,12 +6,12 @@ import (
 	"github.com/Autumn-27/norma/harness"
 )
 
-// 收尾提示词(wrap-up / settlement prompt):当 agent 因【步数耗尽(MaxTurns)】或
-// 【超时(run_seconds/MaxDuration)】被终止时,SDK 的 settlement 阶段会注入这段提示,
-// 让 agent 先把已识别但未写回的内容落库、再输出一句总结,避免烂尾。
+// 마무리 프롬프트(wrap-up / settlement prompt): agent가 【단계 소진(MaxTurns)】 또는 ...으로 인해
+// 【타임아웃(run_seconds/MaxDuration)】으로 종료될 때, SDK 의 settlement 단계가 이 프롬프트를 주입,
+// agent 가 식별했으나 미반영된 내용을 먼저 DB 에 저장한 뒤 요약 한 줄 출력하게 해 흐지부지 끝남 방지。
 //
-// 每个 agent 的收尾提示词可在后台按需覆盖(存 agents.wrapup_prompt),留空则用这里的
-// 内置默认。仅【提示词正文】可编辑;禁用哪些工具、收尾自身给几轮预算属代码固定策略。
+// 각 agent 의 마무리 프롬프트는 백엔드에서 필요 시 재정의 가능(agents.wrapup_prompt 에 저장), 비우면 여기 것 사용
+// 내장 기본값. 【프롬프트 본문】만 편집 가능;어떤 도구를 비활성화할지, 마무리 자체에 몇 라운드 예산을 줄지는 코드 고정 정책에 속함。
 
 // WrapupOverride, if set, returns the stored wrap-up prompt for an agent key and
 // whether a non-empty one exists. Wired by the server to the agents table (like
@@ -23,16 +23,16 @@ var WrapupOverride func(agentKey string) (string, bool)
 // table. nil / ≤0 → the built-in per-agent default (wrapupTurnDefaults) is used.
 var WrapupMaxTurnsOverride func(agentKey string) (int, bool)
 
-// 内置默认收尾提示词,按 agent key 索引。worker 复用历史上硬编码的 settleWrapUpPrompt
-// (定义在 worker.go),planner/mainagent 各有一版;未命中的(自定义 agent)走通用兜底。
+// 내장 기본 마무리 프롬프트, agent key로 인덱싱. worker는 과거에 하드코딩된 것을 재사용 settleWrapUpPrompt
+// (worker.go 에 정의됨), planner/mainagent 각각 한 버전씩 있음;적중하지 않은 것(커스텀 agent)은 범용 폴백으로 진행。
 var wrapupDefaults = map[string]string{
 	"worker":    settleWrapUpPrompt,
 	"planner":   plannerWrapUpDefault,
 	"mainagent": mainAgentWrapUpDefault,
 }
 
-// wrapupTurnDefaults: 各 agent 收尾阶段【自身】的轮数预算内置默认(可被后台 >0 覆盖)。
-// 均给 10 轮,保证收尾阶段有足够步数落库。未命中走 genericWrapupTurns。
+// wrapupTurnDefaults: 각 agent 마무리 단계 【자체】의 라운드 수 예산 내장 기본값(백오피스로 변경 가능 >0 오버라이드)。
+// 모두 10라운드 부여, 마무리 단계에 DB 저장할 충분한 스텝 보장. 미적중 시 genericWrapupTurns。
 var wrapupTurnDefaults = map[string]int{
 	"worker":    10,
 	"planner":   10,
@@ -99,14 +99,14 @@ func wrapupSettlement(agentKey string, disabledTools []string) *harness.Settleme
 	}
 }
 
-// ---------- 任务级超时收尾词（见 docs/任务级超时与收尾设计.md）----------
+// ---------- 작업 레벨 타임아웃 마무리 문구(docs/작업 레벨 타임아웃 및 마무리 설계 참조.md）----------
 //
-// 与 per-run 收尾词是【两套】：per-run 是"你这一次 run 的预算用完了"；任务超时是
-// "整个任务到点、即将结束"。语义常相反（尤其 planner：per-run 说"别停继续规划"，
-// 任务超时说"到点停止规划、做最后判定"）。只给 worker/planner 配置。
+// per-run 마무리 문구와는 【별개의 두 세트】: per-run은"이번 run의 예산이 소진됨"；작업 타임아웃은
+// "전체 작업이 기한에 도달, 곧 종료됨"。의미가 종종 반대임(특히 planner: per-run 은 말함"멈추지 말고 계획 계속"，
+// 작업 타임아웃 문구"마감 도달 시 플래닝 중지, 최종 판정 수행"）。worker/planner에만 설정。
 
-// WrapupTaskTimeoutOverride / …TurnsOverride：任务超时收尾词与轮数的 DB 覆盖
-// （wire 到 agents.task_timeout_wrapup_prompt / _max_turns，仅 worker/planner）。
+// WrapupTaskTimeoutOverride / …TurnsOverride：태스크 타임아웃 마무리 문구와 라운드 수의 DB 오버라이드
+// （wire agents.task_timeout_wrapup_prompt / _max_turns 로, ~만 worker/planner）。
 var (
 	WrapupTaskTimeoutOverride      func(agentKey string) (string, bool)
 	WrapupTaskTimeoutTurnsOverride func(agentKey string) (int, bool)
@@ -121,13 +121,13 @@ const workerTaskTimeoutDefault = "**전체 작업이 시간 제한 상한에 도
 
 const plannerTaskTimeoutDefault = "**전체 작업이 시간 제한 상한에 도달하여 곧 종료됩니다**(이번 라운드가 아니라 작업 전체가 종료됩니다). 현재까지의 【모든】 사실과 발견을 근거로 마지막 목표 판정을 수행하십시오. 증거로 달성이 증명된 목표는 prove_goal 로 met 표시합니다(빠뜨리지 마십시오). **더 이상 어떤 새 의도도 생성하지 마십시오**(지금 의도를 파견해도 더 이상 실행되지 않습니다). 판정을 마치면 바로 종료하며, 요약 텍스트는 출력하지 않습니다."
 
-// TaskTimeoutWrapupDefault 返回某 agent 的任务超时内置默认收尾词（供后台占位/恢复默认）。
+// TaskTimeoutWrapupDefault 특정 agent의 작업 타임아웃 내장 기본 마무리 문구를 반환(백엔드 플레이스홀더/기본값 복원용）。
 func TaskTimeoutWrapupDefault(agentKey string) string {
-	return taskTimeoutWrapupDefaults[agentKey] // 未配置(mainagent/chat)返回空串
+	return taskTimeoutWrapupDefaults[agentKey] // 미설정(mainagent/chat) 시 빈 문자열 반환
 }
 
-// resolveTaskTimeoutWrapup：DB 覆盖(非空) > 内置默认。空串表示该 agent 无任务超时词
-// （非 worker/planner），此时调用方应回退 per-run 词。
+// resolveTaskTimeoutWrapup：DB 오버라이드(비어 있지 않음) > 내장 기본값. 빈 문자열은 해당 agent 에 작업 타임아웃 문구 없음을 의미
+// （worker/planner가 아님), 이 경우 호출자는 per-run 문구로 폴백해야 함。
 func resolveTaskTimeoutWrapup(agentKey string) string {
 	if WrapupTaskTimeoutOverride != nil {
 		if t, ok := WrapupTaskTimeoutOverride(agentKey); ok && strings.TrimSpace(t) != "" {
@@ -143,28 +143,28 @@ func resolveTaskTimeoutTurns(agentKey string) int {
 			return v
 		}
 	}
-	return resolveWrapupTurns(agentKey) // 默认沿用 per-run 轮数
+	return resolveWrapupTurns(agentKey) // 기본적으로 per-run 라운드 수를 그대로 사용
 }
 
 // wrapupSettlementForTask builds settlement for a worker/planner run that is aware
 // of the task deadline. See §5 of the design doc:
-//   - clamped=true  → 本次 run 被任务 deadline 夹逼：因 Timeout 收尾=任务到点→任务超时词；
-//     因 MaxTurns 收尾=夹逼窗口内步数先耗尽、任务还剩几分钟→回落 per-run 词。
-//   - clamped=false → 任务还早：两种 reason 都用 per-run 词（即退化为 wrapupSettlement）。
+//   - clamped=true  → 이번 run이 태스크 deadline에 압박됨: Timeout으로 마무리=작업 마감 도달→작업 타임아웃 문구；
+//     MaxTurns로 인한 마무리=협착 구간 내에서 단계가 먼저 소진되고 작업은 몇 분 남음→per-run 문구로 폴백。
+//   - clamped=false → 작업이 아직 초기: 두 reason 모두 per-run 용어 사용(즉 ~로 퇴화 wrapupSettlement）。
 //
-// 交给 harness 的 PromptByReason 在收尾时按【实际】reason 现场挑，无 build 时错配。
+// harness 의 PromptByReason 에 맡겨 마무리 시 【실제】 reason 에 따라 현장에서 선택, build 없으면 미스매치。
 func wrapupSettlementForTask(agentKey string, disabledTools []string, clamped bool) *harness.Settlement {
 	perRun := resolveWrapup(agentKey)
 	st := &harness.Settlement{
-		Prompt:        perRun, // 兜底(也是非 clamped 时两种 reason 的取值)
+		Prompt:        perRun, // 폴백(비 clamped일 때 두 reason의 값이기도 함)
 		DisabledTools: disabledTools,
 		MaxTurns:      resolveWrapupTurns(agentKey),
 	}
 	if clamped {
 		if tt := resolveTaskTimeoutWrapup(agentKey); tt != "" {
 			st.PromptByReason = map[harness.TerminalReason]string{
-				harness.ReasonTimeout:  tt,     // 任务到点
-				harness.ReasonMaxTurns: perRun, // 步数先耗尽、任务还剩时间
+				harness.ReasonTimeout:  tt,     // 작업 마감 도달
+				harness.ReasonMaxTurns: perRun, // 단계 수가 먼저 소진되고 작업에는 시간이 남음
 			}
 			st.MaxTurns = resolveTaskTimeoutTurns(agentKey)
 		}

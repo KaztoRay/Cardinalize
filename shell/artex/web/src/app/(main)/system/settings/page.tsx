@@ -45,12 +45,12 @@ export default function SystemSettingsPage() {
   const [pyInterp, setPyInterp] = React.useState("");
   const [workers, setWorkers] = React.useState("3");
   const [savingWorkers, setSavingWorkers] = React.useState(false);
-  // 操作约束注入范围(默认都开)。
+  // 작업 제약 주입 범위(기본 모두 켜짐)。
   const [injectPlanner, setInjectPlanner] = React.useState(true);
   const [injectWorker, setInjectWorker] = React.useState(true);
-  // 实验功能:noa 上下文压缩(默认关)。
+  // 실험 기능: noa 컨텍스트 압축(기본 꺼짐)。
   const [noaCompaction, setNoaCompaction] = React.useState(false);
-  // 纯前端偏好：不走 /api/settings，直接读写 localStorage。
+  // 순수 프론트엔드 설정: /api/settings를 거치지 않고 직접 읽기/쓰기 localStorage。
   const sendMode = useChatSendMode();
   const sendModeOptions = useChatSendModeOptions();
 
@@ -269,10 +269,10 @@ export default function SystemSettingsPage() {
         <p className="text-muted-foreground text-sm">{t("subtitle")}</p>
       </div>
 
-      {/* 多列而非 grid：网络搜索卡片比其余高数倍，且高度随所选后端变化（brave/tavily
-          的 key 输入是条件渲染）。grid 会按最高的一张撑满整行、在旁边留下大片空白，
-          多列则自动按内容高度平衡填充。卡片间距靠 mb 而非 gap——多列布局下
-          column-gap 只管列间距，行间距要由子元素自己给。 */}
+      {/* grid가 아닌 다중 컬럼: 네트워크 검색 카드가 나머지보다 몇 배 높고 높이가 선택한 백엔드에 따라 변함（brave/tavily
+          의 key 입력은 조건부 렌더링임). grid는 가장 높은 것에 맞춰 행 전체를 채워 옆에 넓은 여백을 남김，
+          다중 열이면 콘텐츠 높이에 따라 자동 균형 채움. 카드 간격은 mb로, ... 아님 gap——다중 열 레이아웃에서
+          column-gap 열 간격만 담당, 행 간격은 자식 요소가 직접 줘야 함。 */}
       <div className="columns-1 gap-4 md:gap-6 lg:columns-2">
         <UpdateCard />
 

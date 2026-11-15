@@ -152,9 +152,9 @@ func ParseAutoScopeLine(line string) (ParsedScope, error) {
 	if looksLikeDomain {
 		return ParseScopeLine(raw)
 	}
-	// 备案号本身不含点号（如 京ICP备12345678号-1）。带点的文本多半掺了域名或版本号，
-	// 按 ICP 存下来只会得到一条永远匹配不上任何资产的死规则 —— ICP 归属走的是精确
-	// 相等比较（见 companies.go 的 kind='icp' 归属查询），所以这类文本归为关键词。
+	// 등록번호 자체에는 점이 없음(예: 京ICP备12345678号-1). 점이 있는 텍스트는 대개 도메인이나 버전 번호가 섞인 것，
+	// ICP로 저장하면 어떤 자산과도 영원히 매칭되지 않는 죽은 규칙만 얻게 됨 —— ICP 귀속은 정확 ...을 따름
+	// 동등 비교(companies.go 의 참조 kind='icp' 귀속 조회), 그래서 이런 텍스트는 키워드로 분류。
 	lower := strings.ToLower(raw)
 	if !strings.ContainsAny(raw, ".．。") &&
 		(strings.Contains(lower, "icp") || strings.Contains(raw, "备案")) {

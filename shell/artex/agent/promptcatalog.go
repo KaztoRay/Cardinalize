@@ -1,11 +1,11 @@
 package agent
 
-// 本文件把内置 agent 的「默认提示词正文」(段 [A]) 变成可枚举、可被服务端幂等
-// 播种进 agent_prompts 表的目录 —— 镜像 toolcatalog.go 的 BuiltinToolSeeds()。
+// 이 파일은 내장 agent의 '기본 프롬프트 본문'(단락 [A]) 열거 가능하고 서버 측에서 멱등 가능하게 변환
+// agent_prompts 테이블에 seed하는 디렉터리 —— toolcatalog.go 의 미러 BuiltinToolSeeds()。
 //
-// 只包含【可编辑正文】：段 [B] trafficTool 与段 [C] 中间产物输出规约 是代码固定
-// 注入(见 worker.go 的 workerTrafficBlock/artifactSpec)，不入库、不可编辑，因此
-// 不在种子里。种子文本用 Go 模板占位({{.Goal}} 等)，渲染时按运行期变量填充。
+// 【편집 가능한 본문】만 포함: 단락 [B] trafficTool 와 단락 [C] 중간 산출물 출력 규약은 코드에 고정됨
+// 주입(worker.go 의 workerTrafficBlock/artifactSpec 참조), DB 미저장·편집 불가, 따라서
+// seed에 없음. seed 텍스트는 Go 템플릿 플레이스홀더 사용({{.Goal}} 등), 렌더링 시 런타임 변수로 채움。
 
 // autoDefaultTmpl is the built-in "Auto" platform-operator agent's prompt. Auto
 // runs via the chat page and drives the platform through tools: task ops
@@ -24,7 +24,7 @@ const autoDefaultTmpl = `你是 **Auto**，这个渗透测试平台的「操作�
 - 用人话简洁汇报你做了什么、结果如何；只根据工具真实返回作答，不臆造。
 - 只在授权范围内操作。`
 
-// pentestDefaultTmpl is the built-in "渗透测试" (solo pentest) agent's prompt. Unlike
+// pentestDefaultTmpl is the built-in "침투 테스트" (solo pentest) agent's prompt. Unlike
 // the orchestration roles (goals/planner/worker), it runs standalone via the chat page
 // and is its own planner + executor + auditor. Default tools: list_assets / insert_assets
 // / report_finding / list_findings (bound in toolcatalog + seedPentestDefaultBindings).

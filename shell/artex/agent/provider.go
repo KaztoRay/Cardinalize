@@ -1,5 +1,5 @@
 // Package agent wires real LLM-driven planner and work agents (on top of the
-// agent-core SDK) to the dual SQLite graph. See docs/ARTEX-架构设计.md
+// agent-core SDK) to the dual SQLite graph. See docs/ARTEX-아키텍처 설계.md
 // §4.3 (planner) and §4.4 (work agent).
 //
 // Provider configuration is read from the environment so the system runs with
@@ -62,56 +62,56 @@ type Config struct {
 	// ContextWindowK is the model's context window in K tokens (user-configured),
 	// used to size compaction thresholds. 0 = default; see CompactionWindow.
 	ContextWindowK int
-	// ThinkingType 独立控制思考「开关」字段(thinking.type):
-	//   "" = 不发送(默认,兼容不支持该字段的模型); "disabled" = 显式关闭;
-	//   "enabled" = 开启. 与 ReasoningEffort 完全解耦——有些接口没有 thinking 字段、
-	//   只靠强度参数就能激活思考,故两者可各自单独设置.
+	// ThinkingType 사고 「스위치」 필드를 독립 제어(thinking.type):
+	//   "" = 전송 안 함(기본, 해당 필드를 지원하지 않는 모델과 호환); "disabled" = 명시적 닫기;
+	//   "enabled" = 켬. ReasoningEffort와 완전히 분리——일부 API는 thinking 필드가 없음、
+	//   강도 파라미터만으로 사고를 활성화할 수 있으므로, 둘은 각각 별도로 설정 가능.
 	ThinkingType string
-	// ReasoningEffort 独立控制思考「强度」字段:
-	//   "" = 不发送(默认); "low"/"medium"/"high"/"xhigh"/"max" = 对应强度.
-	//   OpenAI 映射为顶层 reasoning_effort;Anthropic 映射为 output_config.effort.
+	// ReasoningEffort 사고 「강도」 필드를 독립적으로 제어:
+	//   "" = 전송 안 함(기본값); "low"/"medium"/"high"/"xhigh"/"max" = 대응 강도.
+	//   OpenAI 최상위로 매핑 reasoning_effort;Anthropic ~로 매핑 output_config.effort.
 	ReasoningEffort string
-	// Stream 控制该 profile 是否使用流式(SSE)接口。true(默认)= 流式;false = 真·
-	// 非流式(发 stream:false,一次性拿完整 JSON,走 Provider.Complete)。非流式可绕开
-	// 某些网关糟糕的 SSE 实现(空帧、思考字段丢帧),代价是失去运行中的实时进度/实时
-	// token 计数。映射为 agentcore.Options.NonStreaming = !Stream。
+	// Stream 해당 profile 의 스트리밍(SSE) 인터페이스 사용 여부 제어. true(기본)= 스트리밍;false = 참·
+	// 비스트리밍(stream:false 전송, 완전한 JSON을 한 번에 가져옴, Provider.Complete 경유). 비스트리밍은 우회 가능
+	// 일부 게이트웨이의 형편없는 SSE 구현(빈 프레임, 사고 필드 프레임 손실), 대가는 실행 중 실시간 진행률/실시간을 잃는 것
+	// token 카운트. 다음으로 매핑 agentcore.Options.NonStreaming = !Stream。
 	Stream bool
-	// MaxTokens 是单次回复的输出上限(token)。0 = 不发送该字段,由服务端默认值决定
-	// (历史行为)。与 ContextWindowK 不同:后者是模型总容量,只在本地用来算压缩阈值,
-	// 不出现在请求里;本值随每次请求发出。映射为 agentcore.Options.MaxTokens。
+	// MaxTokens 단일 응답의 출력 상한(token)。0 = 해당 필드를 보내지 않음, 서버 기본값이 결정
+	// (기존 동작). ContextWindowK 와 다름: 후자는 모델 전체 용량으로, 로컬에서 압축 임계값 계산에만 사용됨,
+	// 요청에 나타나지 않음;이 값은 요청마다 전송됨. 매핑 agentcore.Options.MaxTokens。
 	MaxTokens int
-	// MaxTokensField 选择 MaxTokens 用哪个请求字段名,仅对 format=openai 生效:
-	//   "" = max_tokens(默认); "max_completion_tokens" = 新字段。
-	// OpenAI 推理模型(o 系列/GPT-5)只认后者,收到 max_tokens 会直接报
-	// unsupported_parameter;而多数兼容网关只认前者,故不做自动推断,交由用户按端点选。
+	// MaxTokensField MaxTokens에 어떤 요청 필드명을 쓸지 선택, 다음에만 적용 format=openai 적용됨:
+	//   "" = max_tokens(기본값); "max_completion_tokens" = 신규 필드。
+	// OpenAI 추론 모델(o 시리즈/GPT-5)은 후자만 인식하며, max_tokens를 받으면 바로 오류를 냄
+	// unsupported_parameter;대부분의 호환 게이트웨이는 전자만 인식하므로 자동 추론하지 않고 사용자가 엔드포인트에 맞게 선택하도록 함。
 	MaxTokensField string
-	// SessionHeaderKey,非空时,让每次 LLM 请求带上一个自定义 HTTP 头,头名为该值、
-	// 头值为【当前会话的 session id】(chat 会话=conv-<id>,worker=exp<x>-worker-i<intent>
-	// 等,见 WorkerSessionID)。用于某些按 session-id 头做提示缓存/粘性路由的网关。
-	// 空 = 不发送。值由 transcript.WithSessionID 挂在请求 context 上,由 RoundTripper
-	// 读取填入,因此同一共享 provider 也能按会话发出不同的头值。
+	// SessionHeaderKey,비어 있지 않을 때, 매 LLM 요청에 커스텀 HTTP 헤더를 붙임, 헤더 이름은 이 값、
+	// 헤더 값은 【현재 세션의 session id】(chat 세션=conv-<id>,worker=exp<x>-worker-i<intent>
+	// 등, WorkerSessionID 참조). session-id 헤더로 프롬프트 캐시/스티키 라우팅을 하는 일부 게이트웨이용。
+	// 비어 있음 = 전송 안 함. 값은 transcript.WithSessionID가 요청 context에 부착, 다음에 의해 RoundTripper
+	// 읽어서 채워 넣음, 따라서 동일한 공유 provider도 세션별로 다른 헤더 값을 보낼 수 있음。
 	SessionHeaderKey string
-	// Retry 是该配置解析后的重试参数(profile 覆盖 → 全局策略 → 内置默认,由
-	// server 侧解析)。三层的含义见 RetryConfig;零值 = 完全沿用内置默认。
+	// Retry 해당 설정을 파싱한 재시도 파라미터(profile 오버라이드) → 전역 정책 → 내장 기본값, ~에 의함
+	// server 측 파싱). 3계층의 의미는 참조 RetryConfig;제로 값 = 내장 기본값을 그대로 따름。
 	Retry RetryConfig
 }
 
-// RetryConfig 是随一个 LLM 配置走的重试参数。每层的「次数」统一语义:
-// 0 = 用内置默认次数;负数 = 关闭该层重试;>0 = 用该值。每层的「间隔」:
-// 0 = 用该层原本的指数退避;>0 = 改用这个固定间隔。
+// RetryConfig LLM 구성 하나를 따라가는 재시도 파라미터. 각 계층의 「횟수」는 통일된 의미:
+// 0 = 내장 기본 횟수 사용;음수 = 해당 계층 재시도 비활성화;>0 = 그 값을 사용. 각 계층의 '간격'」:
+// 0 = 해당 계층 본래의 지수 백오프 사용;>0 = 이 고정 간격으로 변경 사용。
 type RetryConfig struct {
-	// ConnectAttempts/ConnectInterval:SDK 建连重试(连接重置/超时/429/5xx,流开始前),
-	// 直接映射为 llm.Config.MaxRetries / RetryInterval。默认 3 次、0.5s 起指数(封顶 8s)。
+	// ConnectAttempts/ConnectInterval:SDK 연결 수립 재시도(연결 리셋/타임아웃/429/5xx, 스트림 시작 전),
+	// llm.Config.MaxRetries / RetryInterval 로 직접 매핑. 기본 3 회, 0.5s 부터 지수(상한 8s)。
 	ConnectAttempts int
 	ConnectInterval time.Duration
-	// EmptyAttempts/EmptyInterval:SDK 空响应重试(完成但无 content block,仅 openai
-	// 格式),映射为 llm.Config.EmptyResponseRetries / EmptyResponseInterval。
-	// 默认 2 次、同一条指数梯度。
+	// EmptyAttempts/EmptyInterval:SDK 빈 응답 재시도(완료되었으나 content block 없음, 다만 openai
+	// 포맷), 매핑 llm.Config.EmptyResponseRetries / EmptyResponseInterval。
+	// 기본 2회, 동일한 지수 그래디언트。
 	EmptyAttempts int
 	EmptyInterval time.Duration
-	// StreamAttempts/StreamInterval:同 provider 安全窗口重试——本项目在 SDK 之上补的
-	// 一层,只在「还没向调用方交付任何输出」时重放断流/过载/流内 429。SDK 看不到它,
-	// 由 server/task_llm.go 消费。默认 2 次、0.5s 起指数(封顶 4s)。
+	// StreamAttempts/StreamInterval:동일 provider 안전 윈도우 재시도——본 프로젝트가 SDK 위에 보강한 것
+	// 한 레이어, 「아직 호출자에게 어떤 출력도 전달하지 않았을」 때만 끊김/과부하/스트림 내 429를 재생. SDK는 이를 볼 수 없음,
+	// server/task_llm.go가 소비. 기본 2회, 0.5s부터 지수 증가(상한 4s)。
 	StreamAttempts int
 	StreamInterval time.Duration
 }
@@ -187,7 +187,7 @@ func FromEnv() (Config, bool) {
 		BaseURL:    os.Getenv("ARTEX_LLM_BASE_URL"),
 		Model:      os.Getenv("ARTEX_LLM_MODEL"),
 		Proxy:      strings.TrimSpace(os.Getenv("ARTEX_LLM_PROXY")),
-		// 默认流式;ARTEX_LLM_STREAM=false/0/off 显式关闭走非流式。
+		// 기본 스트리밍;ARTEX_LLM_STREAM=false/0/off 명시적으로 끄면 비스트리밍 사용。
 		Stream: !isFalsy(os.Getenv("ARTEX_LLM_STREAM")),
 	}
 	switch prov {
@@ -310,7 +310,7 @@ func ConfigFrom(provider, model, baseURL, apiKey, proxy string) Config {
 		BaseURL:    strings.TrimRight(strings.TrimSpace(baseURL), "/"),
 		APIKey:     strings.TrimSpace(apiKey),
 		Proxy:      strings.TrimSpace(proxy),
-		Stream:     true, // 默认流式;调用方按 profile 覆盖
+		Stream:     true, // 기본 스트리밍;호출자가 profile 별로 오버라이드
 	}
 	switch c.ProviderID {
 	case "bedrock-converse":
@@ -545,12 +545,12 @@ func (c Config) NewProvider() (llm.Provider, error) {
 		lc.Format = llm.FormatOpenAI
 		lc.APIKey = "ollama"
 	}
-	// 思考开关与强度两个字段各自透传(空 = 该字段不发送)。二者解耦:
-	// 可只发 thinking.type、只发 effort、都发、或都不发。
+	// 사고 스위치와 강도 두 필드를 각각 그대로 전달(빈 값 = 해당 필드 전송 안 함). 둘은 분리됨:
+	// thinking.type만, effort만, 둘 다, 또는 둘 다 보내지 않을 수 있음。
 	lc.ThinkingType = c.ThinkingType
 	lc.ReasoningEffort = c.ReasoningEffort
-	// 输出上限的字段名选择(空 = 用 max_tokens)。上限的「值」不在这里:它每轮随
-	// agentcore.Options.MaxTokens 走,provider 只决定把它塞进哪个键。
+	// 출력 상한의 필드명 선택(비움) = max_tokens 사용). 상한의 「값」은 여기에 없음: 매 라운드마다 ~에 따라
+	// agentcore.Options.MaxTokens 로 진행, provider는 그것을 어느 키에 넣을지만 결정。
 	lc.MaxTokensField = c.MaxTokensField
 	if c.IsOllama() {
 		// These are provider-specific request fields; a profile converted from
@@ -560,7 +560,7 @@ func (c Config) NewProvider() (llm.Provider, error) {
 		lc.ReasoningEffort = ""
 		lc.MaxTokensField = ""
 	}
-	// 重试参数与 SDK 同语义(次数 0=默认/负=关闭,间隔 0=指数退避/>0=固定),原样透传。
+	// 재시도 파라미터는 SDK 와 동일 의미(횟수 0=기본/음수=비활성화, 간격 0=지수 백오프/>0=고정), 그대로 통과 전달。
 	lc.MaxRetries = c.Retry.ConnectAttempts
 	lc.RetryInterval = c.Retry.ConnectInterval
 	lc.EmptyResponseRetries = c.Retry.EmptyAttempts
@@ -815,7 +815,7 @@ func quotaAwareHTTPClient(proxy, sessionHeaderKey string, opts ...providerTransp
 	transport := http.DefaultTransport.(*http.Transport).Clone()
 	proxy = strings.TrimSpace(proxy)
 	if proxy == "" {
-		transport.Proxy = nil // 留空=直连,不回退 HTTP_PROXY/HTTPS_PROXY 环境变量
+		transport.Proxy = nil // 비움=직접 연결, HTTP_PROXY/HTTPS_PROXY 환경 변수로 폴백 안 함
 	} else {
 		proxyURL, err := url.Parse(proxy)
 		if err != nil {
@@ -839,7 +839,7 @@ func quotaAwareHTTPClient(proxy, sessionHeaderKey string, opts ...providerTransp
 }
 
 // logTestConnection prints the raw HTTP status code(s) and response body of a
-// connection test to the server log, so "点击测试" leaves a diagnosable trail of
+// connection test to the server log, so "클릭 테스트" leaves a diagnosable trail of
 // exactly what the gateway returned — 401 bodies, quota text, empty frames — not
 // just the collapsed ok/err the UI shows. Bodies are clipped to keep a chatty
 // SSE stream from flooding the log.
@@ -889,16 +889,16 @@ func TestConnection(ctx context.Context, c Config) (time.Duration, string, error
 	}
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	// 抓取原始 wire 报文:连接测试最需要看到的就是网关到底回了什么(状态码+响应体),
-	// 而 norma 把响应解码成 StreamEvent 后这些就没了。quotaAwareTransport 会在
-	// context 里找到这个 Capture 并填入每次 HTTP 尝试的状态码与 body。
+	// 원시 wire 패킷 캡처: 연결 테스트에서 가장 봐야 할 것은 게이트웨이가 대체 무엇을 반환했는지(상태 코드 + 응답 본문)),
+	// norma 가 응답을 StreamEvent 로 디코딩하면 이것들은 사라짐. quotaAwareTransport 는
+	// context 에서 이 Capture 를 찾아 매 HTTP 시도의 상태 코드와 ~를 채워 넣음 body。
 	ctx, capt := llmrec.NewCapture(ctx)
 	defer logTestConnection(c, capt)
-	// 连接测试是一条单发路径,不经过 agentcore 的会话循环,因此没人往 context 上挂
-	// session id。对配了 SessionHeaderKey 的端点(如 opencode zen 强制要求
-	// x-opencode-session 头,缺了直接 400 MissingSessionID),这会导致"对话正常、
-	// 点击测试却 400"的落差。这里补挂一个一次性随机 session id,让测试与真实对话走同
-	// 一套发头逻辑;未配 SessionHeaderKey 的端点不读它,无副作用。
+	// 연결 테스트는 단발 경로, agentcore 의 세션 루프를 거치지 않으므로 context 에 매다는 사람이 없음
+	// session id。SessionHeaderKey가 설정된 엔드포인트에 대해(예: opencode zen이 강제 요구
+	// x-opencode-session 헤더, 없으면 바로 400 MissingSessionID), 이는 다음을 유발"대화 정상、
+	// 테스트를 클릭했으나 400"의 격차. 여기서 일회성 랜덤 session id를 추가로 걸어, 테스트와 실제 대화가 동일 ...을 거치게 함
+	// 하나의 헤더 전송 로직;SessionHeaderKey 를 설정 안 한 엔드포인트는 이를 읽지 않음, 부작용 없음。
 	ctx = transcript.WithSessionID(ctx, "conntest-"+transcript.NewSessionID())
 	start := time.Now()
 	testMaxTokens := 8192
@@ -915,26 +915,26 @@ func TestConnection(ctx context.Context, c Config) (time.Duration, string, error
 			}
 		}
 	}
-	// MaxTokens 要给足：推理模型(如 deepseek-v4-pro)在给出答案前会先产出一大段
-	// 思考(实测对一句 "ping" 也能烧 ~2900 token)。若只给 32,模型会一直卡在"思考阶段"
-	// 就撞到输出上限(finish=length)、被截断,连接测试虽仍算通(err=nil)但显示成
-	// "已中断/length/resume" 一团糟。给足预算让它把 OK 干净吐完(finish=stop)。
-	// EscalateMaxTokens 保持 false:不因截断而抬额重试,避免 resume 循环空烧。
+	// MaxTokens 충분히 줘야 함: 추론 모델(예: deepseek-v4-pro)은 답을 내기 전에 긴 구간을 먼저 생성
+	// 사고(실측상 한 문장에 대해 "ping" 도 소모됨 ~2900 token)。32만 주면 모델이 계속 다음에서 멈춤"사고 단계"
+	// 곧 출력 상한에 부딪힘(finish=length)、잘림, 연결 테스트는 여전히 통과로 간주(err=nil)그러나 ~로 표시됨
+	// "중단됨/length/resume" 엉망임. 예산을 충분히 줘서 OK를 깔끔하게 끝까지 출력하게 함(finish=stop)。
+	// EscalateMaxTokens false 유지: 잘림으로 인해 쿼터를 올려 재시도하지 않음, resume 루프의 공회전 소모 방지。
 	reply, err := agentcore.Run(ctx, agentcore.Options{
 		Provider:       prov,
 		SystemPrompt:   []string{"你是连接测试。直接输出两个字符 OK 即可，不要思考、不要解释、不要别的。"},
 		PermissionMode: acperm.ModeBypass,
 		MaxTurns:       1,
 		MaxTokens:      testMaxTokens,
-		NonStreaming:   !c.Stream, // 用该 profile 的真实收发模式做连接测试
+		NonStreaming:   !c.Stream, // 해당 profile의 실제 송수신 모드로 연결 테스트 수행
 	}, "ping")
 	lat := time.Since(start)
 	if err != nil {
 		return lat, "", err
 	}
-	// err==nil 还不够：请求通了但模型一个字都不吐的情况真实存在(思考把预算烧光、
-	// 正文被安全策略吞掉、兼容层把 content 丢了)。这种配置在会话里就是"不回话",
-	// 测试却报成功——正是本项要消除的落差。没有可见正文一律判失败。
+	// err==nil 그것으로 부족함: 요청은 통과했으나 모델이 한 글자도 뱉지 않는 경우가 실제로 존재(사고가 예산을 다 태움、
+	// 본문이 보안 정책에 삼켜지고, 호환 계층이 content 를 잃음). 이런 설정은 세션에서는"응답 안 함",
+	// 테스트는 성공으로 보고됨——바로 이 항목이 제거하려는 격차. 가시적 본문이 없으면 일괄 실패 판정。
 	reply = strings.TrimSpace(reply)
 	if reply == "" {
 		return lat, "", fmt.Errorf("模型无回复内容（请求已通，但未返回任何文本）")

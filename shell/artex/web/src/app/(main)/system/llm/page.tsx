@@ -80,10 +80,10 @@ import {
   ZERO_OVERRIDE,
 } from "./_components/retry";
 
-// 思考开关(thinking.type)与思考强度(reasoning_effort)是两个【互相独立】的字段，
-// 各自单独设置——有些接口没有 thinking 字段、只靠强度参数就能激活思考，故需解耦。
-// 存库空字符串 = 该字段【不发送】；Radix Select 不接受空 value，故 UI 用 "none"
-// 哨兵表示不发送，存取时与 "" 互转（NONE / fromStore / toStore）。
+// 사고 스위치(thinking.type)와 사고 강도(reasoning_effort)는 서로 【독립적인】 두 필드，
+// 각각 개별 설정——일부 API는 thinking 필드가 없고 강도 파라미터만으로 사고를 활성화할 수 있어 분리 필요。
+// DB에 빈 문자열 저장 = 해당 필드는 【전송 안 함】; Radix Select는 빈 value를 받지 않으므로 UI에서는 "none"
+// 센티넬은 전송 안 함을 의미, 저장/조회 시 ...와 "" 상호 변환（NONE / fromStore / toStore）。
 const NONE = "none";
 const OLLAMA_DOCKER_URL = "http://host.docker.internal:11434/v1";
 const BEDROCK_BASE_URL_EXAMPLE =
@@ -165,13 +165,13 @@ function cooldownText(secs: number) {
   return `${Math.ceil(secs / 60)}min`;
 }
 
-// 一个配置在卡片上显示的「是否正常」。没填 Key 的配置根本发不出请求，比熔断更该先说；
-// 其余状态来自轮询的熔断记录（轮询关着时不会产生新记录，此时「正常」= 没有已知故障）。
-// 文案走 i18n（llmPage.health.*），所以把 t 传进来由调用方注入。
+// 카드에 표시되는 설정의 「정상 여부」. Key 를 안 넣은 설정은 요청 자체를 못 보내므로 차단보다 먼저 알려야 함；
+// 나머지 상태는 폴링의 차단 기록에서 옴(폴링이 꺼져 있으면 새 기록이 안 생기며, 이때 「정상」= 알려진 장애 없음）。
+// 문구는 다음을 거침 i18n（llmPage.health.*），그래서 t를 전달받아 호출자가 주입하게 함。
 type Health = { label: string; cls: string; hint?: string };
 
 // ─────────────────────────────────────────────────────────────────────────────
-// 轮询配置抽屉
+// 폴링 설정 드로어
 // ─────────────────────────────────────────────────────────────────────────────
 
 function PoolSheet({
@@ -188,7 +188,7 @@ function PoolSheet({
   const t = useTranslations("llmPage");
   const [busy, setBusy] = React.useState(false);
 
-  // 冷却倒计时是后端算出的剩余秒数——抽屉开着且有配置不正常时才定时拉，让它走起来。
+  // 쿨다운 카운트다운은 백엔드가 계산한 남은 초 수——드로어가 열려 있고 설정이 비정상일 때만 주기적으로 당겨와 동작시킴。
   React.useEffect(() => {
     if (!open || !pool?.enabled || !pool.chain.some((m) => m.state !== "ok"))
       return;
@@ -235,7 +235,7 @@ function PoolSheet({
 
   const enabled = pool?.enabled ?? false;
   const chain = pool?.chain ?? [];
-  // 参与轮询的成员（排除被标记「不参与轮询」的），顺序即后端实际的尝试顺序。
+  // 폴링에 참여하는 멤버(「폴링 미참여」로 표시된 것 제외), 순서는 곧 백엔드의 실제 시도 순서。
   const inChain = chain.filter((m) => m.active || !m.excluded);
   const tripped = chain.filter((m) => m.state === "tripped");
 
@@ -499,7 +499,7 @@ function OrcaRouterModelPicker({
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// 模型配置抽屉（新建 / 编辑共用同一套表单）
+// 모델 설정 드로어(생성 / 편집이 동일한 폼 공유）
 // ─────────────────────────────────────────────────────────────────────────────
 
 function ProfileSheet({
@@ -508,7 +508,7 @@ function ProfileSheet({
   onOpenChange,
   onSaved,
 }: {
-  profile: LLMProfile | null; // null = 新建
+  profile: LLMProfile | null; // null = 신규 생성
   open: boolean;
   onOpenChange: (o: boolean) => void;
   onSaved: (id: string) => void;
@@ -533,25 +533,25 @@ function ProfileSheet({
   const [keyHint, setKeyHint] = React.useState("");
   const [rps, setRps] = React.useState("0");
   const [rpm, setRpm] = React.useState("0");
-  const [cw, setCw] = React.useState("0"); // 上下文窗口(K tokens);0=默认200K
+  const [cw, setCw] = React.useState("0"); // 컨텍스트 윈도우(K tokens);0=기본값200K
   const [thinkingType, setThinkingType] = React.useState(NONE);
   const [effort, setEffort] = React.useState(NONE);
   const [daybreakEnabled, setDaybreakEnabled] = React.useState(false);
   const [cyberProgram, setCyberProgram] =
     React.useState<CyberAccessProgram>("daybreak_blue");
-  const [priority, setPriority] = React.useState("0"); // 轮询顺位;越大越先
+  const [priority, setPriority] = React.useState("0"); // 폴링 순위;값이 클수록 우선
   const [poolExclude, setPoolExclude] = React.useState(false);
-  const [streaming, setStreaming] = React.useState(true); // true=流式(默认);false=非流式
-  const [maxTokens, setMaxTokens] = React.useState("0"); // 单次回复输出上限;0=不发送
-  const [maxTokensField, setMaxTokensField] = React.useState(NONE); // 上限用哪个字段名;NONE=max_tokens
+  const [streaming, setStreaming] = React.useState(true); // true=스트리밍(기본값);false=비스트리밍
+  const [maxTokens, setMaxTokens] = React.useState("0"); // 단일 응답 출력 상한;0=전송 안 함
+  const [maxTokensField, setMaxTokensField] = React.useState(NONE); // 상한에 어떤 필드명을 쓸지;NONE=max_tokens
   const [invokeSchema, setInvokeSchema] = React.useState<"tgi" | "deepseek">(
     "tgi",
   );
   const [promptStyle, setPromptStyle] = React.useState<
     "raw" | "deepseek" | "qwen" | "llama"
   >("raw");
-  const [sessionHeaderKey, setSessionHeaderKey] = React.useState(""); // 自定义会话头名;空=不发送
-  const [retry, setRetry] = React.useState<LLMRetryOverride>(ZERO_OVERRIDE); // 本配置的重试覆盖;全 0=跟随全局
+  const [sessionHeaderKey, setSessionHeaderKey] = React.useState(""); // 커스텀 세션 헤더 이름;비어 있음=전송 안 함
+  const [retry, setRetry] = React.useState<LLMRetryOverride>(ZERO_OVERRIDE); // 이 설정의 재시도 오버라이드;전체 0=전역 따름
   const [testing, setTesting] = React.useState(false);
   const [testError, setTestError] = React.useState("");
   const [saving, setSaving] = React.useState(false);
@@ -564,7 +564,7 @@ function ProfileSheet({
     null,
   );
 
-  // 思考开关 / 上限字段名 / 思考强度三组选项的标签走 i18n，故在组件内按当前语言构造。
+  // 사고 토글 / 상한 필드명 / 사고 강도 세 그룹 옵션의 레이블은 i18n을 거치므로 컴포넌트 내에서 현재 언어로 구성。
   const THINKING_TYPES: { value: string; label: string }[] = [
     { value: NONE, label: t("profile.thinkingType.opt.none") },
     { value: "disabled", label: t("profile.thinkingType.opt.disabled") },
@@ -583,8 +583,8 @@ function ProfileSheet({
     { value: "max", label: "max" },
   ];
 
-  // 每次打开时从传入的 profile 灌一遍表单（新建则重置为默认值）。抽屉关掉再打开
-  // 就是一次干净的开始，不会留下上一个配置的残影。
+  // 열 때마다 전달된 profile로 폼을 채움(신규면 기본값으로 리셋). 드로어를 닫았다 다시 열면
+  // 깨끗한 시작이 되어 이전 설정의 잔상이 남지 않음。
   React.useEffect(() => {
     if (!open) return;
     setName(profile?.name ?? "");
@@ -850,8 +850,8 @@ function ProfileSheet({
     }
     setTesting(true);
     try {
-      // 用配置实际会跑的思考参数来测，这样不支持该字段的模型在这里就失败，
-      // 而不是等到跑任务时才炸。传 profile id：Key 输入框留空时用已存的 Key。
+      // 설정이 실제로 실행할 사고(thinking) 파라미터로 테스트, 이렇게 하면 해당 필드를 지원하지 않는 모델은 여기서 실패함，
+      // 태스크 실행 시점에 터지지 않도록. profile id 전달: Key 입력창이 비면 저장된 것 사용 Key。
       const r = await api.testLLM(
         format,
         model,
@@ -869,7 +869,7 @@ function ProfileSheet({
         marketplace ? promptStyle : "",
         remote ? remoteOptions : undefined,
       );
-      // 回复内容一并展示：看得见模型确实说了话，才算和会话里跑通是一回事。
+      // 응답 내용도 함께 표시: 모델이 실제로 응답한 것이 보여야 대화에서 실행된 것과 같다고 볼 수 있음。
       if (r.ok)
         toast.success(
           t("profile.toast.testOk", {
@@ -956,8 +956,8 @@ function ProfileSheet({
         pool_exclude: poolExclude,
         streaming: singleResponse ? false : streaming,
         max_tokens: Math.max(0, Number(maxTokens) || 0),
-        // 字段名开关只对 openai(Chat Completions) 有意义，其它格式一律回落到默认；
-        // 后端也会再做一次同样的归一化，这里只是别让 UI 送出自相矛盾的值。
+        // 필드명 스위치는 openai(Chat Completions) 에만 유효, 다른 포맷은 모두 기본값으로 폴백；
+        // 백엔드도 동일한 정규화를 한 번 더 수행함, 여기서는 UI가 자기모순적인 값을 보내지 않게만 함。
         max_tokens_field: format === "openai" ? toStore(maxTokensField) : "",
         ...(marketplace
           ? { invoke_schema: invokeSchema, prompt_style: promptStyle }
@@ -1099,8 +1099,8 @@ function ProfileSheet({
                     setModel(nextModel);
                   }}
                 />
-                {/* modal: 这个 Popover 的内容被 portal 到 <body>，在 Sheet 的滚动锁之外，
-                  不加 modal 时列表能渲染却滚不动。modal 让它自己持有最上层滚动锁。 */}
+                {/* modal: 이 Popover의 내용이 portal로 이동됨 <body>，Sheet의 스크롤 락 바깥에，
+                  modal을 추가하지 않으면 목록은 렌더링되지만 스크롤되지 않음. modal이 최상위 스크롤 락을 자체적으로 보유하게 함。 */}
                 {format !== "bedrock" && !converse && !marketplace && (
                   <Popover open={modelsOpen} onOpenChange={setModelsOpen} modal>
                     <PopoverTrigger asChild>
@@ -1786,8 +1786,8 @@ export default function LLMPage() {
   const [profiles, setProfiles] = React.useState<LLMProfile[]>([]);
   const [pool, setPool] = React.useState<LLMPoolStatus | null>(null);
   const [poolOpen, setPoolOpen] = React.useState(false);
-  // 抽屉的开关和内容分开存：关闭时 editing 保持不变，否则关闭动画期间标题会从
-  // 「编辑 X」闪成「新建」。editing = null 表示新建。
+  // 드로어의 열림 상태와 콘텐츠를 분리 저장: 닫을 때 editing은 유지, 그렇지 않으면 닫힘 애니메이션 중 제목이 ...부터
+  // 「편집 X」가 「신규 생성」으로 번쩍임」。editing = null 신규 생성을 의미。
   const [editOpen, setEditOpen] = React.useState(false);
   const [editing, setEditing] = React.useState<LLMProfile | null>(null);
   const openEditor = React.useCallback((p: LLMProfile | null) => {
@@ -1795,7 +1795,7 @@ export default function LLMPage() {
     setEditOpen(true);
   }, []);
 
-  // 一个配置在卡片上显示的「是否正常」。没填 Key 的配置根本发不出请求，比熔断更该先说。
+  // 카드에 표시되는 설정의 「정상 여부」. Key 를 안 넣은 설정은 요청 자체를 못 보내므로 차단보다 먼저 알려야 함。
   const healthOf = React.useCallback(
     (p: LLMProfile, m?: LLMPoolMember): Health => {
       if (
@@ -1860,7 +1860,7 @@ export default function LLMPage() {
     void load();
   }, [load]);
 
-  // 卡片上的健康徽章按 profile id 取轮询状态。
+  // 카드의 헬스 배지는 profile id 로 폴링 상태를 가져옴。
   const health = React.useMemo(() => {
     const m = new Map<string, LLMPoolMember>();
     for (const c of pool?.chain ?? []) m.set(c.profile_id, c);
@@ -1931,7 +1931,7 @@ export default function LLMPage() {
             {profiles.map((p) => {
               const h = healthOf(p, health.get(p.id));
               return (
-                // biome-ignore lint/a11y/useSemanticElements: 卡片内含自己的操作按钮，用原生 <button> 会造成按钮嵌套（非法 HTML）
+                // biome-ignore lint/a11y/useSemanticElements: 카드에 자체 액션 버튼 포함, 네이티브 사용 <button> 버튼 중첩을 유발(불법 HTML）
                 <Card
                   key={p.id}
                   role="button"
@@ -2000,7 +2000,7 @@ export default function LLMPage() {
                           })}
                         </span>
                       )}
-                      {/* 轮询相关的两个字段只在轮询开着时才有意义，关着时不占版面 */}
+                      {/* 폴링 관련 두 필드는 폴링이 켜져 있을 때만 의미 있으며, 꺼졌을 때는 영역을 차지하지 않음 */}
                       {poolOn &&
                         !p.is_default &&
                         (p.pool_exclude ? (

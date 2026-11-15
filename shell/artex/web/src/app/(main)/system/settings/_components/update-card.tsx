@@ -20,8 +20,8 @@ import { Progress } from "@/components/ui/progress";
 import { api, sseUrl } from "@/lib/api";
 import type { UpdateCheck, UpdateProgress } from "@/lib/types";
 
-/** 等待新版本上线的最长时间。一次升级要经过三次进程启动（暂存 → 换装 → 新版），
- *  每次都是秒级，三分钟足够覆盖慢磁盘和 Docker 容器重建。 */
+/** 새 버전 가동 대기 최대 시간. 1회 업그레이드는 프로세스 기동을 3회 거침(스테이징 → 교체 → 신버전），
+ *  매번 초 단위이며, 3분이면 느린 디스크와 Docker 컨테이너 재구성을 충분히 커버。 */
 const RESTART_TIMEOUT_MS = 180_000;
 
 function humanSize(n?: number): string {
@@ -46,12 +46,12 @@ export function UpdateCard() {
   const [info, setInfo] = React.useState<UpdateCheck | null>(null);
   const [checking, setChecking] = React.useState(true);
   const [progress, setProgress] = React.useState<UpdateProgress | null>(null);
-  // 与 progress 分开：暂存完成后进程就没了，SSE 会断，此时要切到轮询 /api/health。
+  // progress와 분리: 스테이징 완료 후 프로세스가 사라지면 SSE가 끊기므로 이때 폴링으로 전환 /api/health。
   const [restarting, setRestarting] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
 
-  // quiet 同时决定要不要绕过后端缓存：进页面时的自动检查用缓存（顶栏刚查过），
-  // 用户手动点「检查更新」则强制回源，否则刚发布的版本要等缓存过期才看得到。
+  // quiet 동시에 백엔드 캐시 우회 여부를 결정: 페이지 진입 시 자동 확인은 캐시 사용(상단 바에서 방금 조회함），
+  // 사용자가 '업데이트 확인'을 수동으로 누르면 강제로 소스에서 가져옴, 그렇지 않으면 방금 릴리스된 버전은 캐시 만료 후에야 보임。
   const check = React.useCallback(
     (quiet = false) => {
       setChecking(true);
@@ -77,10 +77,10 @@ export function UpdateCard() {
     check(true);
   }, [check]);
 
-  // 轮询 /api/health 直到版本号变化。
+  // 버전 번호가 바뀔 때까지 /api/health 폴링。
   //
-  // 判据必须是"版本变了"而不是"能连上了"：换装过程中旧版本会短暂地重新起来一次
-  // （那一次只负责把 artex.new 换上去然后立刻退出），只看连通性会误判成功。
+  // 판정 기준은 반드시"버전이 바뀜"~이 아니라"연결됨"：교체 과정에서 구버전이 잠깐 다시 한 번 기동됨
+  // （그 한 번은 artex.new로 교체하고 바로 종료만 담당), 연결성만 보면 성공으로 오판。
   const waitForNewVersion = React.useCallback(
     async (fromVersion: string) => {
       setRestarting(true);
@@ -99,7 +99,7 @@ export function UpdateCard() {
             }
           }
         } catch {
-          // 重启窗口内连不上是预期的，继续轮询。
+          // 재시작 윈도우 내에서 연결되지 않는 것은 예상된 동작, 계속 폴링。
         }
       }
       setRestarting(false);
@@ -108,7 +108,7 @@ export function UpdateCard() {
     [t],
   );
 
-  // 订阅更新进度。SSE 不走 Next 的 /api 重写（那层会缓冲，事件推不出来）。
+  // 업데이트 진행률 구독. SSE는 Next의 /api 재작성을 거치지 않음(그 계층이 버퍼링하여 이벤트가 전달되지 않음）。
   const openStream = React.useCallback(
     (fromVersion: string) => {
       const es = new EventSource(sseUrl("/api/update/stream"));
@@ -132,8 +132,8 @@ export function UpdateCard() {
         }
       };
       es.onerror = () => {
-        // 进程退出时 SSE 必然断开。如果已经进入等待重启，这属于正常现象，
-        // 交给 /api/health 轮询继续判定即可。
+        // 프로세스 종료 시 SSE 는 반드시 끊어짐. 이미 재시작 대기에 진입했다면 정상 현상，
+        // /api/health 폴링에 넘겨 계속 판정하면 됨。
         es.close();
       };
       return es;
@@ -181,13 +181,13 @@ export function UpdateCard() {
 
   const phase = progress?.phase;
   const showProgress = busy || restarting;
-  // 只有下载阶段拿得到真实百分比（按 Content-Length 算）。校验/解压/等待重启都是
-  // 时长不可知的阶段，进度条填满并加个脉冲动画表示"在忙但说不准还要多久"。
+  // 다운로드 단계에서만 실제 퍼센트를 얻음(Content-Length 기준). 검증/압축 해제/재시작 대기는 모두
+  // 소요 시간을 알 수 없는 단계, 진행 바를 채우고 펄스 애니메이션으로 표시"작업 중이지만 얼마나 더 걸릴지 불확실"。
   const downloading = !restarting && phase === "downloading";
   const pct = downloading ? Math.max(progress?.percent ?? 0, 0) : 100;
 
   return (
-    // 设置页是多列瀑布流布局，卡片自己负责行间距并禁止跨列断开（见 page.tsx 的注释）。
+    // 설정 페이지는 다중 컬럼 매스너리 레이아웃, 카드가 행 간격을 담당하며 컬럼 간 분리 금지(page.tsx 주석 참조)）。
     <Card className="mb-4 break-inside-avoid md:mb-6">
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-base">

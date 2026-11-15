@@ -14,28 +14,28 @@ import (
 	"time"
 )
 
-// emailDialTimeout / emailSessionTimeout 分别约束建连与整段 SMTP 会话。
-// net/smtp 自身没有任何超时机制，不设这两道的话，一个卡住的对端会让
-// 投递 goroutine 永久挂在那里——而 dispatcher 是单 goroutine 串行处理的，
-// 等于整个通知系统停摆。
+// emailDialTimeout / emailSessionTimeout 연결 수립과 전체 SMTP 세션을 각각 제약。
+// net/smtp 자체에 어떤 타임아웃 메커니즘도 없음, 이 두 개를 설정하지 않으면 멈춘 상대 측이
+// 전송 goroutine 이 그 자리에 영구히 멈춤——그리고 dispatcher 는 단일 goroutine 으로 직렬 처리됨，
+// 곧 전체 알림 시스템이 멈춤。
 const (
 	emailDialTimeout    = 10 * time.Second
 	emailSessionTimeout = 45 * time.Second
 )
 
-// emailChannel 实现 SMTP 邮件投递。
+// emailChannel SMTP 이메일 전달 구현。
 type emailChannel struct{}
 
 func (emailChannel) Kind() string { return KindEmail }
 
-// 邮件没有平台限流，但不该用它刷屏；给一个宽松的默认值。
+// 이메일은 플랫폼 레이트 리밋이 없지만 도배에 쓰면 안 됨; 느슨한 기본값 부여。
 func (emailChannel) DefaultRatePerMin() int { return 60 }
 
-// 只掩码密码。SMTP 主机、账号、收件人都不算秘密，掩码它们只会让编辑变麻烦。
+// 비밀번호만 마스킹. SMTP 호스트, 계정, 수신자는 비밀이 아니므로 마스킹하면 편집만 번거로워짐。
 func (emailChannel) SecretKeys() []string { return []string{"password"} }
 
-// host/port 决定把密码交给哪台服务器；tls 决定是否加密传输。三者任一变化都
-// 要求重新表态密码——顺带让「关掉 TLS」这一步必须显式带上凭据，而不是顺手一改。
+// host/port 비밀번호를 어느 서버에 넘길지 결정; tls는 암호화 전송 여부 결정. 셋 중 하나라도 변하면
+// 비밀번호 재표명 요구——덤으로 「TLS 끄기」 단계가 자격증명을 명시적으로 동반하게 함, 손가는 대로 바꾸는 게 아님。
 func (emailChannel) DestinationKeys() []string { return []string{"host", "port", "tls"} }
 
 func (emailChannel) Validate(cfg map[string]any) error {
@@ -79,7 +79,7 @@ func (c emailChannel) Send(ctx context.Context, cfg map[string]any, m Message) (
 	}
 	defer client.Close()
 
-	// STARTTLS：对端支持就升级。明文会话下不能发凭据（见下面的 auth 说明）。
+	// STARTTLS：상대 측이 지원하면 업그레이드. 평문 세션에서는 자격 증명 전송 불가(아래 auth 설명 참조）。
 	if !implicitTLS {
 		if ok, _ := client.Extension("STARTTLS"); ok {
 			if err := client.StartTLS(&tls.Config{ServerName: host, MinVersion: tls.VersionTLS12}); err != nil {
@@ -89,9 +89,9 @@ func (c emailChannel) Send(ctx context.Context, cfg map[string]any, m Message) (
 	}
 	if username != "" {
 		if err := client.Auth(smtp.PlainAuth("", username, password, host)); err != nil {
-			// smtp.PlainAuth 会拒绝在未加密连接上发送凭据（除非目标是 localhost）。
-			// 这是**正确**的安全行为，不能绕过，但需要把原因翻译清楚——
-			// 否则使用者只会看到「unencrypted connection」而不知道该怎么办。
+			// smtp.PlainAuth 미암호화 연결에서 자격 증명 전송을 거부함(대상이 다음이 아닌 한 localhost）。
+			// 이것은**올바름**의 보안 동작으로 우회할 수 없으나, 원인을 명확히 설명할 필요가 있음——
+			// 그렇지 않으면 사용자는 'unencrypted connection'만 보고 어찌할 바를 모름。
 			if strings.Contains(err.Error(), "unencrypted connection") {
 				return 0, Permanent(fmt.Errorf("자격 증명 전송을 거부했습니다: 연결이 암호화되지 않았습니다. TLS 를 켜거나, 465 포트(암시적 TLS)를 사용하거나, 「TLS 사용」을 체크하세요 (%w)", err))
 			}
@@ -116,25 +116,25 @@ func (c emailChannel) Send(ctx context.Context, cfg map[string]any, m Message) (
 	if err := w.Close(); err != nil {
 		return 0, fmt.Errorf("메일 제출 실패: %w", err)
 	}
-	// Quit 失败不影响「邮件已被服务器接收」这个事实，因此忽略其错误。
+	// Quit 실패해도 「이메일이 서버에 수신됨」이라는 사실에 영향 없으므로 그 에러를 무시。
 	_ = client.Quit()
-	// 邮件没有长度截断（HTML 正文全部发送），整批都算送达。
+	// 메일은 길이 절단 없음(HTML 본문 전체 전송), 배치 전체를 도달로 간주。
 	return len(m.Items), nil
 }
 
-// emailDial 建立 SMTP 连接。
+// emailDial SMTP 연결 수립。
 //
-// implicitTLS=true 走 465 这类「连上即 TLS」的方式；false 走 25/587 明文建连后再
-// STARTTLS。两者不能混：对 465 端口发明文 greeting 会被直接断开。
+// implicitTLS=true 465 같은 '연결 즉시 TLS' 방식 사용; false는 25/587 평문 연결 수립 후 다시
+// STARTTLS。둘을 섞으면 안 됨: 465 포트에 평문 greeting을 보내면 바로 연결이 끊김。
 //
-// 会话期限在**建连处**就设好（而非事后补设），因为 net/smtp 的 Client 把底层
-// 连接藏在未导出字段里，外部拿不到它；连接一旦交出去就只能靠预先设置的 deadline
-// 兜底。这也顺带覆盖了握手阶段的阻塞。
-// Control 挂 blockInternalDial 与 HTTP 系渠道共用同一道守卫。不挂的话 SMTP
-// 就是整套 SSRF 防护的缺口：host 填 169.254.169.254 或 127.0.0.1 能直接连上，
-// 而 smtp.NewClient 握手失败时会把对端返回的那一行包进错误、经 last_error
-// 由投递历史接口回显，构成半盲读原语；「连接被拒 vs 超时」的耗时差异还能
-// 用来探测端口。拨号阶段是最终生效点，也覆盖 DNS 重绑定。
+// 세션 유효 기간은 다음에**연결 수립 지점**미리 설정함(사후 보정이 아님), net/smtp의 Client가 하위 계층을
+// 연결은 내보내지 않은 필드에 숨겨져 외부가 얻을 수 없음; 연결이 일단 넘겨지면 미리 설정한 것에만 의존 가능 deadline
+// 폴백. 이것으로 핸드셰이크 단계의 블로킹도 덤으로 처리。
+// Control blockInternalDial 장착으로 HTTP 계열 채널과 동일 가드 공유. 장착하지 않으면 SMTP
+// 이것이 전체 SSRF 보호의 허점: host에 169.254.169.254나 127.0.0.1을 넣으면 바로 연결됨，
+// 그리고 smtp.NewClient 핸드셰이크 실패 시 상대가 반환한 그 한 줄을 오류에 담아 거침 last_error
+// 전송 이력 인터페이스가 에코하여 세미 블라인드 읽기 프리미티브를 구성; '연결 거부 vs 타임아웃'의 소요 시간 차이로도 다음 가능
+// 포트 탐지에 사용. 다이얼 단계가 최종 적용 지점이며 DNS 리바인딩도 커버。
 func emailDial(ctx context.Context, addr, host string, implicitTLS bool) (*smtp.Client, error) {
 	d := &net.Dialer{Timeout: emailDialTimeout, Control: blockInternalDial}
 	var conn net.Conn
@@ -156,17 +156,17 @@ func emailDial(ctx context.Context, addr, host string, implicitTLS bool) (*smtp.
 	return client, nil
 }
 
-// smtpStageError 按 SMTP 应答码把某个阶段的失败分成「可重试」与「永久失败」。
+// smtpStageError SMTP 응답 코드로 특정 단계의 실패를 '재시도 가능'과 '영구 실패'로 분류」。
 //
-// 为什么必须区分：SMTP 的 4xx 与 5xx 语义完全不同——
-//   - 4xx（450 灰名单、451 本地错误、452 存储不足）是**临时**拒绝，
-//     正规做法是稍后重试；尤其是灰名单，几乎每次首次投递都会遇到。
-//   - 5xx（550 用户不存在、553 地址非法）是永久拒绝，重试没有意义。
+// 구분해야 하는 이유: SMTP 의 4xx 와 5xx 는 의미가 완전히 다름——
+//   - 4xx（450 그레이리스트, 451 로컬 오류, 452 저장 공간 부족)는**임시**거부，
+//     정석은 나중에 재시도; 특히 그레이리스트는 거의 매 첫 전송마다 마주침。
+//   - 5xx（550 사용자 없음, 553 주소 불법)은 영구 거부로 재시도가 무의미。
 //
-// 若一律判永久失败，一个启用灰名单的邮件服务器会让**每一条**推送都在第一次
-// 尝试后落入 failed——而这类失败恰恰是自动重试最该发挥作用的场景。
-// 应答码取错误文本的前三位数字；取不到码时按可重试处理（宁可多试一次，
-// 也不要因为解析不出就把可能的瞬时故障判死）。
+// 일률적으로 영구 실패로 판정하면, 그레이리스트를 켠 메일 서버가 다음을 유발**각 항목**푸시는 모두 첫 번째에
+// 시도 후 떨어짐 failed——이런 유형의 실패가 바로 자동 재시도가 가장 효과를 발휘해야 할 상황。
+// 응답 코드는 오류 텍스트의 앞 세 자리 숫자를 사용; 코드를 못 얻으면 재시도 가능으로 처리(차라리 한 번 더 시도，
+// 파싱이 안 된다고 해서 발생 가능한 일시적 장애를 사망 판정하지 말 것）。
 func smtpStageError(what string, err error) error {
 	code := smtpReplyCode(err.Error())
 	if code >= 500 && code < 600 {
@@ -175,8 +175,8 @@ func smtpStageError(what string, err error) error {
 	return fmt.Errorf("%s: %w", what, err)
 }
 
-// smtpReplyCode 从 SMTP 错误文本里取前导的三位应答码，取不到返回 0。
-// net/smtp 不导出错误码字段，只能从文本里取；格式为「450 4.7.1 ...」。
+// smtpReplyCode SMTP 오류 텍스트에서 선두 3자리 응답 코드를 가져옴, 가져오지 못하면 반환 0。
+// net/smtp 에러 코드 필드를 노출하지 않아 텍스트에서만 추출 가능; 포맷은「450 4.7.1 ...」。
 func smtpReplyCode(text string) int {
 	if len(text) < 3 {
 		return 0
@@ -188,24 +188,24 @@ func smtpReplyCode(text string) int {
 	return n
 }
 
-// buildEmailMessage 组装完整的 RFC 5322 邮件。
+// buildEmailMessage 완전한 RFC 5322 이메일 조립。
 //
-// 正文用 base64 编码有两个原因：一是 SMTP 规定单行不超过 1000 字节，而 HTML
-// 正文（尤其汇总邮件）很容易出现超长行；二是 base64 天然不会出现以 "." 开头
-// 的行，省去 SMTP 点号转义的麻烦。
+// 본문을 base64로 인코딩하는 이유 두 가지: 첫째 SMTP가 한 줄 1000바이트 초과 금지를 규정, 그리고 HTML
+// 본문(특히 요약 메일)은 초장문 줄이 쉽게 나타남; 둘째로 base64 는 본래 로 시작하는 줄이 안 나타남 "." 시작 부분
+// 의 행, SMTP 점 이스케이프 번거로움을 덜어줌。
 func buildEmailMessage(from string, to []string, m Message) (string, error) {
 	var b strings.Builder
 	fmt.Fprintf(&b, "From: %s\r\n", from)
 	fmt.Fprintf(&b, "To: %s\r\n", strings.Join(to, ", "))
-	// 中文主题必须做 RFC 2047 编码，否则会被客户端显示成乱码。
+	// 중국어 제목은 RFC 2047 인코딩을 해야 함, 아니면 클라이언트에서 깨져 표시됨。
 	fmt.Fprintf(&b, "Subject: %s\r\n", mime.QEncoding.Encode("utf-8", htmlTitle(m)))
 	b.WriteString("MIME-Version: 1.0\r\n")
 	b.WriteString("Content-Type: text/html; charset=\"UTF-8\"\r\n")
 	b.WriteString("Content-Transfer-Encoding: base64\r\n")
-	// 邮件没有长度硬上限，因此不截断正文。
+	// 이메일은 길이 하드 상한이 없으므로 본문을 자르지 않음。
 	b.WriteString("\r\n")
 	encoded := base64.StdEncoding.EncodeToString([]byte(htmlBody(m, 0)))
-	// base64 按 76 字符折行，符合 RFC 2045。
+	// base64 76자마다 줄바꿈, 다음에 부합 RFC 2045。
 	for len(encoded) > 76 {
 		b.WriteString(encoded[:76] + "\r\n")
 		encoded = encoded[76:]

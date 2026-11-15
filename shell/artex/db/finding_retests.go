@@ -213,8 +213,8 @@ func (d *DB) FindingRetestForConversation(ctx context.Context, conversationID in
 // FailPendingRetestForConversation seals a conversation's unfinished retest when
 // the runner could not even load it — the retest ID is unknown on that path, so
 // the conversation ID is the only handle. Without it a transient read error
-// leaves the row 'pending' forever: the findings list keeps showing 复测中 and
-// every later 发起复测 is deduped against a run that is not happening, with only
+// leaves the row 'pending' forever: the findings list keeps showing 재검증 중 and
+// every later 재검사 시작 is deduped against a run that is not happening, with only
 // a process restart (RecoverFindingRetests) able to clear it.
 func (d *DB) FailPendingRetestForConversation(conversationID int64, reason string) error {
 	_, err := d.Exec(`UPDATE finding_retests SET status='failed', error=$2, finished_at=now()
@@ -290,15 +290,15 @@ func (d *DB) FinishFindingRetest(id int64, status, reason string) error {
 		return err
 	}
 	if finalStatus == "completed" && verdict == "fixed" {
-		// 走带通知的版本，与人工在详情页改状态共用同一套语义。
+		// 알림 포함 버전 사용, 사람이 상세 페이지에서 상태를 변경하는 것과 동일한 의미 세트 공유。
 		//
-		// 此前这里是裸的 UPDATE：复测判「已修复」时状态确实变了，但配了
-		// on_status_change 的渠道完全收不到推送——状态在界面上悄悄变了，
-		// 运维要打开平台才知道。状态更新与推送事件必须一起落库，
-		// SetFindingStatusTx 内部处理了「状态没变就不登记」等细节。
-		// 用 context.Background()：本函数整条都是无 ctx 的旧风格（d.Begin()/
-		// tx.QueryRow/tx.Exec），没有可传递的取消信号，硬加一个 ctx 参数会
-		// 牵动 server 侧调用点与多处测试，超出本次改动的范围。
+		// 예전엔 여기가 노출된 UPDATE: 재검증이 「수정됨」으로 판정할 때 상태는 실제로 바뀌었으나, 설정된
+		// on_status_change 의 채널은 푸시를 전혀 받지 못함——상태가 UI에서 조용히 바뀜，
+		// 운영자가 플랫폼을 열어야 알 수 있음. 상태 업데이트와 푸시 이벤트는 반드시 함께 DB에 기록，
+		// SetFindingStatusTx '상태가 변하지 않으면 등록하지 않음' 등의 세부 사항을 내부에서 처리。
+		// context.Background() 사용: 본 함수 전체가 ctx 없는 구식 스타일임（d.Begin()/
+		// tx.QueryRow/tx.Exec），전달할 취소 신호가 없음, ctx 파라미터를 억지로 추가하면
+		// server 측 호출 지점과 여러 테스트에 영향을 미침, 이번 변경 범위를 초과。
 		if _, _, _, _, err := SetFindingStatusTx(context.Background(), tx, findingID, FindingFixed); err != nil {
 			return err
 		}

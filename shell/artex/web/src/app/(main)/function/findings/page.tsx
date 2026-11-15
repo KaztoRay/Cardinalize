@@ -67,14 +67,14 @@ import {
 
 const FINDING_LIST_PREFERENCE_KEY = "artex_finding_list_preferences";
 
-// 列表视图:flat = 跨任务平铺大表(默认);grouped = 按任务分组折叠;
-// asset = 左侧资产树 + 右侧该子树下的发现。
+// 목록 뷰:flat = 작업 간 평면 대형 테이블(기본);grouped = 작업별로 그룹화하여 접음;
+// asset = 좌측 자산 트리 + 우측 해당 하위 트리의 발견。
 type FindingView = "flat" | "grouped" | "asset";
 
 const FINDING_VIEWS: FindingView[] = ["flat", "grouped", "asset"];
 
-// 资产树的一次性快照。与另外两个视图不同,资产视图不轮询:进入视图、改筛选、
-// 或本页改动了发现之后才重新查询。
+// 자산 트리의 일회성 스냅샷. 다른 두 뷰와 달리 자산 뷰는 폴링 안 함: 뷰 진입, 필터 변경 시、
+// 또는 현재 페이지에서 발견을 변경한 후에 재조회。
 interface AssetTreeState {
   nodes: FindingAssetNode[];
   findingTotal: number;
@@ -93,7 +93,7 @@ const EMPTY_ASSET_TREE: AssetTreeState = {
   loading: false,
 };
 
-// 分组视图里每个已展开任务组自带一份分页状态,彼此独立。
+// 그룹 뷰에서 펼쳐진 각 작업 그룹은 자체 페이지네이션 상태를 가지며 서로 독립적임。
 interface GroupFindingsState {
   items: Finding[];
   total: number;
@@ -103,7 +103,7 @@ interface GroupFindingsState {
   loading: boolean;
 }
 
-// 平铺视图的页码单独放 state(而非塞进快照),筛选一变就能连带重置并触发重新加载。
+// 평면 뷰의 페이지 번호는 별도 state 에 둠(스냅샷에 넣지 않음), 필터가 바뀌면 함께 리셋되어 재로딩 트리거。
 interface FlatFindingsState {
   items: Finding[];
   total: number;
@@ -168,7 +168,7 @@ export default function FindingsPage() {
   const activeFilterFingerprint = React.useRef(filterFingerprint);
   activeFilterFingerprint.current = filterFingerprint;
 
-  // 一个轻量请求覆盖所有行/视图，避免逐行拉取完整复测历史；等待上一轮完成再轮询。
+  // 경량 요청 하나로 모든 행/뷰 처리, 행마다 전체 재검증 이력 가져오는 것 방지; 이전 라운드 완료 후 폴링。
   React.useEffect(() => {
     let disposed = false;
     let failed = false;
@@ -236,7 +236,7 @@ export default function FindingsPage() {
     return () => window.clearTimeout(timer);
   }, [search]);
 
-  // setFindings 同时改写两个视图缓存里的同一条发现,切换视图不会看到过期状态。
+  // setFindings 두 뷰 캐시 안의 동일 발견을 함께 갱신, 뷰 전환 시 오래된 상태가 보이지 않음。
   const setFindings = React.useCallback((update: (current: Finding[]) => Finding[]) => {
     setFlat((current) => ({ ...current, items: update(current.items) }));
     setGroupFindings((current) => {
@@ -248,9 +248,9 @@ export default function FindingsPage() {
     });
   }, []);
 
-  // 勾选导出:按 finding_id(独立表 id)记选中项,跨页保留。
+  // 체크 내보내기: finding_id(독립 테이블 id) 기준으로 선택 항목 기록, 페이지 넘어도 유지。
   const [selectedIds, setSelectedIds] = React.useState<Set<string>>(() => new Set());
-  // 导出弹窗状态:范围(当前筛选/全部/选中) × 格式(md 单文件/md 分文件 zip/csv/json)。
+  // 내보내기 팝업 상태: 범위(현재 필터/전체/선택) × 포맷(md 단일 파일/md 분할 파일) zip/csv/json)。
   const [exportOpen, setExportOpen] = React.useState(false);
   const [exportScope, setExportScope] = React.useState<"filtered" | "all" | "selected">("filtered");
   const [exportFormat, setExportFormat] = React.useState<"md-single" | "md-zip" | "csv" | "json">("md-single");
@@ -276,7 +276,7 @@ export default function FindingsPage() {
     });
   }, []);
 
-  // 打开导出弹窗时,若有勾选项则默认范围切到「选中」,否则「当前筛选」。
+  // 내보내기 팝업을 열 때 체크 항목이 있으면 기본 범위를 「선택」으로 전환, 없으면 「현재 필터」」。
   function openExport() {
     setExportScope(selectedIds.size > 0 ? "selected" : "filtered");
     setExportOpen(true);
@@ -313,10 +313,10 @@ export default function FindingsPage() {
   groupFindingsRef.current = groupFindings;
   visibleGroupKeysRef.current = new Set(groups.map(findingGroupKey));
 
-  // 资产视图右侧列表 = 平铺列表 + 选中子树的筛选,所以两个视图共用一份列表状态。
+  // 자산 뷰 우측 목록 = 평면 리스트 + 선택된 서브트리의 필터라서, 두 뷰가 하나의 리스트 상태를 공유。
   const activeAssetScope = view === "asset" ? assetScope : null;
 
-  // loadFlat 拉取平铺视图的当前页;task 筛选交给后端,与分组视图共用同一批筛选条件。
+  // loadFlat 평면 뷰의 현재 페이지 가져오기;task 필터링은 백엔드에 위임, 그룹 뷰와 동일 필터 조건 공유。
   const loadFlat = React.useCallback(async () => {
     const requestFilter = filterFingerprint;
     if (activeFilterFingerprint.current !== requestFilter) return;
@@ -343,8 +343,8 @@ export default function FindingsPage() {
     }
   }, [activeAssetScope, filterFingerprint, flatPage, flatPageSize, severity, status, vulnclass, task, query, sort]);
 
-  // loadAssetTree 取整棵资产树。树不随选中节点变化(否则选一下就塌成一条链),
-  // 所以这里不带 assetScope。
+  // loadAssetTree 전체 자산 트리 가져옴. 트리는 선택 노드에 따라 변하지 않음(아니면 선택할 때마다 한 체인으로 붕괴),
+  // 그래서 여기엔 포함하지 않음 assetScope。
   const loadAssetTree = React.useCallback(async () => {
     const requestFilter = filterFingerprint;
     if (activeFilterFingerprint.current !== requestFilter) return;
@@ -475,17 +475,17 @@ export default function FindingsPage() {
     [expandedGroups, groupFindings, loadGroup],
   );
 
-  // 行内改动后刷新当前视图:平铺视图重拉当前页,分组视图刷组头 + 该发现所在的组。
+  // 인라인 변경 후 현재 뷰 새로고침: 플랫 뷰는 현재 페이지 재조회, 그룹 뷰는 그룹 헤더 + 해당 발견이 속한 그룹 새로고침。
   const refreshAfterMutation = React.useCallback(
     (finding: Finding, removed = false) => {
       if (view === "asset") {
-        // 资产视图不轮询,所以改完要顺带把树的计数也重新算一次。
+        // 자산 뷰는 폴링하지 않으므로 수정 후 트리의 카운트도 함께 재계산。
         void loadFlat();
         void loadAssetTree();
         return;
       }
       if (view === "flat") {
-        // 删空最后一页时,页码由越界修正 effect 回退并连带重新加载。
+        // 마지막 페이지를 비우면 페이지 번호는 범위 초과 보정 effect가 되돌리며 재로드도 함께 수행。
         void loadFlat();
         return;
       }
@@ -510,31 +510,31 @@ export default function FindingsPage() {
     setGroupFindings({});
     setFlatPage(1);
     setFlat(EMPTY_FLAT_STATE);
-    // 筛选变了树也会变,原先选中的节点可能已经不在树里,退回「全部资产」。
+    // 필터가 바뀌면 트리도 바뀌어 기존 선택 노드가 트리에 없을 수 있으므로 「전체 자산」으로 복귀」。
     setAssetScope(null);
     setAssetTree(EMPTY_ASSET_TREE);
   }, [filterFingerprint]);
 
-  // 换资产节点等于换了一份结果集,回到第一页。
+  // 자산 노드를 바꾸면 결과 집합이 바뀌는 것과 같으므로 첫 페이지로 복귀。
   React.useEffect(() => {
     void assetScope;
     setFlatPage(1);
   }, [assetScope]);
 
-  // 资产树只在进入视图 / 筛选变化时查一次(以及本页改动发现后由
-  // refreshAfterMutation 主动重拉),不做轮询。
+  // 자산 트리는 뷰 진입/필터 변경 시에만 한 번 조회(및 본 페이지에서 발견 변경 후
+  // refreshAfterMutation 능동적으로 다시 가져옴), 폴링 안 함。
   React.useEffect(() => {
     if (!preferencesHydrated || view !== "asset") return;
-    void activeRetestFingerprint; // 复测结束可能改变状态筛选下的资产计数。
+    void activeRetestFingerprint; // 재검사 종료 시 상태 필터 기준 자산 수가 바뀔 수 있음。
     void loadAssetTree();
   }, [activeRetestFingerprint, loadAssetTree, preferencesHydrated, view]);
 
-  // 只轮询当前视图:平铺视图刷当前页,分组视图刷组头与每个已展开的组(其分页彼此独立)。
-  // 资产视图只查一次(见下面的 return),它的左树是导航结构,没必要每 5 秒重算。
-  // 等偏好水合后再发首个请求,否则会先按默认视图/筛选白拉一次。
+  // 현재 뷰만 폴링: 플랫 뷰는 현재 페이지 새로고침, 그룹 뷰는 그룹 헤더와 펼쳐진 각 그룹 새로고침(각 페이지네이션은 서로 독립))。
+  // 자산 뷰는 한 번만 조회(아래 return 참조), 좌측 트리는 내비게이션 구조이므로 5초마다 재계산할 필요 없음。
+  // 환경설정이 하이드레이션된 후 첫 요청을 보냄, 그렇지 않으면 기본 뷰/필터로 한 번 헛되이 당겨옴。
   React.useEffect(() => {
     if (!preferencesHydrated) return;
-    void activeRetestFingerprint; // 包括不定时轮询的资产视图，也在复测结束后刷新处置状态。
+    void activeRetestFingerprint; // 비정기 폴링하는 자산 뷰 포함, 재검증 종료 후에도 처리 상태 갱신。
     const refresh = () => {
       if (view === "flat" || view === "asset") {
         if (!flatStateRef.current.loading) void loadFlat();
@@ -631,16 +631,16 @@ export default function FindingsPage() {
     [refreshAfterMutation, setFindings, status, t, tStatus],
   );
 
-  // 行内展开的详细报告缓存按全局稳定行键存。report 是大段 Markdown,列表查询不带它,
-  // 故展开时才按 finding_id 单独拉取一次;done 且文本为空 = 该漏洞暂无报告。
+  // 행 내 펼침 상세 보고서 캐시는 전역 안정 행 키로 저장. report 는 긴 Markdown 이라 목록 조회에 포함 안 함,
+  // 따라서 펼칠 때만 finding_id 별로 한 번씩 별도 조회;done 그리고 텍스트가 비어있음 = 해당 취약점에 아직 보고서 없음。
   const [reports, setReports] = React.useState<Record<string, FindingReport>>({});
 
-  // 行内可编辑缓冲:当前展开行的名称/类别/严重等级,展开时用该行数据初始化,收起清空。
-  // 单行展开,故一份缓冲即可。
+  // 인라인 편집 버퍼: 현재 펼쳐진 행의 이름/분류/심각도, 펼칠 때 해당 행 데이터로 초기화, 접으면 비움。
+  // 단일 행만 펼쳐지므로 버퍼 하나면 충분。
   const [edit, setEdit] = React.useState<FindingEdit | null>(null);
   const [saving, setSaving] = React.useState(false);
 
-  // toggle 展开/收起一行;新展开时初始化编辑缓冲,并(尚未取过时)按 finding_id 拉一次报告缓存。
+  // toggle 한 행 펼치기/접기;새로 펼칠 때 편집 버퍼를 초기화하고, (아직 가져온 적 없으면) finding_id 로 리포트 캐시를 한 번 가져옴。
   const toggleRow = React.useCallback(
     (f: Finding) => {
       const key = findingRowKey(f);
@@ -662,7 +662,7 @@ export default function FindingsPage() {
     [expanded, reports],
   );
 
-  // saveEdit 保存当前展开行的名称/类别/严重等级,回写本地列表并刷新统计(类别下拉/严重计数可能变)。
+  // saveEdit 현재 펼친 행의 이름/분류/심각도 저장, 로컬 목록에 반영하고 통계 갱신(분류 드롭다운/심각도 카운트가 바뀔 수 있음)。
   const saveEdit = React.useCallback(
     async (f: Finding) => {
       if (!f.finding_id || !edit) return;
@@ -697,7 +697,7 @@ export default function FindingsPage() {
     [edit, refreshAfterMutation, setFindings, t],
   );
 
-  // deleteFinding 删除一个漏洞(需二次确认):删成功后从列表移除、收起行、刷新统计。
+  // deleteFinding 취약점 하나 삭제(재확인 필요): 삭제 성공 후 목록에서 제거, 행 접기, 통계 갱신。
   const deleteFinding = React.useCallback(
     async (f: Finding) => {
       if (!f.finding_id) return;
@@ -762,8 +762,8 @@ export default function FindingsPage() {
     { label: t("severity.low"), value: stats.low, tone: "text-slate-500", icon: InfoIcon },
   ];
 
-  // 导出弹窗里「当前筛选」的条数:两个视图的筛选一致,只是统计口径来源不同。
-  // 平铺与资产视图共用 flat 列表状态,分组视图的口径来自组接口的 finding_total。
+  // 내보내기 팝업의 '현재 필터' 건수: 두 뷰의 필터는 동일, 통계 기준 출처만 다름。
+  // 평면 뷰와 자산 뷰는 flat 리스트 상태를 공유하고, 그룹 뷰의 기준은 그룹 API의 finding_total。
   const filteredTotal = view === "grouped" ? total : flat.total;
   const assetPath = React.useMemo(
     () => (view === "asset" ? assetPathOf(assetTree.nodes, assetScope) : []),
@@ -788,7 +788,7 @@ export default function FindingsPage() {
     onDelete: deleteFinding,
   };
 
-  // 平铺视图与资产视图右侧是同一张表 + 同一份分页,只是筛选条件不同。
+  // 플랫 뷰와 자산 뷰 우측은 동일 테이블 + 동일 페이지네이션, 필터 조건만 다름。
   const flatListCard = (
     <Card className="gap-0 py-0">
       <CardContent className="px-0">

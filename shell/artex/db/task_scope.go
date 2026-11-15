@@ -103,7 +103,7 @@ func (s *AssetStore) upsertTaskScope(ts TaskScope) error {
 
 // AddAutoScope records the conservative task scope implied by ONE explicitly-inserted
 // asset item (source='auto'). MUST be called only from insertAssets' top-level loop —
-// never from a db-layer side effect (linkHostAssets), so派生资产不会盲目扩大范围。
+// never from a db-layer side effect (linkHostAssets), so파생 자산이 맹목적으로 범위를 확대하지 않음。
 // Rule: scope granularity follows the asset's own type. taskID<=0 → no-op.
 func (s *AssetStore) AddAutoScope(taskID int64, assetType, domain, rawURL, ip string) error {
 	if taskID <= 0 {
@@ -277,12 +277,12 @@ type CoverageByType struct {
 // NOT a precise metric. Denominator = assets matching any active task_scope row;
 // Tested = those anchored to at least one fact node in the exploration.
 type Coverage struct {
-	Enabled     bool             `json:"enabled"`     // 资产覆盖度功能是否开启；false 时其余字段为零值
-	ScopeRows   int              `json:"scope_rows"`  // 0 → 范围未锚定
-	Denominator int              `json:"denominator"` // 范围内资产数
-	Tested      int              `json:"tested"`      // 已测(约)
-	Pct         *float64         `json:"pct"`         // 覆盖度；分母 0 时 null
-	ByType      []CoverageByType `json:"by_type"`     // 按资产类型的 总数/已测
+	Enabled     bool             `json:"enabled"`     // 자산 커버리지 기능 활성화 여부; false일 때 나머지 필드는 영값
+	ScopeRows   int              `json:"scope_rows"`  // 0 → 범위가 앵커링되지 않음
+	Denominator int              `json:"denominator"` // 범위 내 자산 수
+	Tested      int              `json:"tested"`      // 테스트 완료(약))
+	Pct         *float64         `json:"pct"`         // 커버리지; 분모가 0일 때 null
+	ByType      []CoverageByType `json:"by_type"`     // 자산 유형별 총수/테스트됨
 }
 
 // CoverageEnabled reports whether a task has the asset-coverage feature turned on

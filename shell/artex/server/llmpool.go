@@ -10,11 +10,11 @@ import (
 	"github.com/Autumn-27/norma/llm"
 )
 
-// LLM 轮询(故障转移)的服务端接线。设计见 docs/LLM轮询设计.md：
-//   - 全局激活配置这条路径(agent 未绑定、任务未 pin)才轮询;
-//   - 绑定/pin 的路径默认独占该配置,失败即失败(可由 llm_pool_bind_fallback 打开兜底);
-//   - 链序 = 激活配置 → 其余按 priority DESC,排除 pool_exclude 的;
-//   - 熔断状态进程级共享(s.llmHealth),重建 pool 不清空。
+// LLM 폴링(장애 조치)의 서버 측 연결. 설계는 docs/LLM轮询设计 참조.md：
+//   - 전역 활성 설정 경로(agent 미바인딩, 작업 미 pin)일 때만 폴링;
+//   - 바인딩/pin 된 경로는 기본적으로 해당 설정을 독점, 실패하면 곧 실패(llm_pool_bind_fallback 으로 폴백 활성화 가능);
+//   - 체인 순서 = 활성 구성 → 나머지는 priority DESC 순, pool_exclude 는 제외;
+//   - 서킷 차단 상태는 프로세스 레벨 공유(s.llmHealth), pool 재생성 시 비우지 않음。
 
 // newLLMHealthRegistry builds the process-wide circuit-breaker registry, mirroring
 // state into PG so a cooling-off window survives a restart. Writes are async and

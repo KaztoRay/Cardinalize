@@ -27,7 +27,7 @@ export default function LoginPage() {
   const [readToEnd, setReadToEnd] = useState(false);
   const termsBodyRef = useRef<HTMLDivElement>(null);
 
-  // 滚动到条款底部（含无需滚动即可完整展示的情况）方可点击「同意」。
+  // 약관 하단까지 스크롤(스크롤 없이도 전체가 보이는 경우 포함)해야 '동의' 클릭 가능」。
   function handleTermsScroll() {
     const el = termsBodyRef.current;
     if (!el) return;
@@ -36,18 +36,18 @@ export default function LoginPage() {
 
   useEffect(() => {
     if (!termsOpen) return;
-    // 打开时重置，并处理内容本就不足一屏、无法触发滚动的场景。
+    // 열 때 리셋하며, 콘텐츠가 애초에 한 화면에 못 미쳐 스크롤을 트리거할 수 없는 경우를 처리。
     setReadToEnd(false);
     const el = termsBodyRef.current;
     if (el && el.scrollHeight <= el.clientHeight + 8) setReadToEnd(true);
   }, [termsOpen]);
 
   useEffect(() => {
-    // 已登录直接进主界面（静态导出下无 middleware 代劳这层跳转）。
+    // 로그인됨, 바로 메인 화면으로 진입(정적 익스포트에선 이 계층의 리다이렉트를 대신할 middleware 없음）。
     const token = auth.getToken();
     if (token) {
-      // localStorage 可能仍有凭据但 cookie 已丢失。先同步，再发起全新请求，
-      // 避免服务端守卫或路由缓存把跳转送回仍处于 checking 状态的登录页。
+      // localStorage 자격 증명은 남아 있어도 cookie 가 유실되었을 수 있음. 먼저 동기화한 뒤 새 요청 시작，
+      // 서버 가드나 라우트 캐시가 아직 checking 상태인 로그인 페이지로 리다이렉트를 되돌리는 것 방지。
       auth.setToken(token);
       window.location.replace("/dashboard");
       return;

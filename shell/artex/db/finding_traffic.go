@@ -337,8 +337,8 @@ type RecordedFinding struct {
 	Traffic   *FindingTraffic `json:"traffic"`
 }
 
-// ctx 由调用方传入本次事务所用的上下文（而非在内部取 context.Background）：
-// 事务内新加的推送事件写入同样应受调用方的取消与超时约束。
+// ctx 호출자가 이번 트랜잭션에 사용할 컨텍스트를 전달(내부에서 가져오지 않고 context.Background）：
+// 트랜잭션 내에서 새로 추가한 푸시 이벤트 쓰기도 마찬가지로 호출 측의 취소와 타임아웃 제약을 받아야 함。
 func RecordFindingTx(ctx context.Context, tx *sql.Tx, in RecordFindingInput, prepared []PreparedTrafficEvidence) (*RecordedFinding, error) {
 	if err := LockTaskEvidenceTx(tx, in.TaskID); err != nil {
 		return nil, err
@@ -386,9 +386,9 @@ VALUES($1,'finding',$2,9,'confirmed',$3) RETURNING id`, in.ExplorationID, string
 VALUES(NULLIF($1,0),$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`, in.TaskID, out.NodeID, in.VulnClass, in.Name, in.Severity, in.Summary, in.Evidence, in.Worker, string(raw)).Scan(&out.FindingID); err != nil {
 		return nil, err
 	}
-	// 在**同一事务**里登记一条推送事件：提交即保证「漏洞落库」与「推送任务存在」
-	// 原子一致，不存在提交成功却没入队、消息永久丢失的窗口。
-	// 这里的失败被隔离在保存点上、不影响漏洞写入（见函数注释），因此忽略返回值。
+	// 위치**동일 트랜잭션**에 푸시 이벤트 한 건 등록: 커밋이 「취약점 DB 저장」과 「푸시 작업 존재」를 보장」
+	// 원자적 일관성, 커밋은 성공했으나 큐에 안 들어가 메시지가 영구 손실되는 윈도우가 존재하지 않음。
+	// 여기의 실패는 세이브포인트에 격리되어 취약점 쓰기에 영향을 주지 않으므로(함수 주석 참조) 반환값을 무시。
 	RecordNotificationEventTx(ctx, tx, notify.EventFindingCreated, out.FindingID, notify.Snapshot{
 		Kind:      notify.EventFindingCreated,
 		FindingID: out.FindingID,

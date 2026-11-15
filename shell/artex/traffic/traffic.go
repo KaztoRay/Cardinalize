@@ -1269,10 +1269,10 @@ func (t *Traffic) stageTreesForArchive(dirs, hosts []string, archiveID, taskID i
 		}
 		planned = append(planned, stagedTrafficPath{source: source})
 	}
-	// 归档路径即使一个历史 host 目录都没有(新装机的流量只落在 SQLite + _blobs)
-	// 也必须留下 journal：崩溃点若落在 PostgreSQL 提交与 SQLite 提交之间，重启后
-	// SQLite 事务被回滚，只有这份 journal 能让恢复流程补做 host 行的删除。少了它，
-	// 已转冷任务的独占流量会永久留在热库里。
+	// 아카이브 경로에 과거 host 디렉터리가 하나도 없더라도(신규 설치 머신의 트래픽은 다음에만 저장) SQLite + _blobs)
+	// 저널을 반드시 남겨야 함: 크래시 지점이 PostgreSQL 커밋과 SQLite 커밋 사이에 있으면, 재시작 후
+	// SQLite 트랜잭션이 롤백되면 이 journal만이 복구 과정에서 host 행 삭제를 보완할 수 있음. 없으면，
+	// 콜드로 전환된 태스크의 전용 트래픽이 핫 DB 에 영구히 남음。
 	uniqueHosts := uniqueArchiveHosts(hosts)
 	if len(planned) == 0 && len(uniqueHosts) == 0 {
 		return "", nil, nil
@@ -2037,7 +2037,7 @@ func (t *Traffic) Tools() []actool.CoreTool {
 			if len(rows) == 0 {
 				return actool.Text("无匹配流量。"), nil
 			}
-			// 精简为最小索引：仅保留定位所需字段 + 响应码/长度，不带任何响应内容。
+			// 최소 색인으로 축약: 위치 지정에 필요한 필드 + 응답 코드/길이만 유지, 응답 내용은 일절 미포함。
 			type liteRow struct {
 				ID      string `json:"id"`
 				Method  string `json:"method"`
