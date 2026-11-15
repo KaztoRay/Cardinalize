@@ -34,7 +34,7 @@ func AssetInterceptKindLabel(kind string) string {
 
 // Reason 읽을 수 있는 매칭 사유를 하나 반환, 형식 예: 자산 차단 규칙에 매칭됨 [도메인(퍼지)): .gov.cn]（비고）。
 func (r AssetInterceptRule) Reason() string {
-	s := fmt.Sprintf("命中资产拦截规则 [%s: %s]", AssetInterceptKindLabel(r.Kind), r.Pattern)
+	s := fmt.Sprintf("자산 차단 규칙에 적중 [%s: %s]", AssetInterceptKindLabel(r.Kind), r.Pattern)
 	if note := strings.TrimSpace(r.Note); note != "" {
 		s += "（" + note + "）"
 	}
@@ -156,7 +156,7 @@ func (a *Asset) InterceptLabel() string {
 	default:
 		target = fmt.Sprintf("#%d", a.ID)
 	}
-	return fmt.Sprintf("资产#%d[%s] %s", a.ID, a.Type, target)
+	return fmt.Sprintf("자산#%d[%s] %s", a.ID, a.Type, target)
 }
 
 // hasEnabledRule 규칙 세트에 활성 규칙이 하나라도 존재하는지 판단。

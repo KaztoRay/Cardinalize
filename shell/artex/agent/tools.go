@@ -152,7 +152,7 @@ func (w WriteCounts) Total() int { return w.Facts + w.Assets + w.Findings }
 
 // String renders the per-kind breakdown for logs, e.g. "사실1 자산25 취약점0".
 func (w WriteCounts) String() string {
-	return fmt.Sprintf("事实%d 资产%d 漏洞%d", w.Facts, w.Assets, w.Findings)
+	return fmt.Sprintf("사실 %d 자산 %d 취약점%d", w.Facts, w.Assets, w.Findings)
 }
 
 // Writes reports what this run wrote back, split by node kind (so the engine can
@@ -1108,7 +1108,7 @@ func (t *ToolSet) nodeDetail() actool.CoreTool {
 				return actool.Errorf(err.Error()), nil
 			}
 			if n == nil {
-				return actool.Errorf(fmt.Sprintf("未找到探索节点 %d。若你想查的是资产，请用 list_assets / asset_neighbors（资产与探索节点是不同的 id 空间，资产 id 不能传给 node_detail）。", id)), nil
+				return actool.Errorf(fmt.Sprintf("탐색 노드 %d을 찾을 수 없음. 자산을 조회하려면 list_assets / asset_neighbors 사용(자산과 탐색 노드는 서로 다른 id 공간이며 자산 id는 다음에 전달할 수 없음) node_detail）。", id)), nil
 			}
 			if err := t.ts.PopulateFindingTrafficIDs([]*db.Node{n}); err != nil {
 				return actool.Errorf(err.Error()), nil
@@ -1133,17 +1133,17 @@ type intentItem struct {
 // 이렇게"각 의도는 fact 노드에 연결되며, 발견 기반이고 근거 없는 계획이 아님"생성 경로에서 강제됨。
 func (t *ToolSet) addOneIntent(it intentItem) (int64, error) {
 	if strings.TrimSpace(it.Summary) == "" {
-		return 0, fmt.Errorf("summary 不能为空")
+		return 0, fmt.Errorf("summary 비워둘 수 없음")
 	}
 	// 먼저 앵커 검증(노드 생성 전, 잘못된 앵커가 고아 의도를 남기는 것을 방지）。
 	parents := pidList(it.ParentIDs)
 	for _, pidv := range parents {
 		n, err := t.ts.GetNodeWithSources(pidv)
 		if err != nil || n == nil {
-			return 0, fmt.Errorf("parent_id %d 不存在于本任务或直接关联任务：parent_ids 必须是已存在的【事实(fact)/发现(finding)】节点 id；顶层全新方向请留空 parent_ids", pidv)
+			return 0, fmt.Errorf("parent_id %d 본 작업 또는 직접 연관 작업에 존재하지 않음: parent_ids는 이미 존재하는 【사실(fact)/발견(finding)】 노드 id여야 함; 최상위의 완전히 새로운 방향은 비워 두세요 parent_ids", pidv)
 		}
 		if n.Kind != db.KindFact && n.Kind != db.KindFinding {
-			return 0, fmt.Errorf("parent_id %d 是 %q 节点，不能作为意图锚点：意图只能锚在已确认的【事实(fact)/发现(finding)】上，不能挂在意图/目标/提示上；顶层全新方向请留空 parent_ids", pidv, n.Kind)
+			return 0, fmt.Errorf("parent_id %d %q 노드라서 의도 앵커로 사용할 수 없음: 의도는 확인된 【사실(fact)/발견(finding)】에만 앵커 가능하며, 의도/목표/힌트에 연결할 수 없음; 최상위 완전 신규 방향은 비워둘 것 parent_ids", pidv, n.Kind)
 		}
 	}
 	priority := it.Priority
@@ -1158,7 +1158,7 @@ func (t *ToolSet) addOneIntent(it intentItem) (int64, error) {
 		// foreign-key error from AddIntent does not explain how to recover.
 		assets, err := t.as.GetByIDs(anchors)
 		if err != nil {
-			return 0, fmt.Errorf("资产 ID 校验失败：%w", err)
+			return 0, fmt.Errorf("자산 ID 검증 실패：%w", err)
 		}
 		found := make(map[int64]bool, len(assets))
 		for _, asset := range assets {
@@ -1166,12 +1166,12 @@ func (t *ToolSet) addOneIntent(it intentItem) (int64, error) {
 		}
 		for _, id := range anchors {
 			if !found[id] {
-				return 0, fmt.Errorf("asset_id %d 不存在：asset_ids 必须使用 list_assets 返回的资产 id，不能使用 graph_overview/node_detail 的探索节点 id", id)
+				return 0, fmt.Errorf("asset_id %d 존재하지 않음: asset_ids는 반드시 list_assets가 반환한 자산 id를 사용해야 함, graph_overview/node_detail의 탐색 노드를 쓸 수 없음 id", id)
 			}
 		}
 		hits, err := t.as.CheckAssetsIntercept(t.taskID, anchors)
 		if err != nil {
-			return 0, fmt.Errorf("资产拦截校验失败：%w", err)
+			return 0, fmt.Errorf("자산 차단 검증 실패：%w", err)
 		}
 		if len(hits) > 0 {
 			var b strings.Builder
@@ -1316,8 +1316,8 @@ func (t *ToolSet) proveGoal() actool.CoreTool {
 				}
 				if allMet {
 					t.GoalMet = true
-					t.Reason = fmt.Sprintf("所有 %d 个目标均已 met（最后由 goal %d 触发）", len(goals), goal)
-					return actool.Text(fmt.Sprintf("goal %d marked met；本任务所有目标均已达成，任务自动判定完成", goal)), nil
+					t.Reason = fmt.Sprintf("모든 %d개 목표가 met됨(최종적으로 goal %d가 트리거）", len(goals), goal)
+					return actool.Text(fmt.Sprintf("goal %d marked met；본 태스크의 모든 목표가 달성됨, 태스크 자동 완료 판정", goal)), nil
 				}
 			}
 			return actool.Text(fmt.Sprintf("goal %d marked met", goal)), nil
@@ -1475,7 +1475,7 @@ type factItem struct {
 // 일괄 처리 시의 기본 의도(이 항목에 intent_id를 주지 않을 때 사용）。
 func (t *ToolSet) recordOneFact(it factItem, defaultIntent int64) (int64, error) {
 	if strings.TrimSpace(it.Summary) == "" {
-		return 0, fmt.Errorf("summary 不能为空")
+		return 0, fmt.Errorf("summary 비워둘 수 없음")
 	}
 	payload := map[string]any{"summary": it.Summary}
 	if it.Detail != "" {
@@ -1494,7 +1494,7 @@ func (t *ToolSet) recordOneFact(it factItem, defaultIntent int64) (int64, error)
 	if intent > 0 {
 		node, err := t.ts.GetNode(intent)
 		if err != nil || node == nil || node.Kind != db.KindIntent {
-			return 0, fmt.Errorf("intent_id 必须是本任务的意图（关联任务意图只读）")
+			return 0, fmt.Errorf("intent_id 본 작업의 의도여야 함(연관 작업 의도는 읽기 전용）")
 		}
 	}
 	// a fact is its OWN node kind (distinct from a vuln finding).
@@ -1573,10 +1573,10 @@ type hintItem struct {
 // addOneHint hint 노드(active/human) 하나를 탐색 그래프에 부착, 자산 앵커링 가능, 반환 id。
 func (t *ToolSet) addOneHint(it hintItem) (int64, error) {
 	if len(it.TrafficRefs) > 0 && !findingTrafficBindingEnabled() {
-		return 0, fmt.Errorf("Agent 自动绑定流量已关闭，未保存携带 traffic_refs 的提示；可在系统设置开启，或仅交接文字")
+		return 0, fmt.Errorf("Agent 트래픽 자동 바인딩이 꺼져 있어 traffic_refs를 담은 힌트를 저장하지 않음; 시스템 설정에서 켜거나 텍스트만 인계할 수 있음")
 	}
 	if strings.TrimSpace(it.Text) == "" {
-		return 0, fmt.Errorf("text 不能为空")
+		return 0, fmt.Errorf("text 비워둘 수 없음")
 	}
 	var anchors []int64
 	for _, raw := range it.AssetIDs {
@@ -1608,7 +1608,7 @@ type goalItem struct {
 func (t *ToolSet) addOneGoal(it goalItem) (int64, error) {
 	text := strings.TrimSpace(it.Text)
 	if text == "" {
-		return 0, fmt.Errorf("text 不能为空")
+		return 0, fmt.Errorf("text 비워둘 수 없음")
 	}
 	payload := map[string]any{"text": text}
 	if vc := strings.TrimSpace(it.VulnClass); vc != "" {
@@ -1708,14 +1708,14 @@ type constraintItem struct {
 func (t *ToolSet) addOneConstraint(it constraintItem) (int64, error) {
 	text := strings.TrimSpace(it.Text)
 	if text == "" {
-		return 0, fmt.Errorf("text 不能为空")
+		return 0, fmt.Errorf("text 비워둘 수 없음")
 	}
 	kind := strings.TrimSpace(strings.ToLower(it.Type))
 	if kind == "" {
 		kind = "deny" // 기본적으로 금지로 처리: 유형이 표시되지 않았을 때 더 보수적으로
 	}
 	if kind != "allow" && kind != "deny" {
-		return 0, fmt.Errorf("type 必须是 allow 或 deny")
+		return 0, fmt.Errorf("type allow 이거나 deny")
 	}
 	return t.ts.AddConstraint(kind, text, t.worker)
 }
@@ -1854,7 +1854,7 @@ func (t *ToolSet) killWorkTool() actool.CoreTool {
 			if err := t.killWork(id); err != nil {
 				return actool.Errorf(err.Error()), nil
 			}
-			return actool.Text(fmt.Sprintf("已向意图 %d 的 work 发送终止信号", id)), nil
+			return actool.Text(fmt.Sprintf("의도 %d 의 work 에 종료 신호를 보냄", id)), nil
 		})
 }
 
@@ -1891,7 +1891,7 @@ func (t *ToolSet) steerWorkTool() actool.CoreTool {
 			if err := t.steerWork(id, a.Message); err != nil {
 				return actool.Errorf(err.Error()), nil
 			}
-			return actool.Text(fmt.Sprintf("已向意图 %d 的 work 注入纠偏指令（下一步生效）", id)), nil
+			return actool.Text(fmt.Sprintf("의도 %d 의 work 에 교정 지시를 주입함(다음 단계에 적용）", id)), nil
 		})
 }
 

@@ -846,12 +846,12 @@ func quotaAwareHTTPClient(proxy, sessionHeaderKey string, opts ...providerTransp
 func logTestConnection(c Config, capt *llmrec.Capture) {
 	attempts := capt.Attempts()
 	if len(attempts) == 0 {
-		log.Printf("[llm-test] %s / %s @ %s — 未发出任何 HTTP 请求(配置解析或建连即失败)",
+		log.Printf("[llm-test] %s / %s @ %s — 어떤 HTTP 요청도 발송 안 함(설정 파싱 또는 연결 수립에서 실패)",
 			c.Provider(), c.Model, c.BaseURL)
 		return
 	}
 	for i, a := range attempts {
-		log.Printf("[llm-test] %s / %s @ %s — 尝试 %d/%d HTTP %d\n响应体: %s",
+		log.Printf("[llm-test] %s / %s @ %s — 시도 %d/%d HTTP %d\n응답 본문: %s",
 			c.Provider(), c.Model, c.BaseURL, i+1, len(attempts), a.Status, clipBody(a.Body))
 	}
 }
@@ -865,7 +865,7 @@ func clipBody(s string) string {
 	}
 	const max = 4096
 	if len(s) > max {
-		return s[:max] + fmt.Sprintf("…(截断,共 %d 字节)", len(s))
+		return s[:max] + fmt.Sprintf("…(잘림, 총 %d 바이트)", len(s))
 	}
 	return s
 }
@@ -937,7 +937,7 @@ func TestConnection(ctx context.Context, c Config) (time.Duration, string, error
 	// 테스트는 성공으로 보고됨——바로 이 항목이 제거하려는 격차. 가시적 본문이 없으면 일괄 실패 판정。
 	reply = strings.TrimSpace(reply)
 	if reply == "" {
-		return lat, "", fmt.Errorf("模型无回复内容（请求已通，但未返回任何文本）")
+		return lat, "", fmt.Errorf("모델이 응답 내용 없음(요청은 통과했으나 어떤 텍스트도 반환하지 않음）")
 	}
 	return lat, reply, nil
 }

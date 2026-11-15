@@ -181,33 +181,33 @@ func renderTriggers(ts *db.ExplorationStore, evs []TriggerEvent) string {
 		switch ev.Kind {
 		case "goal":
 			if len(ev.Goals) == 1 {
-				b.WriteString(fmt.Sprintf("\n- 人（主 agent）新增了一个目标：%s —— 新的待达成目标，请据此补充探索方向（若尚无对应意图）。", ev.Goals[0]))
+				b.WriteString(fmt.Sprintf("\n- 사용자(메인 agent)가 목표 하나를 추가함：%s —— 새로 달성해야 할 목표, 이에 따라 탐색 방향을 보충하시오(아직 대응 의도가 없으면）。", ev.Goals[0]))
 			} else {
-				b.WriteString(fmt.Sprintf("\n- 人（主 agent）新增了 %d 个目标：%s —— 均为新的待达成目标，请逐一为尚无对应意图的目标补充探索方向。", len(ev.Goals), strings.Join(ev.Goals, "；")))
+				b.WriteString(fmt.Sprintf("\n- 사람(메인 agent)이 목표 %d개를 추가함：%s —— 모두 새로 달성할 목표이니, 아직 대응 의도가 없는 목표마다 탐색 방향을 하나씩 보충할 것。", len(ev.Goals), strings.Join(ev.Goals, "；")))
 			}
 		case "hint":
 			if len(ev.Hints) == 1 {
-				b.WriteString(fmt.Sprintf("\n- 人（主 agent）新增了一条战略提示：%s —— 已挂到探索图上，请据此调整/补充探索方向（若尚无对应意图）。", ev.Hints[0]))
+				b.WriteString(fmt.Sprintf("\n- 사람(메인 agent)이 전략 힌트 하나를 추가함：%s —— 탐색 그래프에 연결되었으니 이에 따라 탐색 방향을 조정/보완하십시오(아직 대응 의도가 없으면）。", ev.Hints[0]))
 			} else {
-				b.WriteString(fmt.Sprintf("\n- 人（主 agent）新增了 %d 条战略提示：%s —— 均已挂到探索图上，请逐一据此调整/补充探索方向。", len(ev.Hints), strings.Join(ev.Hints, "；")))
+				b.WriteString(fmt.Sprintf("\n- 사람(메인 agent)이 전략 힌트 %d건을 추가함：%s —— 모두 탐색 그래프에 연결됨, 이를 근거로 하나씩 탐색 방향을 조정/보완할 것。", len(ev.Hints), strings.Join(ev.Hints, "；")))
 			}
 		case "goal_deleted":
-			b.WriteString(fmt.Sprintf("\n- 人删除了该目标：%s —— 该目标已移除，请据此重判剩余目标/方向（不必再为它派意图）。", ev.Detail))
+			b.WriteString(fmt.Sprintf("\n- 사용자가 해당 목표를 삭제함：%s —— 해당 목표가 제거됨, 이에 따라 남은 목표/방향을 재판단하시오(더 이상 이를 위해 의도를 파견할 필요 없음）。", ev.Detail))
 		case "goal_edited":
-			b.WriteString(fmt.Sprintf("\n- 人修改了目标，由「%s」变为「%s」—— 请据新目标调整探索方向（原方向若已不适用请停派）。", ev.OldGoal, ev.NewGoal))
+			b.WriteString(fmt.Sprintf("\n- 사람이 목표를 '%s'에서 다음으로 수정함「%s」—— 새 목표에 따라 탐색 방향을 조정할 것(기존 방향이 더 이상 적용되지 않으면 파견 중지）。", ev.OldGoal, ev.NewGoal))
 		case "finding":
-			b.WriteString(fmt.Sprintf("\n- 意图 #%d（%s）的 worker 报告了一个 finding：%s", ev.IntentID, intentSummary(ts, ev.IntentID), ev.Detail))
+			b.WriteString(fmt.Sprintf("\n- 의도 #%d（%s）의 worker가 하나를 보고함 finding：%s", ev.IntentID, intentSummary(ts, ev.IntentID), ev.Detail))
 		case "cancelled":
 			// 의도 내용은 삭제 시 캡처한 Summary를 우선 사용(실제 삭제 후에는 노드가 존재하지 않아 intentSummary로 조회 불가）。
 			sm := ev.Summary
 			if sm == "" {
 				sm = intentSummary(ts, ev.IntentID)
 			}
-			b.WriteString(fmt.Sprintf("\n- 意图 #%d 由用户删除，意图内容是：%s、删除原因是：%s。该意图已删除（不再执行）；请据此重新规划。", ev.IntentID, sm, ev.Detail))
+			b.WriteString(fmt.Sprintf("\n- 의도 #%d 사용자가 삭제함, 의도 내용: %s, 삭제 사유: %s. 해당 의도는 삭제됨(더는 실행 안 함); 이를 근거로 다시 계획하세요。", ev.IntentID, sm, ev.Detail))
 		default: // "done"
-			b.WriteString(fmt.Sprintf("\n- 意图 #%d（%s）的 worker 结束，输出结论：%s", ev.IntentID, intentSummary(ts, ev.IntentID), workerOutput(ts, ev.IntentID)))
+			b.WriteString(fmt.Sprintf("\n- 의도 #%d（%s）의 worker 종료, 결론 출력：%s", ev.IntentID, intentSummary(ts, ev.IntentID), workerOutput(ts, ev.IntentID)))
 			if fids := factIDsYielded(ts, ev.IntentID); fids != "" {
-				b.WriteString(fmt.Sprintf("；本意图新产生的事实 id：%s ", fids))
+				b.WriteString(fmt.Sprintf("；이 의도가 새로 생성한 사실 id：%s ", fids))
 			}
 		}
 	}

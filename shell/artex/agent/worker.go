@@ -315,7 +315,7 @@ func intentAssetIDs(intent *db.Node) []int64 {
 }
 
 func renderIntentTask(intent *db.Node) string {
-	return fmt.Sprintf("\n\n【你领到的意图（本次唯一任务：只做这一条、只产生事实、做完即停）】：\n%s\n意图 id: %d（写回 record_fact / report_finding 时传它）", string(intent.Payload), intent.ID)
+	return fmt.Sprintf("\n\n【네가 수령한 의도(이번 유일한 태스크: 이 하나만 수행, 사실만 산출, 완료 즉시 정지）】：\n%s\n의도 id: %d(record_fact / report_finding 반영 시 이것을 전달）", string(intent.Payload), intent.ID)
 }
 
 // renderWorkerGraphOverview folds the global situational snapshot into the worker's

@@ -593,7 +593,7 @@ func writeTaskArchivePackage(path, payloadDir string, snapshot *pgdb.TaskArchive
 			// 아카이브 포맷은 종단 간 일반 파일과 디렉터리만 지원(언패킹 측은 다른 타입에 바로 에러)），
 			// 심볼릭 링크를 복원할 수 없음. 전체 패키지 실패가 아니라 건너뜀: 링크 대상을 읽지 않고(lstat), 디렉터리 트리를 벗어나지 않음)，
 			// symlink 항목도 기록하지 않음; 링크가 트리 내부를 가리키면 대상 파일 자체는 여전히 별도로 순회되어 아카이브됨。
-			log.Printf("[task-archive] 跳过符号链接（归档不支持，不影响其它文件）：%s", current)
+			log.Printf("[task-archive] 심볼릭 링크 건너뜀(아카이브 미지원, 다른 파일에 영향 없음）：%s", current)
 			return nil
 		}
 		header, err := tar.FileInfoHeader(info, "")
