@@ -1,0 +1,21 @@
+# Upstream engines are fetched locally, not vendored (run scripts/setup-engines).
+engines/
+
+# Engagement run artifacts (audit logs, evidence, reports) — may contain sensitive data.
+runs/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Secrets / local config
+.env
+*.local.yaml

@@ -1,0 +1,63 @@
+Cardinalize
+Copyright (C) 2026 Cardinalize contributors
+
+This program is free software: you can redistribute it and/or modify it under
+the terms of the GNU Affero General Public License as published by the Free
+Software Foundation, either version 3 of the License, or (at your option) any
+later version. See the LICENSE file for the full text.
+
+================================================================================
+THIRD-PARTY COMPONENTS
+================================================================================
+
+Cardinalize integrates and/or orchestrates the following upstream projects.
+Each retains its own copyright and license. When Cardinalize is distributed or
+offered as a network service, the obligations of every license below apply to
+the combined work.
+
+--------------------------------------------------------------------------------
+1. PentestGPT  (https://github.com/GreyDGL/PentestGPT)
+   License: MIT
+   Role: LLM reasoning chain (Pentesting Task Tree), staged pentest pipeline.
+
+2. strix  (https://github.com/usestrix/strix)
+   License: Apache License 2.0
+   Role: Dockerized agent sandbox, Graph-of-Agents, exploit PoC validation.
+   NOTE: Apache-2.0 requires preservation of copyright, NOTICE, and attribution
+         notices from the upstream project. Retain strix's own NOTICE file if
+         present when vendoring its code.
+
+3. Pentagi  (https://github.com/vxcontrol/pentagi)
+   License: MIT  (also ships an EULA.md — review before vendoring/redistribution)
+   Role: Production-grade multi-agent orchestration, Langfuse observability.
+
+4. ARTEX  (https://github.com/KaztoRay/artex-ko-plus,
+           https://github.com/KaztoRay/artex-global,
+           upstream: https://github.com/Autumn-27/ARTEX)
+   License: GNU AGPL-3.0  WITH ADDITIONAL USAGE RESTRICTIONS imposed by the
+            upstream README (use limited to AUTHORIZED targets and to
+            DEFENSIVE / RESEARCH purposes). These additional restrictions are
+            binding and MUST be honored. Original ARTEX and Korean-edition
+            copyright notices MUST be retained.
+   Role: dual-graph model, planner/worker, scope guard + tool approval gate,
+         defensive linkage (Sigma/Suricata/ATT&CK), closed-loop evaluation.
+
+5. CyberStrike  (https://github.com/CyberStrikeus/CyberStrike)
+   License: GNU AGPL-3.0-only  (commercial license separately available from
+            the authors; NOT required when complying with AGPL by releasing
+            source). Retain CyberStrike's copyright and license notices.
+   Role: OWASP WSTG methodology agents, 3-gate verification protocol,
+         methodology skill library, CWE-mapped reporting.
+
+--------------------------------------------------------------------------------
+LICENSE COMPATIBILITY DECISION (see docs/00-repo-analysis.md)
+--------------------------------------------------------------------------------
+Cardinalize is licensed under AGPL-3.0-or-later specifically so that the AGPL
+components (ARTEX, CyberStrike) may be integrated directly into the combined
+work. MIT (PentestGPT, Pentagi) and Apache-2.0 (strix) are compatible with
+inclusion in an AGPL-licensed combined work.
+
+IMPORTANT: Offering Cardinalize as a network service to third parties triggers
+the AGPL source-availability obligation toward those users. Verify your intended
+distribution/deployment model against the AGPL and ARTEX's additional
+restrictions with qualified counsel before commercial deployment.

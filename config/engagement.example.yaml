@@ -1,0 +1,55 @@
+# Cardinalize engagement — an authorized, scoped, time-bounded testing definition.
+# This file is the record that legitimizes a run. Fill it from a SIGNED engagement.
+
+engagement:
+  engagement_id: "ACME-2026-Q4-webapp"
+  client: "ACME Corp"
+  authorized_by: "Jane Doe, CISO, ACME Corp"
+  # Pointer to the signed authorization artifact (contract id / file hash / DocuSign id).
+  authorization_ref: "SOW-2026-114 sha256:REPLACE_WITH_REAL_HASH"
+  valid_from: "2026-11-15T00:00:00Z"
+  valid_until: "2026-11-29T23:59:59Z"
+  # Risk tiers allowed to run WITHOUT a per-action human approval. Anything above
+  # this still prompts for approval. Tiers: passive < active < intrusive < exploit.
+  preauthorized_risk: ["passive", "active"]
+  contact: "soc@acme.example"
+
+# Scope: default-deny. A target must match an `allow` rule and no `deny` rule.
+scope:
+  name: "acme-webapp"
+  allow:
+    - "app.acme.example"
+    - "*.staging.acme.example"
+    - "203.0.113.0/24"
+  deny:
+    - "admin.acme.example"          # explicitly out of scope
+    - "*.corp.acme.example"          # internal — never touch
+  # Whole categories forbidden regardless of scope:
+  prohibited_action_kinds: ["dos", "phishing"]
+  prohibited_risk: []                # e.g. ["exploit"] to test-but-never-exploit
+
+# Which engines to drive (empty = all installed). See `cardinalize engines`.
+enabled_engines: ["strix", "pentestgpt", "cyberstrike"]
+
+# Per-role model routing (anti-hallucination: strong models for reasoning/refutation).
+llm:
+  models:
+    planner: "anthropic/claude-opus-5-5"
+    hypothesizer: "anthropic/claude-sonnet-5-5"
+    disconfirmer: "anthropic/claude-opus-5-5"
+    parser: "anthropic/claude-haiku-5-5"
+    reporter: "anthropic/claude-sonnet-5-5"
+  # api_base: "http://localhost:11434"   # uncomment for Ollama / LM Studio / vLLM
+
+# Verification strictness. Defaults err toward FEWER false positives.
+verification:
+  reproductions: 3          # independent attack runs
+  min_success_ratio: 1.0    # all must trigger to CONFIRM
+  min_strength: 0.5         # minimum differential strength per trigger
+  plausible_ratio: 0.34     # below confirm but above this ⇒ PLAUSIBLE
+
+targets:
+  - "https://app.acme.example"
+  - "https://api.staging.acme.example"
+
+run_dir: "runs/acme-2026-q4"

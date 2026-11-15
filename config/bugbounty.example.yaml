@@ -1,0 +1,47 @@
+# Cardinalize engagement driven by a BUG BOUNTY program.
+# Being in a program's scope IS the authorization — but you must follow its rules.
+# The `bugbounty` block replaces `scope`; it resolves to the same enforced ScopePolicy.
+
+engagement:
+  engagement_id: "hackerone-examplecorp"
+  client: "ExampleCorp (via HackerOne)"
+  authorized_by: "ExampleCorp bug bounty program"
+  # The program's policy URL / your researcher handle = the authorization reference.
+  authorization_ref: "https://hackerone.com/examplecorp (researcher: you)"
+  valid_from: "2026-11-15T00:00:00Z"
+  valid_until: "2027-11-15T00:00:00Z"
+  preauthorized_risk: ["passive", "active"]   # keep exploit behind human approval
+
+bugbounty:
+  platform: "hackerone"
+  name: "ExampleCorp"
+  handle: "examplecorp"
+  url: "https://hackerone.com/examplecorp"
+  in_scope:
+    - "*.example.com"
+    - "api.example.com"
+  out_of_scope:
+    - "blog.example.com"
+    - "*.internal.example.com"
+  rules:
+    no_dos: true
+    no_social_engineering: true
+    no_automated_scanning: false     # set true if the program forbids scanners
+    rate_limit_rps: 5
+    required_test_accounts_only: true
+    prohibited_risk: []              # e.g. ["exploit"] if PoC-only is required
+    notes:
+      - "Use test accounts only; no pivoting to other users' data."
+      - "Report within 24h of confirmation."
+
+enabled_engines: ["strix", "cyberstrike"]
+
+verification:
+  reproductions: 3
+  min_success_ratio: 1.0            # platforms penalize false positives — stay strict
+
+targets:
+  - "https://www.example.com"
+  - "https://api.example.com"
+
+run_dir: "runs/h1-examplecorp"
