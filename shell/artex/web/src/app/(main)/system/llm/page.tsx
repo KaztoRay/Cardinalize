@@ -45,6 +45,7 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { api } from "@/lib/api";
+import { IntelStatusPanel } from "./_components/intel-status";
 import { SubscriptionPanel } from "./_components/subscription";
 import {
   type CyberAccessProgram,
@@ -1925,6 +1926,7 @@ export default function LLMPage() {
         <TabsList>
           <TabsTrigger value="profiles">{t("page.tab.profiles")}</TabsTrigger>
           <TabsTrigger value="subscription">구독 로그인</TabsTrigger>
+          <TabsTrigger value="intel">위협 인텔</TabsTrigger>
           <TabsTrigger value="retry">{t("page.tab.retry")}</TabsTrigger>
         </TabsList>
 
@@ -2053,6 +2055,10 @@ export default function LLMPage() {
 
         <TabsContent value="subscription" className="mt-4">
           <SubscriptionPanel onApplied={load} />
+        </TabsContent>
+
+        <TabsContent value="intel" className="mt-4">
+          <IntelStatusPanel />
         </TabsContent>
 
         <TabsContent value="retry" className="mt-4">

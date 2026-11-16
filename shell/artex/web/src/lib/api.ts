@@ -97,6 +97,7 @@ import type {
   ToolStat,
   TrafficDetail,
   TrafficEvidenceRef,
+  IntelStatus,
   SubscriptionStatus,
   TrafficEvidenceRole,
   TrafficHost,
@@ -1015,6 +1016,10 @@ export const api = {
     post<{ ok: boolean; provider: string }>(`/subscription/login/${provider}/complete`, { login_id, code }),
   logoutSubscription: (provider: "claude" | "chatgpt") =>
     post<{ ok: boolean }>(`/subscription/logout/${provider}`),
+
+  // --- Cardinalize 위협 인텔리전스(CVE / CWE / CISA KEV) ---
+  intelStatus: () => get<IntelStatus>("/intel/status"),
+  refreshIntel: () => post<{ ok: boolean }>("/intel/refresh"),
   // 轮询链的实际顺序 + 各配置的熔断状态。
   llmPool: () => get<LLMPoolStatus>("/llm/pool"),
   // 清除熔断，让下一次调用立刻重试该配置；不传 id = 全部清除。
