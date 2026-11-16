@@ -97,6 +97,7 @@ import type {
   ToolStat,
   TrafficDetail,
   TrafficEvidenceRef,
+  SubscriptionStatus,
   TrafficEvidenceRole,
   TrafficHost,
   TrafficResp,
@@ -1003,6 +1004,17 @@ export const api = {
   }) => post<{ id: number }>("/llm/profiles", p),
   deleteLLMProfile: (id: string) => del<{ deleted: number }>(`/llm/profiles/${id}`),
   activateLLMProfile: (id: string) => post<{ ok: boolean }>("/llm/profiles/active", { id: Number(id) }),
+
+  // --- Cardinalize 구독 게이트웨이(Claude.ai / ChatGPT OAuth) ---
+  subscriptionStatus: () => get<SubscriptionStatus>("/subscription/status"),
+  startSubscriptionLogin: (provider: "claude" | "chatgpt") =>
+    post<{ login_id: string; authorize_url: string; auto_callback?: boolean; instructions?: string }>(
+      `/subscription/login/${provider}/start`,
+    ),
+  completeSubscriptionLogin: (provider: "claude" | "chatgpt", login_id: string, code: string) =>
+    post<{ ok: boolean; provider: string }>(`/subscription/login/${provider}/complete`, { login_id, code }),
+  logoutSubscription: (provider: "claude" | "chatgpt") =>
+    post<{ ok: boolean }>(`/subscription/logout/${provider}`),
   // 轮询链的实际顺序 + 各配置的熔断状态。
   llmPool: () => get<LLMPoolStatus>("/llm/pool"),
   // 清除熔断，让下一次调用立刻重试该配置；不传 id = 全部清除。

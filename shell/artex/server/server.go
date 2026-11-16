@@ -1056,6 +1056,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/llm/models", s.pgListModels)
 	mux.HandleFunc("POST /api/llm/ollama/status", s.ollamaStatus)
 
+	// Cardinalize 구독 게이트웨이(Claude.ai / ChatGPT OAuth) 제어 API 프록시
+	mux.HandleFunc("/api/subscription/", s.subscriptionProxy)
+
 	// 차단 규칙 관리
 	mux.HandleFunc("GET /api/intercept/rules", s.interceptListRules)
 	mux.HandleFunc("POST /api/intercept/rules", s.interceptCreateRule)

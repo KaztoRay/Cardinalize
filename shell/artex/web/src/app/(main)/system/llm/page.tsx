@@ -45,6 +45,7 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { api } from "@/lib/api";
+import { SubscriptionPanel } from "./_components/subscription";
 import {
   type CyberAccessProgram,
   daybreakEditorState,
@@ -1923,6 +1924,7 @@ export default function LLMPage() {
       <Tabs defaultValue="profiles" className="flex-1">
         <TabsList>
           <TabsTrigger value="profiles">{t("page.tab.profiles")}</TabsTrigger>
+          <TabsTrigger value="subscription">구독 로그인</TabsTrigger>
           <TabsTrigger value="retry">{t("page.tab.retry")}</TabsTrigger>
         </TabsList>
 
@@ -2047,6 +2049,10 @@ export default function LLMPage() {
               </div>
             )}
           </div>
+        </TabsContent>
+
+        <TabsContent value="subscription" className="mt-4">
+          <SubscriptionPanel onApplied={load} />
         </TabsContent>
 
         <TabsContent value="retry" className="mt-4">

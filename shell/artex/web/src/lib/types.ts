@@ -1624,3 +1624,23 @@ export interface InterceptExecution {
   seq: number;
   items: Activity[];
 }
+
+// Cardinalize 구독 게이트웨이 상태(GET /api/subscription/status)
+export interface SubscriptionProviderState {
+  authenticated: boolean;
+  scope?: string | null;
+  account_id?: string | null;
+  expires_at?: number | null;
+}
+export interface SubscriptionStatus {
+  base_url: string;
+  endpoints: {
+    claude: { format: string; base_url: string };
+    chatgpt: { format: string; base_url: string };
+  };
+  providers: {
+    claude: SubscriptionProviderState;
+    chatgpt: SubscriptionProviderState;
+  };
+  models: { claude: string[]; chatgpt: string[] };
+}
