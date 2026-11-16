@@ -267,6 +267,9 @@ ON CONFLICT (name) DO NOTHING`,
 	if err := d.seedDefaultAssetInterceptRules(); err != nil {
 		return fmt.Errorf("seed asset intercept rules: %w", err)
 	}
+	if err := d.reseedBuiltinInterceptRulesKorean(); err != nil {
+		return fmt.Errorf("reseed intercept rules korean: %w", err)
+	}
 	return nil
 }
 
@@ -601,4 +604,42 @@ WHERE NOT EXISTS (SELECT 1 FROM intercept_rules WHERE name = $1)`,
 		return fmt.Errorf("rule %q: %w", name, err)
 	}
 	return d.SetSetting("intercept_default_rules_v3", "done")
+}
+
+// reseedBuiltinInterceptRulesKorean one-shot: 번역 이전에 시드된 중국어 내장 규칙([内置]
+// 접두)을 현재 코드의 한국어 기본값으로 교체한다. 내장 규칙은 패턴(언어 독립적)과 [内置]
+// 접두로 식별되므로, 중국어 내장 행만 삭제하고 (이미 한국어인) seedDefaultInterceptRules·V2·
+// V3 를 플래그를 지워 다시 실행한다. 사용자가 직접 만든 규칙([内置]/[내장] 접두 없음)은 건드리지
+// 않는다. 중국어 내장 규칙이 없으면(신규 DB 또는 이미 한국어) 아무 일도 하지 않는다. 내장 규칙에
+// 대한 사용자의 활성/우선순위 편집은 기본값으로 초기화된다(소유자가 재시드에 동의함).
+func (d *DB) reseedBuiltinInterceptRulesKorean() error {
+	const flag = "intercept_rules_korean_v1"
+	if v, _, _ := d.GetSetting(flag); v == "done" {
+		return nil
+	}
+	var n int
+	if err := d.QueryRow(`SELECT count(*) FROM intercept_rules WHERE name LIKE '[内置]%'`).Scan(&n); err != nil {
+		return err
+	}
+	if n == 0 {
+		return d.SetSetting(flag, "done") // 중국어 내장 규칙 없음 — 마이그레이션 불필요
+	}
+	if _, err := d.Exec(`DELETE FROM intercept_rules WHERE name LIKE '[内置]%'`); err != nil {
+		return err
+	}
+	for _, f := range []string{"intercept_default_rules_v1", "intercept_default_rules_v2", "intercept_default_rules_v3"} {
+		if err := d.SetSetting(f, ""); err != nil {
+			return err
+		}
+	}
+	if err := d.seedDefaultInterceptRules(); err != nil {
+		return err
+	}
+	if err := d.seedDefaultInterceptRulesV2(); err != nil {
+		return err
+	}
+	if err := d.seedDefaultInterceptRulesV3(); err != nil {
+		return err
+	}
+	return d.SetSetting(flag, "done")
 }
