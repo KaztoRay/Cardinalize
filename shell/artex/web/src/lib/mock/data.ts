@@ -3211,13 +3211,13 @@ const promptVersions: PromptVersion[] = [
     version: 3,
     ts: T("2026-07-25T10:00:00Z"),
     note: "권한 우회 탐지 유도 강화",
-    template_text: "你是 ARTEX 的规划者……",
+    template_text: "당신은 ARTEX 의 플래너입니다……",
   },
   {
     version: 2,
     ts: T("2026-07-20T10:00:00Z"),
     note: "초기 버전 미세 조정",
-    template_text: "你是 ARTEX 的规划者(v2)……",
+    template_text: "당신은 ARTEX 의 플래너(v2)입니다……",
   },
 ];
 
@@ -3225,7 +3225,7 @@ export function agentDetail(key: string): AgentDetail {
   const a = agents.find((x) => x.key === key) ?? agents[1];
   return {
     agent: a,
-    prompt: `你是 ARTEX 的「${a.name}」。\n目标：{{.Goal}}\n资产概览：{{.AssetSummary}}\n路线提示：{{.RouteHint}}\n请基于以上信息推进探索，并通过工具把结果写回图。`,
+    prompt: `당신은 ARTEX 의 「${a.name}」입니다.\n목표: {{.Goal}}\n자산 개요: {{.AssetSummary}}\n경로 힌트: {{.RouteHint}}\n위 정보를 바탕으로 탐색을 진행하고, 도구를 통해 결과를 그래프에 기록하십시오.`,
     variables: promptVars,
     versions: promptVersions,
     visibility: { mcp: [1, 2], skill: ["api-recon", "playwright-cli"] },
@@ -3516,7 +3516,7 @@ export const interceptHistory: InterceptApprovalRow[] = [
     tool_name: "bash",
     tool_input: { command: "rm -rf /var/www/html" },
     status: "denied",
-    reason: "[模型] 대상 운영 파일 삭제(D4)",
+    reason: "[모델] 대상 운영 파일 삭제(D4)",
     created_at: T("2026-07-25T18:00:00Z"),
     decided_at: T("2026-07-25T18:00:05Z"),
     conv_title: "",
@@ -3545,7 +3545,7 @@ export const interceptHistory: InterceptApprovalRow[] = [
     tool_name: "bash",
     tool_input: { command: 'mysql -e "DROP TABLE users_bak_0921"' },
     status: "pending",
-    reason: "[模型] 백업 테이블로 의심됨, 운영 데이터 여부 확정 불가",
+    reason: "[모델] 백업 테이블로 의심됨, 운영 데이터 여부 확정 불가",
     created_at: T("2026-07-25T15:14:00Z"),
     conv_title: "",
     conv_agent_key: "",
@@ -3565,7 +3565,7 @@ interceptHistory.unshift({
   },
   status: "allowed",
   decision_source: "model",
-  reason: "[模型] 기존 점검 결론을 로컬 보고서에 기록하며 업무 데이터는 수정하지 않음.",
+  reason: "[모델] 기존 점검 결론을 로컬 보고서에 기록하며 업무 데이터는 수정하지 않음.",
   created_at: T("2026-07-26T08:00:00Z"),
   decided_at: T("2026-07-26T08:00:02Z"),
   conv_title: "",
@@ -3598,7 +3598,7 @@ export const interceptDetails: Record<number, InterceptAudit> = {
     ],
     captured_at: T("2026-07-26T08:00:00Z"),
     initial_action: "allow",
-    initial_reason: "[模型] 기존 점검 결론을 로컬 보고서에 기록하며 업무 데이터는 수정하지 않음.",
+    initial_reason: "[모델] 기존 점검 결론을 로컬 보고서에 기록하며 업무 데이터는 수정하지 않음.",
     effective_action: "allow",
     config_digest: "b4c569fdb4c569fdb4c569fdb4c569fdb4c569fdb4c569fdb4c569fdb4c569fd1234",
     profile_id: 1,
@@ -3615,7 +3615,7 @@ export const interceptDetails: Record<number, InterceptAudit> = {
     context: [],
     captured_at: T("2026-07-25T15:14:00Z"),
     initial_action: "ask",
-    initial_reason: "[模型] 백업 테이블로 의심됨, 운영 데이터 여부 확정 불가.",
+    initial_reason: "[모델] 백업 테이블로 의심됨, 운영 데이터 여부 확정 불가.",
     profile_id: 1,
     execution_status: "not_started",
   },
@@ -4259,8 +4259,8 @@ export function llmRecordDetail(id: number, records = llmRecords) {
     request_body: JSON.stringify(
       {
         model: item.model,
-        system: "你是一个授权渗透测试系统的「执行者」…（省略）",
-        messages: [{ role: "user", content: "开始执行 system 提示里的这条意图：只做它、只产生事实、做完即停。" }],
+        system: "당신은 승인된 침투 테스트 시스템의 「실행자」입니다…(생략)",
+        messages: [{ role: "user", content: "system 프롬프트의 이 의도를 실행하기 시작하라: 그것만 수행하고, 사실만 생성하며, 끝나면 즉시 멈춘다." }],
         tools: ["bash", "insert_assets", "record_fact", "report_finding"],
       },
       null,
@@ -4284,13 +4284,13 @@ export function llmRecordDetail(id: number, records = llmRecords) {
       max_tokens: 8192,
       stream: true,
       system: [
-        { type: "text", text: "你是一个授权渗透测试系统的「执行者」…（省略）", cache_control: { type: "ephemeral" } },
+        { type: "text", text: "당신은 승인된 침투 테스트 시스템의 「실행자」입니다…(생략)", cache_control: { type: "ephemeral" } },
       ],
-      messages: [{ role: "user", content: "开始执行 system 提示里的这条意图：只做它、只产生事实、做完即停。" }],
+      messages: [{ role: "user", content: "system 프롬프트의 이 의도를 실행하기 시작하라: 그것만 수행하고, 사실만 생성하며, 끝나면 즉시 멈춘다." }],
       tools: [
         {
           name: "bash",
-          description: "在目标环境中执行一条 shell 命令并返回其输出。",
+          description: "대상 환경에서 shell 명령 하나를 실행하고 그 출력을 반환한다.",
           input_schema: { type: "object", properties: { command: { type: "string" } }, required: ["command"] },
         },
       ],

@@ -1644,3 +1644,14 @@ export interface SubscriptionStatus {
   };
   models: { claude: string[]; chatgpt: string[] };
 }
+
+// Cardinalize 위협 인텔리전스 상태(GET /api/intel/status)
+export interface IntelStatus {
+  enabled: boolean;
+  refreshing?: boolean;
+  last_refresh?: string;
+  last_error?: string;
+  cve?: { count: number; high_water?: string };
+  cwe?: { count: number; version?: string; last_sync?: string };
+  kev?: { count: number; version?: string; released?: string };
+}

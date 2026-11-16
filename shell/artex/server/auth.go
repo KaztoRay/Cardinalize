@@ -255,5 +255,7 @@ func (s *Server) authLogin(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 500, authErrTokenGen)
 		return
 	}
+	// Keep CVE/CWE/KEV intelligence current: refresh on every login (incremental).
+	refreshIntelOnLogin()
 	writeJSON(w, 200, map[string]any{"token": tok})
 }

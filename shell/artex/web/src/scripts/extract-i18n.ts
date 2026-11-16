@@ -12,9 +12,7 @@
  * 들어 있는 중국어는 번역 대상이 아니다(BRIEF: 주석 번역은 우선순위 최하).
  *
  * 산출물(web/messages/):
- *   - zh.json          네임스페이스로 중첩된 { 키: "원문 중국어" }  (상류 대조용 원본 보존)
- *   - ko.json          같은 뼈대, 값은 "" (B3 에서 한국어로 채움)
- *   - zh.sources.json  키별 출처(파일:줄)·종류·플레이스홀더 — B2 배선, B3 번역, 드리프트 추적용
+ *   - ko.json          네임스페이스로 중첩된 뼈대, 값은 "" (한국어로 채움)
  *
  * 재추출은 비파괴적이다. 추출이 만들어 내는 최상위 네임스페이스(파일 경로 기반:
  * app·components·lib 등)만 코드에서 새로 갱신하고, 그 밖의 "큐레이션 네임스페이스"
@@ -191,23 +189,10 @@ function sortTree(t: Tree): Tree {
   return out;
 }
 
-const zhTree: Tree = {};
 const koTree: Tree = {};
-const sources: Record<string, { text: string; kind: Kind; placeholders: string[]; occurrences: string[] }> = {};
-
 for (const msg of messages.values()) {
-  setNested(zhTree, msg.ns, msg.key, msg.text);
   setNested(koTree, msg.ns, msg.key, "");
-  sources[`${msg.ns}.${msg.key}`] = {
-    text: msg.text,
-    kind: msg.kind,
-    placeholders: msg.placeholders,
-    occurrences: msg.occurrences.sort(),
-  };
 }
-
-const sortedSources: typeof sources = {};
-for (const k of Object.keys(sources).sort()) sortedSources[k] = sources[k];
 
 fs.mkdirSync(MESSAGES_DIR, { recursive: true });
 const write = (name: string, data: unknown) =>
@@ -237,9 +222,7 @@ function mergeCurated(fresh: Tree, existing: Tree): Tree {
   return out;
 }
 
-write("zh.json", sortTree(mergeCurated(zhTree, readTree("zh.json"))));
 write("ko.json", sortTree(mergeCurated(koTree, readTree("ko.json"))));
-write("zh.sources.json", sortedSources);
 
 // --- 요약 리포트 ------------------------------------------------------------
 const byKind: Record<Kind, number> = { string: 0, template: 0, jsx: 0 };
@@ -288,5 +271,5 @@ console.log("");
 console.log("메시지 많은 네임스페이스 상위 15:");
 for (const [ns, n] of topNs) console.log(`  ${String(n).padStart(4)}  ${ns}`);
 console.log("");
-console.log(`출력: web/messages/{zh.json, ko.json, zh.sources.json}`);
+console.log(`출력: web/messages/ko.json`);
 console.log("─".repeat(64));

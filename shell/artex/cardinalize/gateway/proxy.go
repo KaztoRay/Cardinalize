@@ -1,0 +1,322 @@
+package gateway
+
+import (
+	"encoding/json"
+	"io"
+	"net/http"
+	"strings"
+	"sync"
+	"time"
+)
+
+// hopByHop headers must not be forwarded (RFC 7230 §6.1).
+var hopByHop = map[string]bool{
+	"connection": true, "keep-alive": true, "proxy-authenticate": true,
+	"proxy-authorization": true, "te": true, "trailers": true,
+	"transfer-encoding": true, "upgrade": true, "content-length": true, "host": true,
+}
+
+// filterRequestHeaders drops hop-by-hop and client auth headers before injection.
+func filterRequestHeaders(in http.Header) http.Header {
+	out := http.Header{}
+	for k, vs := range in {
+		lk := strings.ToLower(k)
+		if hopByHop[lk] || lk == "x-api-key" || lk == "authorization" || lk == "anthropic-version" {
+			continue
+		}
+		for _, v := range vs {
+			out.Add(k, v)
+		}
+	}
+	return out
+}
+
+// injectClaudeHeaders sets the Claude OAuth bearer + required betas (merging any the
+// client already asked for), dropping x-api-key.
+func injectClaudeHeaders(base http.Header, token string, cfg ClaudeConfig) http.Header {
+	out := base.Clone()
+	if out == nil {
+		out = http.Header{}
+	}
+	out.Set("authorization", "Bearer "+token)
+	out.Set("anthropic-version", cfg.AnthropicVersion)
+	betas := []string{}
+	for _, b := range strings.Split(out.Get("anthropic-beta"), ",") {
+		if b = strings.TrimSpace(b); b != "" {
+			betas = append(betas, b)
+		}
+	}
+	has := false
+	for _, b := range betas {
+		if b == cfg.OAuthBeta {
+			has = true
+		}
+	}
+	if !has {
+		betas = append([]string{cfg.OAuthBeta}, betas...)
+	}
+	out.Set("anthropic-beta", strings.Join(betas, ","))
+	out.Set("content-type", "application/json")
+	return out
+}
+
+// injectChatGPTHeaders sets the ChatGPT OAuth bearer + account/originator headers.
+func injectChatGPTHeaders(base http.Header, token, accountID string, cfg ChatGPTConfig) http.Header {
+	out := base.Clone()
+	if out == nil {
+		out = http.Header{}
+	}
+	out.Set("authorization", "Bearer "+token)
+	out.Set("chatgpt-account-id", accountID)
+	out.Set("originator", cfg.Originator)
+	out.Set("openai-beta", "responses=experimental")
+	out.Set("content-type", "application/json")
+	return out
+}
+
+// rewriteClaudeBody ensures the Anthropic request's system prompt leads with the
+// Claude Code identity the OAuth backend requires. Non-JSON or disabled → unchanged.
+func rewriteClaudeBody(body []byte, cfg ClaudeConfig) []byte {
+	if !cfg.SpoofSystem {
+		return body
+	}
+	var payload map[string]any
+	if err := json.Unmarshal(body, &payload); err != nil {
+		return body
+	}
+	lead := cfg.ClaudeCodeSystem
+	switch system := payload["system"].(type) {
+	case nil:
+		payload["system"] = lead
+	case string:
+		if strings.TrimSpace(system) == "" {
+			payload["system"] = lead
+		} else if !strings.HasPrefix(strings.TrimLeft(system, " \t\n"), lead) {
+			payload["system"] = lead + "\n\n" + system
+		} else {
+			return body
+		}
+	case []any:
+		firstText := ""
+		for _, b := range system {
+			if m, ok := b.(map[string]any); ok && m["type"] == "text" {
+				firstText, _ = m["text"].(string)
+				break
+			}
+		}
+		if !strings.HasPrefix(strings.TrimLeft(firstText, " \t\n"), lead) {
+			payload["system"] = append([]any{map[string]any{"type": "text", "text": lead}}, system...)
+		} else {
+			return body
+		}
+	default:
+		return body
+	}
+	out, err := json.Marshal(payload)
+	if err != nil {
+		return body
+	}
+	return out
+}
+
+// loginSession holds in-flight PKCE state.
+type loginSession struct {
+	provider string
+	verifier string
+	state    string
+}
+
+// loginManager tracks in-flight OAuth logins (manual-paste flow for both providers,
+// which works cross-machine where a localhost callback can't be reached).
+type loginManager struct {
+	app      *App
+	mu       sync.Mutex
+	sessions map[string]*loginSession
+}
+
+func newLoginManager(app *App) *loginManager {
+	return &loginManager{app: app, sessions: map[string]*loginSession{}}
+}
+
+func (m *loginManager) start(provider string) map[string]any {
+	verifier, challenge := generatePKCE()
+	state := createState()
+	loginID := createState()
+	var authURL, hint string
+	if provider == claudeProvider {
+		authURL = m.app.claude.authorizeURL(challenge, state)
+		hint = "Authorize in the browser, then paste the code (code#state) back."
+	} else {
+		authURL = m.app.chatgpt.authorizeURL(challenge, state)
+		hint = "Authorize in the browser, then paste the full redirect URL (or code#state) back."
+	}
+	m.mu.Lock()
+	m.sessions[loginID] = &loginSession{provider: provider, verifier: verifier, state: state}
+	m.mu.Unlock()
+	return map[string]any{"login_id": loginID, "authorize_url": authURL, "instructions": hint}
+}
+
+func (m *loginManager) complete(provider, loginID, pasted string) (map[string]any, error) {
+	m.mu.Lock()
+	sess := m.sessions[loginID]
+	m.mu.Unlock()
+	if sess == nil || sess.provider != provider {
+		return nil, oerr("unknown_login", "login session not found or expired")
+	}
+	code, returnedState := parseRedirectInput(pasted)
+	if code == "" {
+		return nil, oerr("no_code", "no authorization code found")
+	}
+	if returnedState != "" && returnedState != sess.state {
+		return nil, oerr("state_mismatch", "state did not match; possible CSRF")
+	}
+	if provider == claudeProvider {
+		rec, err := m.app.claude.exchangeCode(code, sess.verifier, sess.state)
+		if err != nil {
+			return nil, err
+		}
+		if err := m.app.claude.saveRecord(rec); err != nil {
+			return nil, err
+		}
+	} else {
+		rec, err := m.app.chatgpt.exchangeCode(code, sess.verifier)
+		if err != nil {
+			return nil, err
+		}
+		if err := m.app.chatgpt.saveRecord(rec); err != nil {
+			return nil, err
+		}
+	}
+	m.mu.Lock()
+	delete(m.sessions, loginID)
+	m.mu.Unlock()
+	return map[string]any{"ok": true, "provider": provider}, nil
+}
+
+// App is the gateway application: token holders, login manager and upstream client.
+type App struct {
+	cfg     Config
+	claude  *claudeOAuth
+	chatgpt *chatGPTOAuth
+	logins  *loginManager
+	client  *http.Client
+}
+
+// NewApp builds a gateway app from config.
+func NewApp(cfg Config) *App {
+	a := &App{
+		cfg:     cfg,
+		claude:  newClaudeOAuth(cfg.Claude),
+		chatgpt: newChatGPTOAuth(cfg.ChatGPT),
+		client:  &http.Client{Timeout: time.Duration(cfg.TimeoutS) * time.Second},
+	}
+	a.logins = newLoginManager(a)
+	return a
+}
+
+// Status reports endpoints, per-provider auth state and selectable models.
+func (a *App) Status() map[string]any {
+	c := a.claude.readRecord()
+	g := a.chatgpt.readRecord()
+	provState := func(rec map[string]any, accountKey bool) map[string]any {
+		s := map[string]any{"authenticated": rec != nil}
+		if rec != nil {
+			s["expires_at"] = rec["expires_at"]
+			if accountKey {
+				s["account_id"] = rec["account_id"]
+			} else {
+				s["scope"] = rec["scope"]
+			}
+		} else if accountKey {
+			s["account_id"] = nil
+		} else {
+			s["scope"] = nil
+		}
+		return s
+	}
+	return map[string]any{
+		"base_url": a.cfg.BaseURL(),
+		"endpoints": map[string]any{
+			"claude":  map[string]any{"format": "anthropic", "base_url": a.cfg.ClaudeBaseURL()},
+			"chatgpt": map[string]any{"format": "openai-responses", "base_url": a.cfg.ChatGPTBaseURL()},
+		},
+		"providers": map[string]any{
+			"claude":  provState(c, false),
+			"chatgpt": provState(g, true),
+		},
+		"models": Models(),
+	}
+}
+
+func (a *App) forwardClaude(w http.ResponseWriter, r *http.Request, subPath string) {
+	token, err := a.claude.validToken()
+	if err != nil {
+		writeGatewayError(w, err, http.StatusUnauthorized)
+		return
+	}
+	body, _ := io.ReadAll(r.Body)
+	if strings.HasSuffix(subPath, "/messages") {
+		body = rewriteClaudeBody(body, a.cfg.Claude)
+	}
+	headers := injectClaudeHeaders(filterRequestHeaders(r.Header), token, a.cfg.Claude)
+	a.proxyTo(w, r, a.cfg.Claude.BackendURL+subPath, headers, body)
+}
+
+func (a *App) forwardChatGPT(w http.ResponseWriter, r *http.Request, subPath string) {
+	token, accountID, err := a.chatgpt.validToken()
+	if err != nil {
+		writeGatewayError(w, err, http.StatusUnauthorized)
+		return
+	}
+	body, _ := io.ReadAll(r.Body)
+	headers := injectChatGPTHeaders(filterRequestHeaders(r.Header), token, accountID, a.cfg.ChatGPT)
+	a.proxyTo(w, r, a.cfg.ChatGPT.BackendURL+subPath, headers, body)
+}
+
+func (a *App) proxyTo(w http.ResponseWriter, r *http.Request, upstream string, headers http.Header, body []byte) {
+	req, err := http.NewRequestWithContext(r.Context(), r.Method, upstream, strings.NewReader(string(body)))
+	if err != nil {
+		writeGatewayError(w, oerr("bad_request", err.Error()), http.StatusBadGateway)
+		return
+	}
+	req.Header = headers
+	resp, err := a.client.Do(req)
+	if err != nil {
+		writeGatewayError(w, oerr("upstream_error", err.Error()), http.StatusBadGateway)
+		return
+	}
+	defer resp.Body.Close()
+	for k, vs := range resp.Header {
+		if hopByHop[strings.ToLower(k)] {
+			continue
+		}
+		for _, v := range vs {
+			w.Header().Add(k, v)
+		}
+	}
+	w.WriteHeader(resp.StatusCode)
+	flusher, _ := w.(http.Flusher)
+	buf := make([]byte, 4096)
+	for {
+		n, rerr := resp.Body.Read(buf)
+		if n > 0 {
+			_, _ = w.Write(buf[:n])
+			if flusher != nil {
+				flusher.Flush()
+			}
+		}
+		if rerr != nil {
+			break
+		}
+	}
+}
+
+func writeGatewayError(w http.ResponseWriter, err error, status int) {
+	code := "error"
+	if oe, ok := err.(*OAuthError); ok {
+		code = oe.Code
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(map[string]any{"error": map[string]any{"type": code, "message": err.Error()}})
+}

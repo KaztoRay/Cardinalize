@@ -1059,6 +1059,10 @@ func (s *Server) Handler() http.Handler {
 	// Cardinalize 구독 게이트웨이(Claude.ai / ChatGPT OAuth) 제어 API 프록시
 	mux.HandleFunc("/api/subscription/", s.subscriptionProxy)
 
+	// Cardinalize 취약점 인텔리전스(CVE / CWE / CISA KEV) — 로그인 시 증분 갱신
+	mux.HandleFunc("GET /api/intel/status", s.intelStatus)
+	mux.HandleFunc("POST /api/intel/refresh", s.intelRefresh)
+
 	// 차단 규칙 관리
 	mux.HandleFunc("GET /api/intercept/rules", s.interceptListRules)
 	mux.HandleFunc("POST /api/intercept/rules", s.interceptCreateRule)
