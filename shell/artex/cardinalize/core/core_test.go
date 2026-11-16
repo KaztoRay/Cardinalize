@@ -1,6 +1,9 @@
 package core
 
 import (
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
@@ -82,5 +85,77 @@ func TestPreflightAndScopeCheck(t *testing.T) {
 	}
 	if !app || !evil {
 		t.Fatalf("scope check wrong: %+v", checks)
+	}
+}
+
+// --- parallel verification wired to the built-in probes ---
+func sqliVulnServer() *httptest.Server {
+	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		id := r.URL.Query().Get("id")
+		switch {
+		case strings.Contains(id, "OR '1'='1"):
+			io.WriteString(w, "rows: "+strings.Repeat("[row]", 50))
+		case strings.Contains(id, "AND '1'='2"):
+			io.WriteString(w, "rows: ")
+		case strings.Contains(id, "'"):
+			io.WriteString(w, "Error: you have an error in your SQL syntax")
+		default:
+			io.WriteString(w, "rows: [row]")
+		}
+	}))
+}
+
+func orchForProbe(t *testing.T) *Orchestrator {
+	t.Helper()
+	now := time.Now().UTC()
+	cfg := &EngagementConfig{
+		Engagement: EngagementBlock{
+			EngagementID: "eng_p", Client: "Acme", AuthorizedBy: "ciso", AuthorizationRef: "SOW-1",
+			ValidFrom: now.Add(-time.Hour), ValidUntil: now.Add(time.Hour),
+			PreauthorizedRisk: []string{"exploit"},
+		},
+		Scope:  &ScopeBlock{Name: "default", Allow: []string{"127.0.0.1", "::1"}},
+		RunDir: t.TempDir(),
+	}
+	o, err := NewOrchestrator(cfg, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return o
+}
+
+func TestVerifyParallelConfirmsViaProbe(t *testing.T) {
+	s := sqliVulnServer()
+	defer s.Close()
+	o := orchForProbe(t)
+
+	findings := make([]models.Finding, 5)
+	for i := range findings {
+		f := models.NewFinding("SQLi in id", "sqli", models.SeverityHigh, models.NewTarget(s.URL+"/sqli?id=1"))
+		findings[i] = *f
+	}
+	graded := o.VerifyParallel(findings, "")
+	if len(graded) != 5 {
+		t.Fatalf("expected 5 graded, got %d", len(graded))
+	}
+	for i, g := range graded {
+		if g.Status != models.StatusConfirmed || !g.IsReportable() {
+			t.Fatalf("finding %d should be CONFIRMED via the probe, got %s", i, g.Status)
+		}
+	}
+}
+
+func TestDispatchParallelGatesEach(t *testing.T) {
+	o := orchForProbe(t) // scope allows only 127.0.0.1/::1
+	actions := []*models.Action{
+		models.NewAction("strix", "scan", models.RiskActive, models.NewTarget("127.0.0.1")),
+		models.NewAction("strix", "scan", models.RiskActive, models.NewTarget("8.8.8.8")), // out of scope
+	}
+	res := o.DispatchParallel(actions)
+	if res[1].Decision.Allowed {
+		t.Fatal("out-of-scope action must be denied even in parallel dispatch")
+	}
+	if !res[0].Decision.Allowed {
+		t.Fatalf("in-scope action should pass the guard: %+v", res[0].Decision)
 	}
 }
