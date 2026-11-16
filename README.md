@@ -34,7 +34,7 @@ Cardinalize treats both as first-class, non-optional subsystems rather than afte
 
 ```
 ┌──────────────────────────────────────────────────────────────────────┐
-│                          Cardinalize Core (Python)                     │
+│        Cardinalize Core (Go — github.com/Autumn-27/artex/cardinalize)  │
 ├──────────────────────────────────────────────────────────────────────┤
 │ ① SAFETY  (non-bypassable — every offensive action passes through)     │
 │    scope guard · authorization record · approval gate · audit log      │
@@ -102,25 +102,33 @@ See [docs/00-repo-analysis.md](docs/00-repo-analysis.md) for the full analysis a
 
 ## Status
 
-Early scaffold. The safety and verification layers are the implemented core; engine adapters
-define contracts that the upstream engines (fetched by `scripts/setup-engines`) fulfill.
+The Cardinalize core is written in **Go** and lives inside the ARTEX module
+(`shell/artex/cardinalize/…`), so the whole system is one Go/TypeScript codebase and one
+binary. The safety and verification layers are the enforced core; engine adapters define
+contracts the upstream engines (fetched by `scripts/setup-engines`) fulfill. (The original
+Python core was ported to Go once the Go implementation reached parity — see the git history.)
+
+Go packages: `models`, `safety`, `verification`, `engines`, `consulting`, `llm` (routed
+through ARTEX's norma stack), `gateway` (subscription OAuth, hosted in-process by ARTEX),
+`intel` (CVE/CWE/KEV, refreshed on login), `bugbounty`, `reporting`, `agents`, `core`.
 
 ## Build / run prerequisites
 
-Cardinalize Core needs Python ≥ 3.11. The integrated engines additionally need **git** and
-**Docker** (strix sandbox, Pentagi/ARTEX compose stacks), plus **Go** and **Bun/Node** to build
-ARTEX/Pentagi and CyberStrike from source.
+Everything builds with the ARTEX toolchain: **Go ≥ 1.26** and **Node/npm** (embedded web UI),
+plus **git** and **Docker** for the integrated engines (strix sandbox, Pentagi/ARTEX compose
+stacks) and **Bun** for CyberStrike.
 
 ```bash
 # fetch upstream engines into ./engines (git required)
 ./scripts/setup-engines.sh        # or scripts\setup-engines.ps1 on Windows
 
-# install the core
-pip install -e .
+# build + test the Cardinalize core (inside the ARTEX module)
+cd shell/artex
+go test ./cardinalize/...
 
-# run against an engagement definition (scope + authorization)
-cardinalize run --engagement config/engagement.example.yaml
+# build the full ARTEX binary (embeds the web UI + hosts the gateway + intel feeder)
+./build.sh --target linux/amd64
 ```
 
-> This repository was scaffolded on a host without a toolchain; `pip install` / engine setup must
-> be run on a machine with Python, git, and Docker available.
+The GUI (ARTEX-based) is the primary interface; `cardinalize/core` also exposes a
+Go `Orchestrator` driven by an engagement YAML (`config/engagement.example.yaml`).
