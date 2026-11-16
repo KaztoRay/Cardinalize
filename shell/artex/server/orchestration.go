@@ -11,6 +11,7 @@ import (
 
 	"github.com/Autumn-27/artex/agent"
 	"github.com/Autumn-27/artex/db"
+	"github.com/Autumn-27/artex/traffic"
 	"github.com/Autumn-27/norma/permission"
 	actool "github.com/Autumn-27/norma/tool"
 )
@@ -504,6 +505,8 @@ func (s *Server) seedOrchestrationTools() {
 	s.seedFindingTrafficTools()       // 선택적 증거 파라미터와 읽기 전용 증거 도구 추가, 사용자 설정 유지
 	s.seedFindingWorkflowTools()
 	s.reseedAllPromptsKorean()        // 모든 에이전트 프롬프트를 현재 한국어 기본값으로 강제 재시드(중국어→한국어 현지화, 일회성)
+	s.reseedAllPromptsPunctuation()        // 에이전트 프롬프트의 전각 부호를 ASCII 정리본으로 재시드(일회성)
+	s.reseedToolDescriptionsPunctuation()  // 모든 내장 도구 설명의 전각 부호를 ASCII 정리본으로 새로고침(일회성)
 	// 참고: pentest의 기본 도구 바인딩은 마이그레이션 불필요——BuiltinToolSeeds 완전 신규 초기화 시에
 	// list_assets/insert_assets/report_finding/list_findings/list_companies ~와 함께
 	// pentest 함께 시드함(프로젝트에 아직 구 DB 없음, 마이그레이션 안 함).
@@ -712,6 +715,71 @@ func (s *Server) reseedAllPromptsKorean() {
 		}
 		log.Printf("[prompts] %s 프롬프트를 한국어 기본값으로 재시드함(일회성)", key)
 	}
+}
+
+// reseedAllPromptsPunctuation one-shot: 모든 내장 에이전트의 DB 프롬프트를 현재 코드
+// 기본값(전각 부호 。，、；：（）를 ASCII 로 정리한 본)으로 다시 덮어쓴다. 저장된 값이 현재
+// 코드 기본값과 다른 에이전트만 대상이며, 사용자가 직접 수정한 프롬프트도 덮어쓴다(소유자가
+// 재시드에 동의함; 이전 버전은 버전 이력에 남음).
+func (s *Server) reseedAllPromptsPunctuation() {
+	const flag = "prompts_punctuation_normalize_v2" // v1 은 내장 6종만 처리; v2 는 reporter·retester 포함
+	if v, _, _ := s.m.pg.GetSetting(flag); v == "true" {
+		return
+	}
+	defer func() { _ = s.m.pg.SetSetting(flag, "true") }()
+	// 내장 6종 + 사전 설정 커스텀 agent(reporter·retester)까지 전부 현재 코드 기본값으로.
+	seeds := agent.BuiltinPromptSeeds()
+	seeds["reporter"] = agent.ReporterDefaultPrompt
+	seeds["retester"] = agent.RetesterDefaultPrompt
+	for key, tmpl := range seeds {
+		if tmpl == "" {
+			continue
+		}
+		a, err := s.m.pg.GetAgentByKey(key)
+		if err != nil || a == nil {
+			continue // 완전히 새 DB면 seedPrompts가 이미 정리된 기본값을 시드함
+		}
+		if cur, err := s.m.pg.CurrentPrompt(a.ID); err == nil && cur == tmpl {
+			continue // 이미 현재 코드 기본값과 동일
+		}
+		if _, err := s.m.pg.ResetPromptToDefault(a.ID, tmpl); err != nil {
+			log.Printf("[prompts] %s 부호 정리 재시드 실패: %v", key, err)
+			continue
+		}
+		log.Printf("[prompts] %s 프롬프트를 부호 정리본으로 재시드함(일회성)", key)
+	}
+}
+
+// reseedToolDescriptionsPunctuation one-shot: 모든 내장 시스템 도구의 description/schema 를
+// 현재 코드 기본값으로 새로고침해, 저장된 전각 부호(。，、；：（）)를 ASCII 로 정리한다. 대상은
+// pentest 도메인 도구(BuiltinToolSeeds)、트래픽 도구、오케스트레이션/플랫폼 도구、finding 재검증
+// 도구다. RefreshToolDefaults 는 description+schema 만 갱신하므로 바인딩/활성 상태는 보존된다.
+func (s *Server) reseedToolDescriptionsPunctuation() {
+	const flag = "tool_descriptions_punctuation_v1"
+	if v, _, _ := s.m.pg.GetSetting(flag); v == "true" {
+		return
+	}
+	defer func() { _ = s.m.pg.SetSetting(flag, "true") }()
+	refresh := func(key, desc string, schema json.RawMessage) {
+		if err := s.m.pg.RefreshToolDefaults(key, desc, schema); err != nil {
+			log.Printf("[tools] %s 부호 정리 새로고침 실패: %v", key, err)
+		}
+	}
+	for _, sd := range agent.BuiltinToolSeeds() {
+		schema, _ := json.Marshal(sd.Schema)
+		refresh(sd.Key, sd.Desc, schema)
+	}
+	for _, t := range traffic.SeedToolMetas() {
+		schema, _ := json.Marshal(t.InputSchema())
+		refresh(t.Name(), t.Description(), schema)
+	}
+	tools := append(s.orchestrationTools(), s.platformTools()...)
+	tools = append(tools, s.findingRetestTools()...)
+	for _, t := range tools {
+		schema, _ := json.Marshal(t.InputSchema())
+		refresh(t.Name(), t.Description(), schema)
+	}
+	log.Printf("[tools] 모든 내장 도구 설명을 부호 정리본으로 새로고침(일회성)")
 }
 
 // reporterToolCallMessage 보고서를 쓰기 전에 반드시 무조건 get_finding_traffic을 한 번 읽도록 요구해야 함.
