@@ -45,6 +45,7 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { api } from "@/lib/api";
+import { CodeReviewPanel } from "./_components/code-review";
 import { IntelStatusPanel } from "./_components/intel-status";
 import { SubscriptionPanel } from "./_components/subscription";
 import { ValidatorBenchmarkPanel } from "./_components/validator-benchmark";
@@ -1929,6 +1930,7 @@ export default function LLMPage() {
           <TabsTrigger value="subscription">구독 로그인</TabsTrigger>
           <TabsTrigger value="intel">위협 인텔</TabsTrigger>
           <TabsTrigger value="validators">검증기</TabsTrigger>
+          <TabsTrigger value="codereview">소스 점검</TabsTrigger>
           <TabsTrigger value="retry">{t("page.tab.retry")}</TabsTrigger>
         </TabsList>
 
@@ -2065,6 +2067,10 @@ export default function LLMPage() {
 
         <TabsContent value="validators" className="mt-4">
           <ValidatorBenchmarkPanel />
+        </TabsContent>
+
+        <TabsContent value="codereview" className="mt-4">
+          <CodeReviewPanel />
         </TabsContent>
 
         <TabsContent value="retry" className="mt-4">

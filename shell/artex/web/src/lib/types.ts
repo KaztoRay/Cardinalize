@@ -1696,3 +1696,42 @@ export interface FindingVerdict {
   evidence?: { id: string; kind: string; summary: string }[];
   verified_at: string;
 }
+
+// Cardinalize 모델 역할(탐지/검증) + 소스 코드 점검
+export interface CardinalizeModelSpec {
+  format: string;
+  model: string;
+  base_url: string;
+  api_key: string;
+}
+export interface CardinalizeModelRoles {
+  detection: CardinalizeModelSpec;
+  verification: CardinalizeModelSpec;
+}
+export interface CodeFinding {
+  file: string;
+  line: number;
+  vuln_class: string;
+  cwe?: string;
+  severity: string;
+  title: string;
+  description: string;
+  snippet?: string;
+  status: string; // confirmed | refuted | uncertain | unverified
+  verifier_note?: string;
+}
+export interface CodeReviewStatus {
+  running: boolean;
+  source?: string;
+  ran_at?: string;
+  last_error?: string;
+  result?: {
+    source: string;
+    files_scanned: number;
+    findings: CodeFinding[];
+    confirmed: number;
+    refuted: number;
+    uncertain: number;
+    errors?: string[];
+  };
+}

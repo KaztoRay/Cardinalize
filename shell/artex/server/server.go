@@ -1074,6 +1074,14 @@ func (s *Server) Handler() http.Handler {
 	// Cardinalize 자동 작업 생성(대상 → 자동 스코프 도출 → 범위 지정된 작업 생성)
 	mux.HandleFunc("POST /api/cardinalize/autotask", s.cardinalizeAutoTask)
 
+	// Cardinalize 모델 역할(탐지 모델 / 검증 모델) 선택
+	mux.HandleFunc("GET /api/cardinalize/models/roles", s.cardinalizeModelsStatus)
+	mux.HandleFunc("POST /api/cardinalize/models/roles", s.cardinalizeModelsSet)
+
+	// Cardinalize 소스 코드 취약점 점검(저장소 URL/로컬 경로 → 탐지 → 검증)
+	mux.HandleFunc("GET /api/cardinalize/codereview", s.cardinalizeCodeReviewStatus)
+	mux.HandleFunc("POST /api/cardinalize/codereview/run", s.cardinalizeCodeReviewRun)
+
 	// 차단 규칙 관리
 	mux.HandleFunc("GET /api/intercept/rules", s.interceptListRules)
 	mux.HandleFunc("POST /api/intercept/rules", s.interceptCreateRule)

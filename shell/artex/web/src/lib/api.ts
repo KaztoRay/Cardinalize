@@ -98,6 +98,8 @@ import type {
   TrafficDetail,
   TrafficEvidenceRef,
   BenchmarkStatus,
+  CardinalizeModelRoles,
+  CodeReviewStatus,
   FindingVerdict,
   IntelStatus,
   SubscriptionStatus,
@@ -1039,6 +1041,13 @@ export const api = {
   // --- Cardinalize 검증기 벤치마크 ---
   benchmarkStatus: () => get<BenchmarkStatus>("/cardinalize/benchmark"),
   runBenchmark: () => post<{ ok: boolean }>("/cardinalize/benchmark/run"),
+
+  // --- Cardinalize 모델 역할(탐지/검증) + 소스 코드 점검 ---
+  modelRoles: () => get<{ roles: CardinalizeModelRoles; default: CardinalizeModelRoles }>("/cardinalize/models/roles"),
+  setModelRoles: (roles: CardinalizeModelRoles) =>
+    post<{ ok: boolean; roles: CardinalizeModelRoles }>("/cardinalize/models/roles", roles),
+  codeReviewStatus: () => get<CodeReviewStatus>("/cardinalize/codereview"),
+  runCodeReview: (source: string) => post<{ ok: boolean }>("/cardinalize/codereview/run", { source }),
   // 폴링 체인의 실제 순서 + 각 설정의 서킷 브레이커 상태.
   llmPool: () => get<LLMPoolStatus>("/llm/pool"),
   // 서킷 브레이커 해제, 다음 호출이 즉시 해당 설정을 재시도; id 미전달 = 전체 해제.
