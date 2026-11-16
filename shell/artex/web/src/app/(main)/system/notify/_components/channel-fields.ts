@@ -5,9 +5,9 @@
 // 별도 파일로 분리하면 채널 추가 시 여기만 수정하면 되고 페이지 자체는 고칠 필요 없음。
 //
 // 본 파일은 순수 데이터 모듈(client component 아님)이므로 호출 불가 useTranslations。
-// 따라서 문구를 여기에 하드코딩하지 않고 i18n 키(notifyPage 네임스페이스)로 저장하며, 이를 렌더링하는 쪽이
-// 컴포넌트(page.tsx / channel-form.tsx)는 t() 로 파싱——키는 ASCII, 상위의 중국어 원문
-// messages/zh.json 에 유지. 채널 유형 표시명은 notifyPage.kind.<kind>。
+// 따라서 문구를 여기에 하드코딩하지 않고 i18n 키(notifyPage 네임스페이스)로 저장하며, 이를 렌더링하는
+// 컴포넌트(page.tsx / channel-form.tsx)가 t() 로 파싱한다——키는 ASCII, 실제 문구는 messages/ko.json 에
+// 둔다. 채널 유형 표시명은 notifyPage.kind.<kind>.
 
 // 각 채널의 설정 필드 정의。
 //

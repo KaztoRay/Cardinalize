@@ -1,6 +1,6 @@
 // Centralised status → color semantics, reused across the whole app.
 // Spec §8.3: 의도 / 커버리지 / 태스크 / 심각도 each have a consistent color set.
-// User-facing labels live in the "status" message namespace (ko/zh); the maps
+// User-facing labels live in the "status" message namespace (ko); the maps
 // here only carry the color tone, keyed by the same status value.
 
 export type Tone = "neutral" | "blue" | "green" | "amber" | "red" | "rose" | "violet" | "slate";
