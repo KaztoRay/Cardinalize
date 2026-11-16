@@ -1,0 +1,265 @@
+package gateway
+
+import (
+	"encoding/base64"
+	"encoding/json"
+	"io"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+)
+
+// --- mock transport ---
+type roundTripFunc func(*http.Request) (*http.Response, error)
+
+func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+func jsonResp(status int, body map[string]any) *http.Response {
+	b, _ := json.Marshal(body)
+	return &http.Response{
+		StatusCode: status,
+		Body:       io.NopCloser(strings.NewReader(string(b))),
+		Header:     http.Header{"Content-Type": {"application/json"}},
+	}
+}
+
+func jwtWithAccount(account string) string {
+	h := base64.RawURLEncoding.EncodeToString([]byte(`{"alg":"none"}`))
+	payload, _ := json.Marshal(map[string]any{"https://api.openai.com/auth": map[string]any{"chatgpt_account_id": account}})
+	p := base64.RawURLEncoding.EncodeToString(payload)
+	return h + "." + p + ".sig"
+}
+
+// --- PKCE / redirect ---
+func TestGeneratePKCE(t *testing.T) {
+	v, c := generatePKCE()
+	if strings.ContainsAny(v, "=+/") || strings.ContainsAny(c, "=+/") {
+		t.Fatal("PKCE should be url-safe without padding")
+	}
+	v2, _ := generatePKCE()
+	if v == v2 {
+		t.Fatal("verifier should be random")
+	}
+}
+
+func TestParseRedirectInput(t *testing.T) {
+	cases := []struct{ in, code, state string }{
+		{"abc#xyz", "abc", "xyz"},
+		{"https://cb/callback?code=A&state=B", "A", "B"},
+		{"code=A&state=B", "A", "B"},
+		{"barecode", "barecode", ""},
+		{"", "", ""},
+	}
+	for _, c := range cases {
+		code, state := parseRedirectInput(c.in)
+		if code != c.code || state != c.state {
+			t.Fatalf("parse(%q) = (%q,%q), want (%q,%q)", c.in, code, state, c.code, c.state)
+		}
+	}
+}
+
+// --- token store ---
+func TestTokenStore(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "auth.json")
+	s := newTokenStore(path)
+	if err := s.put("claude", map[string]any{"type": "oauth", "access": "a", "refresh": "r"}); err != nil {
+		t.Fatal(err)
+	}
+	if s.get("claude")["access"] != "a" {
+		t.Fatal("roundtrip failed")
+	}
+	info, _ := os.Stat(path)
+	if info.Mode().Perm() != 0o600 {
+		t.Fatalf("perms = %v, want 0600", info.Mode().Perm())
+	}
+	_ = s.delete("claude")
+	if s.get("claude") != nil {
+		t.Fatal("delete failed")
+	}
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Fatal("file should be gone after last record removed")
+	}
+}
+
+// --- Claude OAuth ---
+func TestClaudeExchangeAndRefresh(t *testing.T) {
+	o := newClaudeOAuth(DefaultClaudeConfig())
+	o.store = newTokenStore(filepath.Join(t.TempDir(), "c.json"))
+	o.client = &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		b, _ := io.ReadAll(r.Body)
+		var body map[string]any
+		_ = json.Unmarshal(b, &body)
+		if body["grant_type"] == "authorization_code" {
+			return jsonResp(200, map[string]any{"access_token": "acc1", "refresh_token": "ref1", "expires_in": 3600, "scope": "user:inference"}), nil
+		}
+		return jsonResp(200, map[string]any{"access_token": "acc2", "expires_in": 3600}), nil
+	})}
+	rec, err := o.exchangeCode("the-code", "the-verifier", "st")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rec["access"] != "acc1" || rec["refresh"] != "ref1" {
+		t.Fatalf("bad record %v", rec)
+	}
+	rec["expires_at"] = float64(time.Now().Unix() - 1) // force refresh
+	_ = o.saveRecord(rec)
+	tok, err := o.validToken()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if tok != "acc2" {
+		t.Fatalf("token = %q, want acc2", tok)
+	}
+	if o.readRecord()["refresh"] != "ref1" {
+		t.Fatal("non-rotated refresh token should be kept")
+	}
+}
+
+func TestClaudeTokenHTTPErrorIsOAuthError(t *testing.T) {
+	o := newClaudeOAuth(DefaultClaudeConfig())
+	o.store = newTokenStore(filepath.Join(t.TempDir(), "c.json"))
+	o.client = &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		return &http.Response{StatusCode: 400, Body: io.NopCloser(strings.NewReader("bad_verifier")), Header: http.Header{}}, nil
+	})}
+	_, err := o.exchangeCode("c", "v", "")
+	if oe, ok := err.(*OAuthError); !ok || oe.Code != "token_http_error" {
+		t.Fatalf("expected token_http_error, got %v", err)
+	}
+}
+
+// --- ChatGPT OAuth ---
+func TestChatGPTExchangeReadsAccountFromJWT(t *testing.T) {
+	o := newChatGPTOAuth(DefaultChatGPTConfig())
+	o.store = newTokenStore(filepath.Join(t.TempDir(), "g.json"))
+	o.client = &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		b, _ := io.ReadAll(r.Body)
+		if !strings.Contains(string(b), "grant_type=authorization_code") {
+			t.Fatalf("expected form body, got %q", b)
+		}
+		return jsonResp(200, map[string]any{"access_token": jwtWithAccount("acct-123"), "refresh_token": "ref", "expires_in": 3600}), nil
+	})}
+	rec, err := o.exchangeCode("code", "verifier")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rec["account_id"] != "acct-123" {
+		t.Fatalf("account_id = %v, want acct-123", rec["account_id"])
+	}
+	_ = o.saveRecord(rec)
+	tok, acct, err := o.validToken()
+	if err != nil || acct != "acct-123" || tok == "" {
+		t.Fatalf("validToken = (%q,%q,%v)", tok, acct, err)
+	}
+}
+
+// --- transforms ---
+func TestFilterRequestHeaders(t *testing.T) {
+	in := http.Header{"X-Api-Key": {"secret"}, "Authorization": {"Bearer x"}, "Host": {"h"},
+		"Anthropic-Version": {"2023-06-01"}, "X-Keep": {"yes"}, "Anthropic-Beta": {"foo"}}
+	out := filterRequestHeaders(in)
+	if out.Get("X-Api-Key") != "" || out.Get("Authorization") != "" || out.Get("Host") != "" {
+		t.Fatal("auth/hop headers should be stripped")
+	}
+	if out.Get("X-Keep") != "yes" || out.Get("Anthropic-Beta") != "foo" {
+		t.Fatal("other headers should be kept")
+	}
+}
+
+func TestInjectClaudeHeadersMergesBeta(t *testing.T) {
+	cfg := DefaultClaudeConfig()
+	out := injectClaudeHeaders(http.Header{"Anthropic-Beta": {"client-beta"}}, "TOK", cfg)
+	if out.Get("authorization") != "Bearer TOK" {
+		t.Fatal("bearer not set")
+	}
+	betas := out.Get("anthropic-beta")
+	if !strings.Contains(betas, cfg.OAuthBeta) || !strings.Contains(betas, "client-beta") {
+		t.Fatalf("betas = %q, want both oauth + client", betas)
+	}
+}
+
+func TestInjectChatGPTHeaders(t *testing.T) {
+	cfg := DefaultChatGPTConfig()
+	out := injectChatGPTHeaders(http.Header{}, "TOK", "acct-1", cfg)
+	if out.Get("authorization") != "Bearer TOK" || out.Get("chatgpt-account-id") != "acct-1" ||
+		out.Get("originator") != cfg.Originator || out.Get("openai-beta") != "responses=experimental" {
+		t.Fatalf("chatgpt headers wrong: %v", out)
+	}
+}
+
+func TestRewriteClaudeBody(t *testing.T) {
+	cfg := DefaultClaudeConfig()
+	// string system → prepend
+	out := mustJSON(rewriteClaudeBody([]byte(`{"system":"Be a pentester.","messages":[]}`), cfg))
+	if !strings.HasPrefix(out["system"].(string), cfg.ClaudeCodeSystem) || !strings.Contains(out["system"].(string), "Be a pentester.") {
+		t.Fatal("string system should be prepended with the identity")
+	}
+	// missing system → set
+	out = mustJSON(rewriteClaudeBody([]byte(`{"messages":[]}`), cfg))
+	if out["system"] != cfg.ClaudeCodeSystem {
+		t.Fatal("missing system should be set to the identity")
+	}
+	// list system → prepend block
+	out = mustJSON(rewriteClaudeBody([]byte(`{"system":[{"type":"text","text":"custom"}]}`), cfg))
+	blocks := out["system"].([]any)
+	if blocks[0].(map[string]any)["text"] != cfg.ClaudeCodeSystem {
+		t.Fatal("list system should get an identity block prepended")
+	}
+	// disabled → unchanged
+	dis := DefaultClaudeConfig()
+	dis.SpoofSystem = false
+	if string(rewriteClaudeBody([]byte(`{"messages":[]}`), dis)) != `{"messages":[]}` {
+		t.Fatal("disabled spoof should not change the body")
+	}
+	// non-json → unchanged
+	if string(rewriteClaudeBody([]byte("not json"), cfg)) != "not json" {
+		t.Fatal("non-json should pass through")
+	}
+}
+
+func mustJSON(b []byte) map[string]any {
+	var m map[string]any
+	_ = json.Unmarshal(b, &m)
+	return m
+}
+
+// --- login manager + status ---
+func TestLoginManagerClaude(t *testing.T) {
+	a := NewApp(DefaultConfig())
+	a.claude.store = newTokenStore(filepath.Join(t.TempDir(), "c.json"))
+	a.claude.client = &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		return jsonResp(200, map[string]any{"access_token": "acc", "refresh_token": "ref", "expires_in": 3600}), nil
+	})}
+	started := a.logins.start(claudeProvider)
+	loginID := started["login_id"].(string)
+	state := a.logins.sessions[loginID].state
+
+	if _, err := a.logins.complete(claudeProvider, loginID, "the-code#"+state); err != nil {
+		t.Fatal(err)
+	}
+	if !a.claude.isAuthenticated() {
+		t.Fatal("should be authenticated after complete")
+	}
+	// state mismatch
+	s2 := a.logins.start(claudeProvider)
+	if _, err := a.logins.complete(claudeProvider, s2["login_id"].(string), "code#WRONG"); err == nil {
+		t.Fatal("state mismatch should be rejected")
+	}
+}
+
+func TestStatusShape(t *testing.T) {
+	a := NewApp(DefaultConfig())
+	st := a.Status()
+	eps := st["endpoints"].(map[string]any)
+	if eps["claude"].(map[string]any)["format"] != "anthropic" {
+		t.Fatal("claude endpoint format should be anthropic")
+	}
+	if eps["chatgpt"].(map[string]any)["format"] != "openai-responses" {
+		t.Fatal("chatgpt endpoint format should be openai-responses")
+	}
+	if st["models"] == nil {
+		t.Fatal("status should include models")
+	}
+}

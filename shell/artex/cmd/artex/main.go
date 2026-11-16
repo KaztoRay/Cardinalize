@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/Autumn-27/artex/agent"
+	"github.com/Autumn-27/artex/cardinalize/gateway"
 	"github.com/Autumn-27/artex/config"
 	"github.com/Autumn-27/artex/selfupdate"
 	"github.com/Autumn-27/artex/server"
@@ -125,6 +126,17 @@ func run() int {
 			log.Fatalf("serve: %v", err)
 		}
 	}()
+
+	// Cardinalize subscription-OAuth gateway, in-process (127.0.0.1:8799 by default).
+	// A bind failure (e.g. the port is already held) only logs — it never stops ARTEX.
+	// Disable with CARDINALIZE_GATEWAY_DISABLED=1.
+	if os.Getenv("CARDINALIZE_GATEWAY_DISABLED") != "1" {
+		go func() {
+			if err := gateway.NewApp(gateway.DefaultConfig()).Serve(); err != nil {
+				log.Printf("[gateway] not started: %v", err)
+			}
+		}()
+	}
 
 	// Two ways out: a signal (normal stop → exit 0, the start script stops looping)
 	// or a staged update / rollback (→ exit 75, the script relaunches us and the
