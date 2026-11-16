@@ -114,7 +114,20 @@ func (f *HTTPFetcher) FetchCVEsSince(ctx context.Context, since time.Time) ([]CV
 	var all []CVE
 	highWater := since
 	startIndex := 0
+	// NVD rate-limits hard without an API key (recommended ~6s between requests; ~0.6s
+	// with a key). Pacing the pages avoids the 503s that would otherwise truncate a sync.
+	pageDelay := 6 * time.Second
+	if f.ep.APIKey != "" {
+		pageDelay = 1 * time.Second
+	}
 	for page := 0; page < f.MaxCVEPages; page++ {
+		if page > 0 {
+			select {
+			case <-ctx.Done():
+				return all, highWater, ctx.Err()
+			case <-time.After(pageDelay):
+			}
+		}
 		q := url.Values{}
 		q.Set("lastModStartDate", since.Format("2006-01-02T15:04:05.000Z07:00"))
 		q.Set("lastModEndDate", end.Format("2006-01-02T15:04:05.000Z07:00"))

@@ -59,16 +59,16 @@ func (f *Feeder) Refresh(ctx context.Context) error {
 		state.KEVVersion, state.KEVReleased, state.KEVCount = version, released, n
 	}
 
-	// CVE — incremental from the high-water mark.
-	if cves, highWater, err := f.fetcher.FetchCVEsSince(ctx, state.CVELastModified); err != nil {
+	// CVE — incremental from the high-water mark. A page error (e.g. an NVD 503
+	// rate-limit mid-pagination) is best-effort: whatever pages succeeded are still
+	// stored and the high-water advances to them, so the next login resumes from there.
+	cves, highWater, cveErr := f.fetcher.FetchCVEsSince(ctx, state.CVELastModified)
+	if _, err := f.store.UpsertCVEs(cves); err != nil {
 		note(err)
 	} else {
-		if _, err := f.store.UpsertCVEs(cves); err != nil {
-			note(err)
-		} else {
-			state.CVELastModified = highWater
-		}
+		state.CVELastModified = highWater
 	}
+	note(cveErr)
 
 	// CWE — full pull when stale or empty.
 	if time.Since(state.CWELastSync) > f.CWEMaxAge || state.CWECount == 0 {
