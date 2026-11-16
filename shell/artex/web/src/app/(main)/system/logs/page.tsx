@@ -18,14 +18,14 @@ const MOCK_LOGS: LogLine[] = [
     ts: "2026-07-26T03:55:00Z",
     level: "info",
     tag: "engine",
-    text: "ARTEX v0.1.0 backend listening on :8787 (workers=3)",
+    text: "Cardinalize v0.1.0 backend listening on :8787 (workers=3)",
   },
   {
     seq: 2,
     ts: "2026-07-26T03:55:01Z",
     level: "info",
     tag: "config",
-    text: "LLM configured from DB: anthropic / claude-opus-4-8",
+    text: "LLM configured from DB: anthropic / claude-opus-5-5",
   },
   {
     seq: 3,

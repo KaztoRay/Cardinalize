@@ -1,4 +1,4 @@
-// ARTEX domain model — types used across the UI.
+// Cardinalize domain model — types used across the UI.
 // Derived from the functional spec (section 7: 핵심 데이터 형태).
 
 export type TaskStatus = "created" | "queued" | "running" | "paused" | "done" | "failed" | "timeout";
@@ -1654,4 +1654,79 @@ export interface IntelStatus {
   cve?: { count: number; high_water?: string };
   cwe?: { count: number; version?: string; last_sync?: string };
   kev?: { count: number; version?: string; released?: string };
+}
+
+// Cardinalize 검증기 벤치마크(GET /api/cardinalize/benchmark)
+export interface BenchmarkCase {
+  name: string;
+  kind: string;
+  vulnerable: boolean;
+  confirmed: boolean;
+  outcome: "TP" | "FP" | "TN" | "FN";
+  ms: number;
+}
+export interface BenchmarkStatus {
+  running: boolean;
+  ran_at?: string;
+  last_error?: string;
+  summary?: {
+    cases: number;
+    tp: number;
+    fp: number;
+    tn: number;
+    fn: number;
+    detection_rate: number;
+    false_positive_rate: number;
+    precision: number;
+  };
+  cases?: BenchmarkCase[];
+  markdown?: string;
+}
+
+// Cardinalize 발견 검증 판정(POST /api/exploration/findings/{id}/verify)
+export interface FindingVerdict {
+  finding_id: string;
+  kind: string;
+  target: string;
+  param: string;
+  status: "confirmed" | "plausible" | "refuted" | "unverified";
+  confidence: number;
+  reproductions: number;
+  detail: string;
+  evidence?: { id: string; kind: string; summary: string }[];
+  verified_at: string;
+}
+
+// Cardinalize 모델 역할(탐지/검증) + 소스 코드 점검.
+// 역할은 LLM 페이지에서 이미 연결한 프로필을 가리킴(직접 입력이 아님); 0 = 미선택(활성 프로필로 폴백).
+export interface CardinalizeModelRoles {
+  detection_profile_id: number;
+  verification_profile_id: number;
+}
+export interface CodeFinding {
+  file: string;
+  line: number;
+  vuln_class: string;
+  cwe?: string;
+  severity: string;
+  title: string;
+  description: string;
+  snippet?: string;
+  status: string; // confirmed | refuted | uncertain | unverified
+  verifier_note?: string;
+}
+export interface CodeReviewStatus {
+  running: boolean;
+  source?: string;
+  ran_at?: string;
+  last_error?: string;
+  result?: {
+    source: string;
+    files_scanned: number;
+    findings: CodeFinding[];
+    confirmed: number;
+    refuted: number;
+    uncertain: number;
+    errors?: string[];
+  };
 }

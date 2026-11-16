@@ -2,14 +2,19 @@ package core
 
 import (
 	"errors"
+	"sync"
 	"time"
 
 	"github.com/Autumn-27/artex/cardinalize/engines"
 	"github.com/Autumn-27/artex/cardinalize/llm"
 	"github.com/Autumn-27/artex/cardinalize/models"
+	"github.com/Autumn-27/artex/cardinalize/probe"
 	"github.com/Autumn-27/artex/cardinalize/safety"
 	"github.com/Autumn-27/artex/cardinalize/verification"
 )
+
+// DefaultConcurrency bounds how many actions/verifications run in parallel.
+const DefaultConcurrency = 8
 
 // DispatchResult is the outcome of dispatching one action.
 type DispatchResult struct {
@@ -41,6 +46,9 @@ type Orchestrator struct {
 	llm        *llm.Provider
 	registry   *engines.Registry
 	engines    []engines.EngineAdapter
+	httpTool   *probe.HTTPTool
+	// Concurrency bounds parallel dispatch/verification (0 → DefaultConcurrency).
+	Concurrency int
 }
 
 // NewOrchestrator builds an orchestrator from a config and an optional approval backend.
@@ -86,6 +94,7 @@ func NewOrchestrator(config *EngagementConfig, approval safety.ApprovalBackend) 
 		llm:        llm.NewProvider(&llm.RoleModelMap{Models: llm.DefaultRoleModelMap().Models}),
 		registry:   reg,
 		engines:    selected,
+		httpTool:   probe.NewHTTPTool(0),
 	}, nil
 }
 
@@ -114,15 +123,73 @@ func (o *Orchestrator) Dispatch(action *models.Action) DispatchResult {
 	return DispatchResult{Decision: decision, EngineResult: &result}
 }
 
-// Verify routes a hypothesis through the verifier, using the named engine's probe if any.
+// Verify routes a hypothesis through the verifier. It uses the named engine's own probe
+// if it offers one, otherwise falls back to Cardinalize's built-in deterministic
+// validators (probe.ForFinding) — so a web finding with an injectable target URL gets a
+// real, reproducing exploit check and can reach CONFIRMED.
 func (o *Orchestrator) Verify(finding models.Finding, engine string) (models.Finding, error) {
-	var probe verification.VerificationProbe
+	var p verification.VerificationProbe
 	if engine != "" {
 		if a, ok := o.registry.Get(engine); ok {
-			probe = a.MakeProbe(finding)
+			p = a.MakeProbe(finding)
 		}
 	}
-	return o.verifier.Verify(finding, probe, nil)
+	if p == nil {
+		if built, ok := probe.ForFinding(finding, o.httpTool); ok {
+			p = built
+		}
+	}
+	return o.verifier.Verify(finding, p, nil)
+}
+
+// VerifyParallel verifies many findings concurrently (bounded by Concurrency), returning
+// the graded findings in the same order. This is how Cardinalize validates a large batch
+// of engine hypotheses at XBOW-like throughput without spending wall-clock serially.
+func (o *Orchestrator) VerifyParallel(findings []models.Finding, engine string) []models.Finding {
+	out := make([]models.Finding, len(findings))
+	sem := make(chan struct{}, o.concurrency())
+	var wg sync.WaitGroup
+	for i := range findings {
+		wg.Add(1)
+		sem <- struct{}{}
+		go func(idx int) {
+			defer wg.Done()
+			defer func() { <-sem }()
+			graded, err := o.Verify(findings[idx], engine)
+			if err != nil {
+				graded = findings[idx] // leave the hypothesis as-is on verifier error
+			}
+			out[idx] = graded
+		}(i)
+	}
+	wg.Wait()
+	return out
+}
+
+// DispatchParallel authorizes and runs independent actions concurrently (bounded by
+// Concurrency). Each still passes the SafetyGuard first; results come back in order.
+func (o *Orchestrator) DispatchParallel(actions []*models.Action) []DispatchResult {
+	out := make([]DispatchResult, len(actions))
+	sem := make(chan struct{}, o.concurrency())
+	var wg sync.WaitGroup
+	for i := range actions {
+		wg.Add(1)
+		sem <- struct{}{}
+		go func(idx int) {
+			defer wg.Done()
+			defer func() { <-sem }()
+			out[idx] = o.Dispatch(actions[idx])
+		}(i)
+	}
+	wg.Wait()
+	return out
+}
+
+func (o *Orchestrator) concurrency() int {
+	if o.Concurrency > 0 {
+		return o.Concurrency
+	}
+	return DefaultConcurrency
 }
 
 // Preflight reports engagement readiness.

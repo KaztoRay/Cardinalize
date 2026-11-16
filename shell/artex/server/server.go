@@ -1063,6 +1063,29 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/intel/status", s.intelStatus)
 	mux.HandleFunc("POST /api/intel/refresh", s.intelRefresh)
 
+	// Cardinalize 검증기 벤치마크(결정적 프로브 탐지율·오탐율 스코어카드)
+	mux.HandleFunc("GET /api/cardinalize/benchmark", s.cardinalizeBenchmarkStatus)
+	mux.HandleFunc("POST /api/cardinalize/benchmark/run", s.cardinalizeBenchmarkRun)
+
+	// Cardinalize 발견 자동 검증(결정적 검증기로 익스플로잇 재현 → CONFIRMED/REFUTED)
+	mux.HandleFunc("GET /api/exploration/findings/{id}/verify", s.cardinalizeVerifyStatus)
+	mux.HandleFunc("POST /api/exploration/findings/{id}/verify", s.cardinalizeVerifyFinding)
+
+	// Cardinalize 자동 작업 생성(대상 → 자동 스코프 도출 → 범위 지정된 작업 생성)
+	mux.HandleFunc("POST /api/cardinalize/autotask", s.cardinalizeAutoTask)
+
+	// Cardinalize 모델 역할(탐지 모델 / 검증 모델) 선택
+	mux.HandleFunc("GET /api/cardinalize/models/roles", s.cardinalizeModelsStatus)
+	mux.HandleFunc("POST /api/cardinalize/models/roles", s.cardinalizeModelsSet)
+
+	// Cardinalize 소스 코드 취약점 점검(저장소 URL/로컬 경로 → 탐지 → 검증)
+	mux.HandleFunc("GET /api/cardinalize/codereview", s.cardinalizeCodeReviewStatus)
+	mux.HandleFunc("POST /api/cardinalize/codereview/run", s.cardinalizeCodeReviewRun)
+
+	// 버그바운티 제출용 Markdown 리포트 내보내기(단일 발견 / 작업 전체)
+	mux.HandleFunc("GET /api/cardinalize/findings/{id}/report", s.cardinalizeFindingReport)
+	mux.HandleFunc("GET /api/cardinalize/tasks/{id}/report", s.cardinalizeTaskReport)
+
 	// 차단 규칙 관리
 	mux.HandleFunc("GET /api/intercept/rules", s.interceptListRules)
 	mux.HandleFunc("POST /api/intercept/rules", s.interceptCreateRule)
@@ -1102,7 +1125,7 @@ func (s *Server) Handler() http.Handler {
 // --- handlers ---
 
 func (s *Server) health(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, 200, map[string]any{"ok": true, "service": "artex", "version": BuildVersion})
+	writeJSON(w, 200, map[string]any{"ok": true, "service": "cardinalize", "version": BuildVersion})
 }
 
 func (s *Server) stats(w http.ResponseWriter, r *http.Request) {

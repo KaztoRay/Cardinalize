@@ -97,6 +97,10 @@ import type {
   ToolStat,
   TrafficDetail,
   TrafficEvidenceRef,
+  BenchmarkStatus,
+  CardinalizeModelRoles,
+  CodeReviewStatus,
+  FindingVerdict,
   IntelStatus,
   SubscriptionStatus,
   TrafficEvidenceRole,
@@ -178,7 +182,7 @@ export async function http<T>(path: string, init?: RequestInit, responseType: "j
 // Token is appended as ?token= because SSE can't carry cookies cross-origin.
 // mockReport returns a canned Markdown report for the demo.
 function mockReport(_task?: string): string {
-  return `# ARTEX 침투 테스트 보고서: Acme Corp
+  return `# Cardinalize 침투 테스트 보고서: Acme Corp
 
 ## 개요
 - 범위: acme.com (www / admin / api / shop / vpn 서브도메인 포함)
@@ -208,6 +212,25 @@ export function sseUrl(path: string): string {
   const token = getToken();
   const sep = path.includes("?") ? "&" : "?";
   return token ? `${base}${path}${sep}token=${encodeURIComponent(token)}` : `${base}${path}`;
+}
+
+// downloadMarkdown fetches a .md export (Bearer-authenticated) and saves it as a
+// file in the browser. Used for the bug-bounty report exports.
+async function downloadMarkdown(path: string, filename: string): Promise<void> {
+  const token = getToken();
+  const r = await fetch(`/api${path}`, {
+    headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+  });
+  if (!r.ok) throw new Error(`내보내기 실패: ${r.status}`);
+  const blob = await r.blob();
+  const objUrl = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = objUrl;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(objUrl);
 }
 
 const get = <T>(p: string) => http<T>(p);
@@ -260,6 +283,14 @@ export const api = {
   tasks: () =>
     get<{ tasks: Task[]; active: string }>("/tasks").then((r) => ({ tasks: arr(r.tasks), active: r.active ?? "" })),
   task: (id: string) => get<Task>(`/tasks/${encodeURIComponent(id)}`),
+  // Cardinalize 자동 작업: 대상 → 자동 스코프 도출 → 범위 지정 작업 생성
+  autoCreateTask: (body: { target: string; goal?: string; name?: string; start?: boolean; resolve_ips?: boolean }) =>
+    post<{
+      task: Task;
+      scope: { kind: string; value: string }[];
+      scope_warnings: string[];
+      started: boolean;
+    }>("/cardinalize/autotask", body),
   createTask: (input: {
     name?: string;
     categoryId?: number;
@@ -606,6 +637,11 @@ export const api = {
     get<Finding>(
       `/exploration/findings/${id}${contextTaskId ? `?context_task=${encodeURIComponent(contextTaskId)}` : ""}`,
     ),
+  // Cardinalize 결정적 검증기로 발견을 자동 검증(익스플로잇 재현 → CONFIRMED/REFUTED)
+  findingVerdict: (id: string) =>
+    get<{ verdict: FindingVerdict | null }>(`/exploration/findings/${id}/verify`),
+  verifyFinding: (id: string, body: { url: string; param?: string; kind?: string }) =>
+    post<{ verdict: FindingVerdict }>(`/exploration/findings/${id}/verify`, body),
   findingTraffic: (id: string, contextTask?: string) =>
     get<FindingTraffic>(
       `/exploration/findings/${id}/traffic${contextTask ? `?context_task=${encodeURIComponent(contextTask)}` : ""}`,
@@ -1020,6 +1056,23 @@ export const api = {
   // --- Cardinalize 위협 인텔리전스(CVE / CWE / CISA KEV) ---
   intelStatus: () => get<IntelStatus>("/intel/status"),
   refreshIntel: () => post<{ ok: boolean }>("/intel/refresh"),
+
+  // --- Cardinalize 검증기 벤치마크 ---
+  benchmarkStatus: () => get<BenchmarkStatus>("/cardinalize/benchmark"),
+  runBenchmark: () => post<{ ok: boolean }>("/cardinalize/benchmark/run"),
+
+  // --- Cardinalize 모델 역할(탐지/검증) + 소스 코드 점검 ---
+  modelRoles: () =>
+    get<{ roles: CardinalizeModelRoles; active_profile_id: number }>("/cardinalize/models/roles"),
+  setModelRoles: (roles: CardinalizeModelRoles) =>
+    post<{ ok: boolean; roles: CardinalizeModelRoles }>("/cardinalize/models/roles", roles),
+  codeReviewStatus: () => get<CodeReviewStatus>("/cardinalize/codereview"),
+  runCodeReview: (source: string) => post<{ ok: boolean }>("/cardinalize/codereview/run", { source }),
+  // 버그바운티 제출용 Markdown(.md) 리포트 내보내기(단일 발견 / 작업 전체) — 브라우저 다운로드.
+  exportFindingReport: (findingId: string) =>
+    downloadMarkdown(`/cardinalize/findings/${findingId}/report`, `cardinalize-finding-${findingId}.md`),
+  exportTaskReport: (taskId: string) =>
+    downloadMarkdown(`/cardinalize/tasks/${taskId}/report`, `cardinalize-task-${taskId}-report.md`),
   // 폴링 체인의 실제 순서 + 각 설정의 서킷 브레이커 상태.
   llmPool: () => get<LLMPoolStatus>("/llm/pool"),
   // 서킷 브레이커 해제, 다음 호출이 즉시 해당 설정을 재시도; id 미전달 = 전체 해제.
