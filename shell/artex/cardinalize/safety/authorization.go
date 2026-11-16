@@ -14,16 +14,16 @@ import (
 // authorized what, for which scope, during which window, with a reference to the
 // signed artifact.
 type EngagementAuthorization struct {
-	EngagementID     string             `json:"engagement_id"`
-	Client           string             `json:"client"`
-	AuthorizedBy     string             `json:"authorized_by"`
-	AuthorizationRef string             `json:"authorization_ref"` // signed artifact pointer
-	ScopeName        string             `json:"scope_name"`
-	ValidFrom        time.Time          `json:"valid_from"`
-	ValidUntil       time.Time          `json:"valid_until"`
+	EngagementID      string            `json:"engagement_id"`
+	Client            string            `json:"client"`
+	AuthorizedBy      string            `json:"authorized_by"`
+	AuthorizationRef  string            `json:"authorization_ref"` // signed artifact pointer
+	ScopeName         string            `json:"scope_name"`
+	ValidFrom         time.Time         `json:"valid_from"`
+	ValidUntil        time.Time         `json:"valid_until"`
 	PreauthorizedRisk []models.RiskTier `json:"preauthorized_risk"`
-	Contact          string             `json:"contact,omitempty"`
-	Notes            string             `json:"notes,omitempty"`
+	Contact           string            `json:"contact,omitempty"`
+	Notes             string            `json:"notes,omitempty"`
 }
 
 // IsActive reports whether the engagement is signed and within its window at `at`
