@@ -262,6 +262,14 @@ export const api = {
   tasks: () =>
     get<{ tasks: Task[]; active: string }>("/tasks").then((r) => ({ tasks: arr(r.tasks), active: r.active ?? "" })),
   task: (id: string) => get<Task>(`/tasks/${encodeURIComponent(id)}`),
+  // Cardinalize 자동 작업: 대상 → 자동 스코프 도출 → 범위 지정 작업 생성
+  autoCreateTask: (body: { target: string; goal?: string; name?: string; start?: boolean; resolve_ips?: boolean }) =>
+    post<{
+      task: Task;
+      scope: { kind: string; value: string }[];
+      scope_warnings: string[];
+      started: boolean;
+    }>("/cardinalize/autotask", body),
   createTask: (input: {
     name?: string;
     categoryId?: number;

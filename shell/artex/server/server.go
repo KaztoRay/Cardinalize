@@ -1071,6 +1071,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/exploration/findings/{id}/verify", s.cardinalizeVerifyStatus)
 	mux.HandleFunc("POST /api/exploration/findings/{id}/verify", s.cardinalizeVerifyFinding)
 
+	// Cardinalize 자동 작업 생성(대상 → 자동 스코프 도출 → 범위 지정된 작업 생성)
+	mux.HandleFunc("POST /api/cardinalize/autotask", s.cardinalizeAutoTask)
+
 	// 차단 규칙 관리
 	mux.HandleFunc("GET /api/intercept/rules", s.interceptListRules)
 	mux.HandleFunc("POST /api/intercept/rules", s.interceptCreateRule)
