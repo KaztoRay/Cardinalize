@@ -10,7 +10,7 @@ import (
 	"github.com/Autumn-27/norma/llm"
 )
 
-// LLM 폴링(장애 조치)의 서버 측 연결. 설계는 docs/LLM轮询设计 참조.md：
+// LLM 폴링(장애 조치)의 서버 측 연결. 설계는 docs/LLM 폴링 설계 참조.md：
 //   - 전역 활성 설정 경로(agent 미바인딩, 작업 미 pin)일 때만 폴링;
 //   - 바인딩/pin 된 경로는 기본적으로 해당 설정을 독점, 실패하면 곧 실패(llm_pool_bind_fallback 으로 폴백 활성화 가능);
 //   - 체인 순서 = 활성 구성 → 나머지는 priority DESC 순, pool_exclude 는 제외;

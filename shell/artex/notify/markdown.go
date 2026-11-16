@@ -55,21 +55,21 @@ func markdownEscape(s string) string {
 	return replacer.Replace(s)
 }
 
-// markdownText 把不可信文本压成单行并转义，供 markdown 正文使用。
-// 单行化是转义之外的另一半：换行本身就能伪造出新的列表项或引用块，
-// 而转义字符挡不住它。
+// markdownText 는 신뢰할 수 없는 텍스트를 한 줄로 압축하고 이스케이프하여 markdown 본문에 사용한다。
+// 한 줄화는 이스케이프 외의 또 다른 절반이다: 줄바꿈 자체가 새 목록 항목이나 인용 블록을 위조할 수 있고,
+// 이스케이프 문자로는 그것을 막을 수 없다。
 func markdownText(s string, maxRunes int) string {
 	return markdownEscape(OneLine(s, maxRunes))
 }
 
-// markdownTitle 返回消息标题（IM 平台的标题栏/卡片标题），内容是**未转义的原文**。
+// markdownTitle 은 메시지 제목(IM 플랫폼의 제목 표시줄/카드 제목)을 반환하며, 내용은 **이스케이프하지 않은 원문**이다。
 //
-// 这里刻意不做转义：这个标题被四种语境的渲染器共用——markdown 正文、Telegram 的
-// HTML、飞书卡片的 plain_text、以及通用 Webhook 的 JSON 与邮件主题。每个语境的
-// 转义规则都不同（markdown 转义塞进 HTML 会留下可见的反斜杠，塞进 JSON 会污染
-// 数据），所以转义必须由各自的输出端负责，见 writeItem / feishuItemLines /
-// telegramEscape。曾经在共享函数里加过 markdown 转义，结果 Telegram 消息里
-// 出现了 `\(1\)` 这种可见的反斜杠。
+// 여기서는 의도적으로 이스케이프하지 않는다: 이 제목은 네 가지 맥락의 렌더러가 공유한다——markdown 본문、Telegram 의
+// HTML、페이슈 카드의 plain_text、그리고 범용 Webhook 의 JSON 과 이메일 제목。각 맥락의
+// 이스케이프 규칙이 서로 다르므로(markdown 이스케이프를 HTML 에 넣으면 보이는 백슬래시가 남고, JSON 에 넣으면
+// 데이터를 오염시킨다), 이스케이프는 각자의 출력단이 책임져야 한다, writeItem / feishuItemLines /
+// telegramEscape 참조。예전에 공유 함수에 markdown 이스케이프를 넣었다가 Telegram 메시지에
+// `\(1\)` 같은 보이는 백슬래시가 나타난 적이 있다。
 func markdownTitle(m Message) string {
 	if m.Batch {
 		return fmt.Sprintf("취약점 요약 · 총 %d건", len(m.Items))
@@ -81,14 +81,14 @@ func markdownTitle(m Message) string {
 	return fmt.Sprintf("[%s] %s", SeverityLabel(it.Severity), OneLine(it.Title(), 0))
 }
 
-// markdownBody 渲染消息正文，返回正文与**实际写入的条目数**。
+// markdownBody 는 메시지 본문을 렌더링하고, 본문과 **실제로 기록한 항목 수**를 반환한다。
 //
-// 返回值 kept 是这次投递真正送达的条目数，调用方据此只把前 kept 条标记为
-// 已送达——被渠道长度上限挡在外面的条目必须留待下一批，而不是跟着一起被
-// 标记成功。这正是「静默丢失」的来源：消息被截断了，但投递记录显示全部送达，
-// 没有任何地方能看出后半截从未发出。
+// 반환값 kept 는 이번 전송에서 실제로 도달한 항목 수이며, 호출자는 이에 따라 앞의 kept 건만
+// 전송 완료로 표시한다——채널 길이 상한에 밀려난 항목은 다음 배치로 미뤄야 하며, 함께
+// 성공으로 표시해서는 안 된다。이것이 바로 「조용한 유실」의 원인이다: 메시지는 잘렸는데 전송 기록은 전부 도달로 표시되어,
+// 뒷부분이 전혀 발송되지 않았음을 어디서도 알 수 없다。
 //
-// maxBytes<=0 表示不限制。
+// maxBytes<=0 은 무제한을 의미한다。
 func markdownBody(m Message, maxBytes int) (string, int) {
 	if !m.Batch {
 		if len(m.Items) == 0 {
@@ -96,8 +96,8 @@ func markdownBody(m Message, maxBytes int) (string, int) {
 		}
 		var b strings.Builder
 		writeItem(&b, m.Items[0], "", true)
-		// 单条消息即使超长也照发（由最终截断兜底）：一条漏洞的部分信息
-		// 也好过一条都不发。
+		// 단일 메시지는 아무리 길어도 그대로 발송한다(최종 절단이 뒷받침): 취약점 하나의 일부 정보라도
+		// 하나도 안 보내는 것보다 낫다。
 		return TruncateBytes(b.String(), maxBytes), 1
 	}
 
@@ -121,12 +121,12 @@ func markdownBody(m Message, maxBytes int) (string, int) {
 	return TruncateBytes(b.String(), maxBytes), kept
 }
 
-// markdownBatchIntro 渲染汇总消息的开头：时间窗、条数与级别分布。
-// 有了这些，收到汇总的人不用点进平台就能判断这批需不需要立刻处理。
+// markdownBatchIntro 는 요약 메시지의 머리말을 렌더링한다: 시간 창、건수、레벨 분포。
+// 이것이 있으면 요약을 받은 사람이 플랫폼에 들어가지 않고도 이 배치를 즉시 처리해야 하는지 판단할 수 있다。
 //
-// items 是**实际装下**的条目，total 是本批应有的总数。两者不同时必须明说
-// 「还有多少条在下一条消息里」——否则读者会以为消息头写的那个数字就是全部，
-// 而后面那些从未发出的条目在界面上完全不存在。
+// items 는 **실제로 담긴** 항목이고, total 은 이 배치의 전체 개수다。둘이 다를 때는 반드시
+// 「몇 건이 다음 메시지에 더 있는지」를 명시해야 한다——그렇지 않으면 독자는 머리말의 숫자가 전부라고 여기고,
+// 발송되지 않은 뒤쪽 항목은 화면에 전혀 존재하지 않게 된다。
 func markdownBatchIntro(m Message, items []Item, total int) string {
 	var b strings.Builder
 	if m.WindowMinutes > 0 {
@@ -137,8 +137,8 @@ func markdownBatchIntro(m Message, items []Item, total int) string {
 	if extra := total - len(items); extra > 0 {
 		fmt.Fprintf(&b, "(이 메시지에는 앞 %d건만 표시하며, 나머지 %d건은 다음 메시지에서 이어서 보냅니다)", len(items), extra)
 	}
-	// 按级别给出分布，让读者一眼看到有没有严重项。只统计**本条实际包含**的
-	// 条目，保证「严重 3」和下面能数出来的条目一致。
+	// 레벨별 분포를 제시해 독자가 심각 항목이 있는지 한눈에 보게 한다。**이 메시지에 실제 포함된**
+	// 항목만 집계하여 「심각 3」과 아래에서 셀 수 있는 항목이 일치하도록 보장한다。
 	counts := map[string]int{}
 	for _, it := range items {
 		counts[it.Severity]++
@@ -156,18 +156,18 @@ func markdownBatchIntro(m Message, items []Item, total int) string {
 	return b.String()
 }
 
-// writeItem 渲染单个漏洞条目。
+// writeItem 은 단일 취약점 항목을 렌더링한다。
 //
-// prefix 用于汇总列表的序号；single=true 时渲染完整版（含摘要与回链），
-// 汇总列表里只渲染一行摘要——否则 50 条汇总会变成一篇长文档。
+// prefix 는 요약 목록의 일련번호에 쓰인다; single=true 이면 전체 버전(개요와 역링크 포함)을 렌더링하고,
+// 요약 목록에서는 한 줄 요약만 렌더링한다——그렇지 않으면 50건 요약이 긴 문서가 된다。
 //
-// 所有来自外部的内容（标题/类型/资产/摘要）都过 markdownText：
-// 单行化 + 转义。回链是管理员配置的 public_base_url 拼出来的，不是不可信内容，
-// 且必须是可点的链接，所以原样输出。
+// 외부에서 온 모든 내용(제목/유형/자산/개요)은 markdownText 를 거친다:
+// 한 줄화 + 이스케이프。역링크는 관리자가 설정한 public_base_url 로 조합한 것이라 신뢰할 수 없는 내용이 아니며,
+// 클릭 가능한 링크여야 하므로 원문 그대로 출력한다。
 func writeItem(b *strings.Builder, it Item, prefix string, single bool) {
 	line := fmt.Sprintf("%s**%s · %s**", prefix, SeverityLabel(it.Severity), markdownText(it.Title(), 0))
 	if !single {
-		// 汇总模式：单行呈现，资产与摘要压缩后跟在后面。
+		// 요약 모드: 한 줄로 표현하고, 자산과 개요를 압축해 뒤에 붙인다。
 		var extras []string
 		if a := assetLine(it.Assets, maxAssetsShown); a != "" {
 			extras = append(extras, markdownText(a, 0))

@@ -39,7 +39,7 @@ func TestPrintBannerLocalized(t *testing.T) {
 		t.Fatalf("배너에 한글이 없다: %q", out)
 	}
 
-	for _, want := range []string{"자율 침투 테스트 시스템", "버전", "수신 대기", ":8787"} {
+	for _, want := range []string{"자율 AI 레드팀 콘솔", "버전", "수신 대기", ":8787"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("배너에 %q 가 없다: %q", want, out)
 		}

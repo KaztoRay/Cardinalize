@@ -745,7 +745,7 @@ func (d *DB) SetAgentWebSearch(key string, on bool) error {
 }
 
 // SetAgentInteractiveShell toggles whether an agent gets the interactive shell
-// (영속 PTY 세션) tool family + Bash 프롬프트 연동(docs/交互式shell设计 참조.md §14.2).
+// (영속 PTY 세션) tool family + Bash 프롬프트 연동(docs/대화형 shell 설계 참조.md §14.2).
 func (d *DB) SetAgentInteractiveShell(key string, on bool) error {
 	_, err := d.Exec(`UPDATE agents SET interactive_shell=$1 WHERE key=$2`, on, key)
 	return err
@@ -850,14 +850,14 @@ func (d *DB) SeedPromptIfEmpty(agentID int64, tmpl string) error {
 	if cur.Valid {
 		return nil // already seeded or user-edited → leave it
 	}
-	_, err := d.SavePrompt(agentID, tmpl, "内置默认", "system")
+	_, err := d.SavePrompt(agentID, tmpl, "내장 기본값", "system")
 	return err
 }
 
 // ResetPromptToDefault appends the code-default template as a new version and
 // points current at it — the explicit "내장 기본값으로 복원" action.
 func (d *DB) ResetPromptToDefault(agentID int64, tmpl string) (int, error) {
-	return d.SavePrompt(agentID, tmpl, "恢复为内置默认", "system")
+	return d.SavePrompt(agentID, tmpl, "내장 기본값으로 복원", "system")
 }
 
 // SavePrompt appends a new version and points current_prompt_id at it.

@@ -87,7 +87,7 @@ func TestDingTalkActionCardButtonLocalized(t *testing.T) {
 	})
 	m := Message{Items: []Item{asciiStatusChangeItem()}}
 	if _, err := (dingTalkChannel{}).Send(context.Background(), map[string]any{"webhook": srv.URL}, m); err != nil {
-		t.Fatalf("투递 실패: %v", err)
+		t.Fatalf("전달 실패: %v", err)
 	}
 	if singleTitle != "상세 보기" {
 		t.Errorf("钉钉 ActionCard singleTitle 은 '상세 보기' 여야 합니다, 받은 값 %q", singleTitle)
@@ -128,7 +128,7 @@ func TestChinaPlatformValidateLocalized(t *testing.T) {
 }
 
 // TestChinaPlatformSendErrorsLocalized 는 钉钉·飞书·企业微信 발송 실패 사유가 한국어로
-// 투递 이력(last_error)에 남는지 검사한다. 플랫폼 이름은 UI 채널 라벨(DingTalk/Feishu/
+// 전달 이력(last_error)에 남는지 검사한다. 플랫폼 이름은 UI 채널 라벨(DingTalk/Feishu/
 // WeCom)과 맞춘다. 서버 errmsg 는 ASCII 이므로 오류에 한자가 보이면 골격 문구가
 // 중국어로 회귀한 것이다.
 func TestChinaPlatformSendErrorsLocalized(t *testing.T) {

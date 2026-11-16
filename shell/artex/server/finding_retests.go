@@ -170,14 +170,14 @@ func (s *Server) dispatchFindingRetest(retest *db.FindingRetest, conv *db.Conver
 // arguments cannot redirect a result into a different finding or conversation.
 func (s *Server) findingRetestTools() []actool.CoreTool {
 	return []actool.CoreTool{
-		roTool("get_finding_retest_context", "读取当前复测会话关联的漏洞证据快照、复测状态、补充说明与当前任务约束。无参数，只能读取本会话。",
+		roTool("get_finding_retest_context", "현재 재검증 세션에 연결된 취약점 증거 스냅샷, 재검증 상태, 보충 설명 및 현재 작업 제약을 읽는다. 매개변수 없음, 이 세션만 읽을 수 있다.",
 			objSchema(map[string]any{}), func(ctx context.Context, _ json.RawMessage) (actool.Result, error) {
 				r, err := s.m.pg.FindingRetestForConversation(ctx, intercept.ConvIDFromContext(ctx))
 				if err != nil {
 					return actool.Errorf(err.Error()), nil
 				}
 				if r == nil {
-					return actool.Errorf("当前会话未关联复测记录，请从漏洞详情发起复测"), nil
+					return actool.Errorf("현재 세션에 재검증 기록이 연결되어 있지 않습니다. 취약점 상세에서 재검증을 시작하세요"), nil
 				}
 				var constraints []db.Constraint
 				f, err := s.m.pg.GetFinding(r.FindingID)
@@ -195,7 +195,7 @@ func (s *Server) findingRetestTools() []actool.CoreTool {
 				out := map[string]any{"retest": r, "current_constraints": constraints}
 				execution, err := s.m.pg.DefenseExecutionForRetest(ctx, r.ID)
 				if err != nil {
-					return actool.Errorf("防御验证执行上下文暂不可用"), nil
+					return actool.Errorf("방어 검증 실행 컨텍스트를 현재 사용할 수 없습니다"), nil
 				}
 				if execution != nil {
 					out["defense_execution"] = map[string]any{"id": strconv.FormatInt(execution.ID, 10), "correlation_id": execution.CorrelationID,
@@ -203,11 +203,11 @@ func (s *Server) findingRetestTools() []actool.CoreTool {
 				}
 				return jsonResult(out)
 			}),
-		wrTool("record_finding_retest_result", "为当前复测会话保存唯一结论；原漏洞证据与报告保持不变。会话成功结束且结论为 fixed 时，系统自动将漏洞状态改为已修复；其他结论保留原状态。必须提供本次实际检查的证据，无法确认时写明阻塞原因。",
+		wrTool("record_finding_retest_result", "현재 재검증 세션에 유일한 결론을 저장한다; 원래 취약점 증거와 보고서는 변경되지 않는다. 세션이 성공적으로 종료되고 결론이 fixed 이면, 시스템이 취약점 상태를 자동으로 수정됨으로 변경한다; 다른 결론은 원래 상태를 유지한다. 이번에 실제로 검사한 증거를 반드시 제공해야 하며, 확인할 수 없을 때는 차단 사유를 명시한다.",
 			objSchema(map[string]any{
 				"verdict":  map[string]any{"type": "string", "enum": []string{"reproduced", "fixed", "inconclusive"}},
-				"summary":  strParam("本次复测结论摘要"),
-				"evidence": strParam("Markdown：本次实际步骤、观察、对照、结论依据；无法确认则列出已检查内容和阻塞原因"),
+				"summary":  strParam("이번 재검증 결론 요약"),
+				"evidence": strParam("Markdown: 이번 실제 단계, 관찰, 대조, 결론 근거; 확인할 수 없으면 검사한 내용과 차단 사유를 나열"),
 			}, "verdict", "summary", "evidence"), func(ctx context.Context, in json.RawMessage) (actool.Result, error) {
 				var a struct {
 					Verdict  string `json:"verdict"`
@@ -255,7 +255,7 @@ func (s *Server) seedFindingRetester() error {
 	}
 	var id int64
 	err = tx.QueryRow(`INSERT INTO agents(key,name,description,role,builtin,enabled)
-	VALUES ($1,'漏洞复测','从漏洞详情手动启动，读取原证据并保存独立复测结论。','assistant',false,true)
+	VALUES ($1,'취약점 재검증','취약점 상세에서 수동으로 시작하여, 원래 증거를 읽고 독립적인 재검증 결론을 저장한다.','assistant',false,true)
 	ON CONFLICT (key) DO NOTHING RETURNING id`, db.FindingRetestAgentKey).Scan(&id)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return err
@@ -263,7 +263,7 @@ func (s *Server) seedFindingRetester() error {
 	if id > 0 {
 		var pid int64
 		if err = tx.QueryRow(`INSERT INTO agent_prompts(agent_id,version,template_text,note,updated_by)
-		VALUES ($1,1,$2,'内置默认','system') RETURNING id`, id, agent.RetesterDefaultPrompt).Scan(&pid); err != nil {
+		VALUES ($1,1,$2,'내장 기본값','system') RETURNING id`, id, agent.RetesterDefaultPrompt).Scan(&pid); err != nil {
 			return err
 		}
 		if _, err = tx.Exec(`UPDATE agents SET current_prompt_id=$1 WHERE id=$2`, pid, id); err != nil {

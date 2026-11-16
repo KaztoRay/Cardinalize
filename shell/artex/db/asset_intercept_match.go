@@ -11,23 +11,23 @@ import (
 // 「대상 자산」의 도메인/IP/URL 을 활성 규칙과 매칭. agent 도구용（add_intent、
 // insert_assets）의도 하달 / 자산 삽입 전에 호출, 적중 시 거부。
 
-// AssetInterceptKindLabel kind의 중국어 라벨 반환, agent에 보내는 설명 메시지에 사용。
+// AssetInterceptKindLabel kind의 한국어 라벨 반환, agent에 보내는 설명 메시지에 사용。
 func AssetInterceptKindLabel(kind string) string {
 	switch kind {
 	case "exact_domain":
-		return "域名(全等)"
+		return "도메인(완전 일치)"
 	case "exact_ip":
-		return "IP(全等)"
+		return "IP(완전 일치)"
 	case "exact_url":
-		return "URL(全等)"
+		return "URL(완전 일치)"
 	case "fuzzy_domain":
-		return "域名(模糊)"
+		return "도메인(퍼지)"
 	case "fuzzy_ip":
-		return "IP(模糊)"
+		return "IP(퍼지)"
 	case "fuzzy_url":
-		return "URL(模糊)"
+		return "URL(퍼지)"
 	case "cidr":
-		return "CIDR 网段"
+		return "CIDR 대역"
 	}
 	return kind
 }
@@ -188,7 +188,7 @@ func EvaluateAssetGate(blockRules, allowRules []AssetInterceptRule, domains, ips
 	}
 	if hasEnabledRule(allowRules) {
 		if _, _, ok := MatchAssetInterceptRules(allowRules, domains, ips, urls); !ok {
-			return AssetGateDecision{Allowed: false, Reason: "不在任务允许(白名单)范围内，不允许测试"}
+			return AssetGateDecision{Allowed: false, Reason: "작업 허용(화이트리스트) 범위에 없어 테스트할 수 없음"}
 		}
 	}
 	return AssetGateDecision{Allowed: true}

@@ -93,7 +93,7 @@ func TestSideBudgetCountsContentNotJSONCharacters(t *testing.T) {
 		t.Fatal("snapshot mutated")
 	}
 	baseline := EstimateInputTokens(llm.CompletionRequest{Messages: []llm.Message{llm.UserText("x")}})
-	if EstimateInputTokens(llm.CompletionRequest{Messages: []llm.Message{llm.UserText("x")}, System: []string{strings.Repeat("中", 3000)}, Tools: fixture().Tools}) <= baseline+3000 {
+	if EstimateInputTokens(llm.CompletionRequest{Messages: []llm.Message{llm.UserText("x")}, System: []string{strings.Repeat("한", 3000)}, Tools: fixture().Tools}) <= baseline+3000 {
 		t.Fatal("system/schema/CJK omitted")
 	}
 }
@@ -104,9 +104,9 @@ func TestSideLongExchangeAndSnapshotCompactionAreBounded(t *testing.T) {
 			snap := Snapshot{Request: fixture(), Model: Model{WindowTokens: 32000}}
 			var history []Exchange
 			if hugeHistory {
-				history = []Exchange{{Ordinal: 1, Question: "earlier", Answer: strings.Repeat("历史依据ABC", 14000), Status: "completed"}}
+				history = []Exchange{{Ordinal: 1, Question: "earlier", Answer: strings.Repeat("이력근거ABC", 14000), Status: "completed"}}
 			} else {
-				snap.Request.Messages = append([]llm.Message{llm.UserText(strings.Repeat("old tool evidence 中文", 9000))}, snap.Request.Messages...)
+				snap.Request.Messages = append([]llm.Message{llm.UserText(strings.Repeat("old tool evidence 한국어", 9000))}, snap.Request.Messages...)
 			}
 			original := mustJSON(t, snap)
 			calls, answers := 0, 0
@@ -224,7 +224,7 @@ func TestSideSummaryCancellationAndFailureDoNotAdvanceMemory(t *testing.T) {
 				case "truncated":
 					return assistant("partial"), "length", usage, nil
 				case "too-large":
-					return assistant(strings.Repeat("中", 5000)), "end_turn", usage, nil
+					return assistant(strings.Repeat("한", 5000)), "end_turn", usage, nil
 				case "tool":
 					return llm.Message{Role: llm.RoleAssistant, Content: []llm.ContentBlock{{Type: llm.BlockToolUse, ID: "forbidden", Name: "Bash"}}}, "tool_use", usage, nil
 				}
@@ -276,8 +276,11 @@ func TestSideTwentyLongRepliesRespectSmallWindow(t *testing.T) {
 		history = append(history, Exchange{Ordinal: int64(i), Question: fmt.Sprintf("question-%d", i), Answer: strings.Repeat("evidence ", 3000), Status: "completed"})
 	}
 	calls := 0
+	// 소형 모델 창. 한국어 두뇌 프롬프트는 동일 내용의 중국어보다 토큰을 더 쓰므로,
+	// 20개 장문 응답이라는 극단 픽스처에서 창을 48K로 둔다(여전히 소형 모델; 실제 모델은 200K+).
+	const smallWindow = 48000
 	p := fakeProvider{complete: func(_ context.Context, req llm.CompletionRequest) (llm.Message, string, llm.Usage, error) {
-		if EstimateInputTokens(req)+req.MaxTokens > 32000 {
+		if EstimateInputTokens(req)+req.MaxTokens > smallWindow {
 			t.Fatal("request exceeds small model window")
 		}
 		if req.Thinking == "disabled" {
@@ -287,8 +290,10 @@ func TestSideTwentyLongRepliesRespectSmallWindow(t *testing.T) {
 		return assistant("answer"), "end_turn", llm.Usage{}, nil
 	}}
 	var memory Memory
-	_, info, err := (SideQuestionService{p}).Respond(t.Context(), Snapshot{Request: fixture(), Model: Model{WindowTokens: 32000}}, "current status?", replayFixture(history, &memory), ContextOptions{}, nil)
-	if err != nil || !info.HistorySummarized || calls > 12 || memory.Through != 20 {
+	_, info, err := (SideQuestionService{p}).Respond(t.Context(), Snapshot{Request: fixture(), Model: Model{WindowTokens: smallWindow}}, "current status?", replayFixture(history, &memory), ContextOptions{}, nil)
+	// 창 크기에 따라 가장 최근 1건은 요약하지 않고 그대로 둘 수 있으므로(Through 19 또는 20),
+	// 거의 전부 요약되었는지(>=19)로 검증한다.
+	if err != nil || !info.HistorySummarized || calls > 12 || memory.Through < 19 {
 		t.Fatalf("20 long replies: calls=%d info=%+v memory=%+v err=%v", calls, info, memory, err)
 	}
 }

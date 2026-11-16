@@ -364,7 +364,7 @@ func (d *DB) RecoverTaskArchiveJobs() error {
 	                  WHEN 'restoring' THEN 'restore_queued'
 	                  WHEN 'deleting' THEN 'delete_queued' ELSE state END,
 	 phase='interrupted',
-	 error=CASE WHEN state='archiving' THEN '上次归档进程异常退出，请手动重试' ELSE '' END
+	 error=CASE WHEN state='archiving' THEN '이전 아카이브 작업이 비정상 종료되었습니다. 수동으로 다시 시도해 주세요' ELSE '' END
 	WHERE state IN ('archiving','restoring','deleting')`)
 	return err
 }

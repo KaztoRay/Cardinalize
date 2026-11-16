@@ -204,8 +204,8 @@ func (s *Server) admitTaskWhen(t *Task, mode string, requirePaused bool) (queued
 	// this ordering, its already-running worker loops can claim the newly-opened
 	// intent in the gap between status=running and queued=true.
 	if shouldQueue || wasTerminal || wasPaused || wasQueued {
-		s.engine.Pause(t.ID, agent.Causef("queued_for_admission", "任务等待运行准入",
-			"任务正在等待并发队列或准入状态提交，本次执行已停止；只有获得运行槽后才会重新领取意图"))
+		s.engine.Pause(t.ID, agent.Causef("queued_for_admission", "작업이 실행 준입(admission)을 대기 중",
+			"작업이 동시성 큐 또는 준입 상태 커밋을 기다리는 중이라 이번 실행은 중단되었습니다; 실행 슬롯을 확보한 후에만 의도를 다시 가져옵니다"))
 	}
 
 	status := lifecycle.Status
@@ -293,8 +293,8 @@ func (s *Server) reconcileConcurrency() {
 				continue
 			}
 			mode := s.resumeAdmissionMode(task)
-			s.engine.Pause(task.ID, agent.Causef("llm_unavailable_queued", "LLM 不可用，任务进入等待队列",
-				"任务当前无法解析可运行的 Planner/Worker LLM，已释放并发槽；配置恢复后按队列顺序继续"))
+			s.engine.Pause(task.ID, agent.Causef("llm_unavailable_queued", "LLM 사용 불가, 작업이 대기 큐에 진입",
+				"작업이 현재 실행 가능한 Planner/Worker LLM 을 해석하지 못해 동시성 슬롯을 해제했습니다; 설정 복구 후 큐 순서대로 계속합니다"))
 			if err := s.m.EnqueueTask(task.ID, mode); err != nil {
 				s.engine.Resume(task)
 				log.Printf("[concurrency] task %s LLM 사용 불가로 큐 투입 실패: %v", task.ID, err)

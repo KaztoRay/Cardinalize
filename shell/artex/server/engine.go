@@ -34,7 +34,7 @@ func dropReason(err error) string {
 	if errors.As(err, &pgErr) {
 		switch pgErr.Code {
 		case "23503":
-			return "fk_violation(23503,父exploration不存在)"
+			return "fk_violation(23503,부모 exploration 이 존재하지 않음)"
 		case "23505":
 			return "unique_violation(23505)"
 		default:
@@ -584,8 +584,8 @@ const defaultEmptyTurnNudges = 2
 // 의 SEThinkingDelta), 그래서 thinking-only는 빈 것으로 치지 않음. 더구나 그 계층은 전체를 그대로 재전송 prompt，
 // 컨텍스트 형태로 결정되는 이런 공회전에는 재전송해도 모델이 한 번 더 생각할 뿐. 여기서는 지시 하나를 추가하는 것으로 교체하여 다음을 유도
 // 이미 산출한 사고를 가지고 계속 진행, 입력이 바뀌어야 다른 행동을 할 이유가 생김。
-const emptyTurnNudge = "【空转提醒】你上一轮只输出了思考过程，既没有给出正文回复，也没有调用任何工具，" +
-	"这一轮等于没有产出。请直接执行你刚才想好的下一步：要么调用工具，要么给出结论文字。不要重复思考。"
+const emptyTurnNudge = "【공회전 알림】직전 라운드에서 당신은 사고 과정만 출력했을 뿐, 본문 답변도 내놓지 않았고 어떤 도구도 호출하지 않았습니다. " +
+	"이번 라운드는 산출물이 없는 것과 같습니다. 방금 구상한 다음 단계를 곧바로 실행하세요: 도구를 호출하거나 결론 텍스트를 제시하세요. 사고를 반복하지 마세요."
 
 // isThinkingOnlyTurn reports whether the latest assistant turn produced neither
 // text nor a tool call — i.e. the model spent the whole round thinking.
@@ -602,8 +602,8 @@ func isThinkingOnlyTurn(messages []llm.Message) bool {
 
 func (h steerHooks) PreToolUse(ctx context.Context, name string, input []byte) (bool, string, []byte) {
 	if msg, ok := h.drain(); ok {
-		return true, "【规划者实时纠偏】" + msg +
-			"\n（这是规划者对本意图的即时指令；本次工具调用未执行，请据此调整下一步。若与你当前打算冲突，以此为准。）", nil
+		return true, "【플래너 실시간 교정】" + msg +
+			"\n(이것은 플래너가 이 의도에 보내는 즉시 지시입니다; 이번 도구 호출은 실행되지 않았으니 이에 따라 다음 단계를 조정하세요. 당신의 현재 계획과 충돌하면 이쪽을 우선합니다.)", nil
 	}
 	if h.inner != nil {
 		return h.inner.PreToolUse(ctx, name, input)

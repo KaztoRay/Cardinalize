@@ -124,7 +124,7 @@ func createFindingRetestTx(ctx context.Context, tx *sql.Tx, findingID int64, not
 	}
 	var title string
 	var snapshot []byte
-	err := tx.QueryRowContext(ctx, `SELECT COALESCE(NULLIF(f.name,''), NULLIF(f.vulnclass,''), '未分类'),
+	err := tx.QueryRowContext(ctx, `SELECT COALESCE(NULLIF(f.name,''), NULLIF(f.vulnclass,''), '미분류'),
 	jsonb_build_object('finding', to_jsonb(f),
 	 'assets', COALESCE((SELECT jsonb_agg(to_jsonb(a)) FROM assets a WHERE f.asset_ids @> to_jsonb(ARRAY[a.id])), '[]'::jsonb),
 	 'constraints', COALESCE((SELECT jsonb_agg(to_jsonb(c)) FROM task_constraints c JOIN tasks t ON t.exploration_id=c.exploration_id WHERE t.id=f.task_id), '[]'::jsonb))
@@ -176,10 +176,10 @@ func createFindingRetestTx(ctx context.Context, tx *sql.Tx, findingID int64, not
 func (r *FindingRetest) InitialMessage() string {
 	msg := fmt.Sprintf("취약점 재검증 요망 #%d。먼저 get_finding_retest_context를 호출해 이 세션에 연관된 원본 증거와 제약을 읽고, 이어서 표적 검증을 수행한 뒤, 마지막으로 record_finding_retest_result를 호출해 결론을 저장。", r.FindingID)
 	if r.Notes != "" {
-		msg += "\n\n本次复测补充说明：\n" + r.Notes
+		msg += "\n\n이번 재검증 보충 설명:\n" + r.Notes
 	}
 	if r.defenseCorrelationID != "" {
-		msg += "\n\n本次复测已关联防御验证执行。先从 get_finding_retest_context 读取服务端提供的 defense_execution。只给已授权原目标上实际复现原漏洞触发条件的 HTTP 请求添加关联头 X-ARTEX-Verification-ID: " + r.defenseCorrelationID + "。登录、会话准备与良性对照请求不得附加这个关联 ID；它们仍应按原复测流程执行并单独记录。保留原身份、认证、请求条件和任务约束；不得为了打标扩大目标范围或改变漏洞关键条件。非 HTTP 或无法可靠附加关联头时如实说明，不伪造日志、请求、告警或阻断证明。关联标记本身不证明安全设备检测成功；检测结论由独立的安全日志采集与证据判定完成。"
+		msg += "\n\n이번 재검증은 방어 검증 실행과 연관되었습니다. 먼저 get_finding_retest_context 에서 서버가 제공하는 defense_execution 을 읽으세요. 인가된 원본 표적에서 원래 취약점의 촉발 조건을 실제로 재현하는 HTTP 요청에만 연관 헤더 X-ARTEX-Verification-ID: " + r.defenseCorrelationID + " 를 추가하세요. 로그인、세션 준비、양성 대조 요청에는 이 연관 ID 를 붙여서는 안 되며；원래 재검증 절차대로 수행하고 별도로 기록해야 합니다. 원본 신원、인증、요청 조건과 작업 제약을 유지하세요；태그를 붙이려고 표적 범위를 넓히거나 취약점의 핵심 조건을 바꿔서는 안 됩니다. HTTP 가 아니거나 연관 헤더를 안정적으로 붙일 수 없을 때는 사실대로 설명하고, 로그、요청、경보 또는 차단 증거를 날조하지 마세요. 연관 표식 자체는 보안 장비의 탐지 성공을 증명하지 않으며；탐지 결론은 독립적인 보안 로그 수집과 증거 판정으로 완성됩니다."
 	}
 	return msg
 }

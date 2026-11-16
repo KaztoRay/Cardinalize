@@ -182,7 +182,7 @@ FROM findings f LEFT JOIN tasks t ON f.task_id = t.id`+where, args...)
 
 	// 카운트: 하나의 발견이 각 자산의 조상 체인을 따라 올라가며 중복 제거된 key 집합을 모은 뒤 하나씩 +1,
 	// 따라서 부모 노드는 한 발견이 여러 자식 자산에 걸렸다고 해서 중복 계산되지 않음。
-	unassigned := &FindingAssetNode{Key: FindingUnassignedAsset, Kind: "none", Label: "未关联资产"}
+	unassigned := &FindingAssetNode{Key: FindingUnassignedAsset, Kind: "none", Label: "미연결 자산"}
 	touched := map[string]bool{}
 	for _, h := range hits {
 		clear(touched)
@@ -556,7 +556,7 @@ func (d *DB) attachCompanyNodes(nodes map[string]*FindingAssetNode, parentOf map
 			continue
 		}
 		if name == "" {
-			name = "企业 #" + strconv.FormatInt(id, 10)
+			name = "기업 #" + strconv.FormatInt(id, 10)
 		}
 		nodes[key] = &FindingAssetNode{Key: key, Kind: "company", Label: name, CompanyID: id}
 	}

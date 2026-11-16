@@ -383,8 +383,8 @@ func (s *Server) getFindingTrafficBody(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) toolGetFindingTraffic() actool.CoreTool {
-	return roTool("get_finding_traffic", "读取漏洞已绑定的真实流量证据，不依赖捕获开关。finding_id 使用 report_finding JSON 返回的独立漏洞记录 ID（不是第一行的探索节点 ID）。先不传 binding_id 获取清单及 version；空清单是正常情况，TCP 等非 HTTP 漏洞或未采集时仍可依据文字/命令证据编写报告，不强制绑定。有绑定时按 binding_id、side(request/response)、offset 分段读取正文。写报告时将读取的 version 作为 evidence_version 传给 update_finding_report，后者 finding_id 仍使用探索节点 ID。",
-		objSchema(map[string]any{"finding_id": strParam("独立漏洞记录 ID"), "binding_id": strParam("清单里的绑定 ID，省略则返回清单"), "side": strParam("request 或 response，默认 response"), "offset": map[string]any{"type": "integer"}, "length": map[string]any{"type": "integer"}}, "finding_id"),
+	return roTool("get_finding_traffic", "취약점에 바인딩된 실제 트래픽 증거를 읽으며, 캡처 스위치에 의존하지 않는다. finding_id 는 report_finding JSON 이 반환한 독립 취약점 기록 ID 를 사용한다(첫 행의 탐색 노드 ID 가 아님). 먼저 binding_id 를 전달하지 않고 목록과 version 을 가져온다; 빈 목록은 정상이며, TCP 등 비 HTTP 취약점이거나 수집되지 않았을 때도 텍스트/명령 증거에 근거해 보고서를 작성할 수 있고, 바인딩을 강제하지 않는다. 바인딩이 있을 때는 binding_id, side(request/response), offset 으로 본문을 분할해 읽는다. 보고서를 작성할 때 읽은 version 을 evidence_version 으로 update_finding_report 에 전달하며, 그쪽의 finding_id 는 여전히 탐색 노드 ID 를 사용한다.",
+		objSchema(map[string]any{"finding_id": strParam("독립 취약점 기록 ID"), "binding_id": strParam("목록 안의 바인딩 ID, 생략하면 목록을 반환"), "side": strParam("request 또는 response, 기본값 response"), "offset": map[string]any{"type": "integer"}, "length": map[string]any{"type": "integer"}}, "finding_id"),
 		func(ctx context.Context, in json.RawMessage) (actool.Result, error) {
 			var a struct {
 				FindingID      json.RawMessage `json:"finding_id"`

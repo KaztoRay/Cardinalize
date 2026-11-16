@@ -19,10 +19,11 @@ func (a *App) Handler() http.Handler {
 	mux.HandleFunc("GET /gateway/models", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, 200, Models()) })
 
 	// Model discovery on each inference mount: the LLM profile editor's "load
-	// models" hits {mount}/v1/models (anthropic) or {mount}/models (openai), so
-	// serve the full selectable catalog there in the standard list shape
-	// ({"data":[{"id":...}]}) instead of forwarding to the backend. This makes
-	// every Claude and every Codex/GPT model appear for selection.
+	// models" hits {mount}/v1/models (anthropic) or {mount}/models (openai). We
+	// answer with the provider's REAL model list pulled live from the authenticated
+	// backend (so the latest models always appear), and fall back to the configured
+	// catalog only when the backend can't be reached. Returned in the standard list
+	// shape ({"data":[{"id":...}]}).
 	for _, m := range []struct{ path, provider string }{
 		{a.cfg.ClaudeMount + "/v1/models", claudeProvider},
 		{a.cfg.ClaudeMount + "/models", claudeProvider},
@@ -31,11 +32,17 @@ func (a *App) Handler() http.Handler {
 	} {
 		provider := m.provider
 		mux.HandleFunc("GET "+m.path, func(w http.ResponseWriter, r *http.Request) {
-			ids := Models()[provider]
+			ids, err := a.upstreamModelIDs(provider)
+			source := "live"
+			if err != nil || len(ids) == 0 {
+				ids = Models()[provider] // fallback to the configured catalog
+				source = "fallback"
+			}
 			data := make([]map[string]any, 0, len(ids))
 			for _, id := range ids {
 				data = append(data, map[string]any{"id": id, "object": "model"})
 			}
+			w.Header().Set("X-Cardinalize-Models-Source", source)
 			writeJSON(w, 200, map[string]any{"object": "list", "data": data})
 		})
 	}
