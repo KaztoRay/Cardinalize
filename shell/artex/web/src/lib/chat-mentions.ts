@@ -18,25 +18,11 @@ export interface ChatMention {
   description: string;
 }
 
-// 과거(중국어) 와이어 라벨 → kind. 한국어 라벨로 전환하기 전에 저장된 토큰을 계속
-// 인식하기 위한 하위호환 매핑이다(백엔드 server/chat_mentions.go 와 동일하게 유지).
-const legacyLabelToKind: Record<string, MentionKind> = {
-  漏洞: "finding",
-  资产: "asset",
-  企业: "company",
-  接口: "endpoint",
-  应用: "app",
-  域名: "root_domain",
-  子域名: "subdomain",
-  服务: "service",
-};
-
-// label(한국어 현행 + 중국어 레거시) → kind. 긴 라벨을 먼저 매칭하도록 정렬해
-// "하위도메인"이 "도메인"보다, "子域名"이 "域名"보다 우선 매칭되게 한다.
-const labelToKind = new Map<string, MentionKind>([
-  ...mentionKinds.map((k) => [k.label, k.kind] as [string, MentionKind]),
-  ...(Object.entries(legacyLabelToKind) as [string, MentionKind][]),
-]);
+// label(한국어 라벨) → kind. 긴 라벨을 먼저 매칭하도록 정렬해
+// "서브도메인"이 "도메인"보다 우선 매칭되게 한다.
+const labelToKind = new Map<string, MentionKind>(
+  mentionKinds.map((k) => [k.label, k.kind] as [string, MentionKind]),
+);
 const mentionLabelAlternation = [...labelToKind.keys()]
   .sort((a, b) => b.length - a.length)
   .map((l) => l.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
@@ -83,9 +69,9 @@ export interface SelectedMention {
   start: number;
 }
 
-// 토큰의 분류 라벨은 백엔드와 공유하는 와이어 포맷이며, 현행은 한국어이고 과거 중국어
-// 라벨도 하위호환으로 함께 인식한다(server/chat_mentions.go 의 chatMentionPattern 과 동일).
-// 화면 표시 분류명은 소비 컴포넌트가 mentionTextarea.kind 로 한국어화한다.
+// 토큰의 분류 라벨은 백엔드와 공유하는 한국어 와이어 포맷이다(server/chat_mentions.go
+// 의 chatMentionPattern 과 동일). 화면 표시 분류명은 소비 컴포넌트가 mentionTextarea.kind
+// 로 처리한다.
 export function selectedMentions(value: string): SelectedMention[] {
   const re = new RegExp(`@\\[(${mentionLabelAlternation})#([0-9]+)(?: ([^\\]\\r\\n]*))?\\]`, "g");
   return [...value.matchAll(re)].map((match) => ({

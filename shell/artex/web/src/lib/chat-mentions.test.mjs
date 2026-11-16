@@ -32,12 +32,3 @@ test("tokens roundtrip labels and removing one reference preserves its neighbors
   const next = value.slice(0, selected[0].start) + value.slice(selected[0].start + selected[0].token.length);
   assert.equal(selectedMentions(next)[0].token, second);
 });
-
-test("legacy Chinese wire tokens still parse (backward compatibility)", () => {
-  const selected = selectedMentions("이전 대화 @[漏洞#7 X] 및 @[子域名#8 Y]");
-  assert.equal(selected.length, 2);
-  assert.equal(selected[0].kind, "finding");
-  assert.equal(selected[0].id, "7");
-  assert.equal(selected[1].kind, "subdomain");
-  assert.equal(selected[1].id, "8");
-});

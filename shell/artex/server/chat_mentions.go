@@ -31,8 +31,7 @@ const (
 
 // chatMentionKindLabel: 사용자 노출 오류에서만 쓰는 표시 전용 한국어 라벨.
 // UI `mentionTextarea.kind.*` 와 같은 용어를 쓴다. 와이어 토큰(chatMentionPattern·
-// chatMentionKinds)의 현행 라벨도 한국어이며(프론트와 동일), 과거에 저장된 중국어
-// 라벨 토큰은 하위호환으로만 함께 인식한다.
+// chatMentionKinds)의 라벨도 한국어다(프론트와 동일).
 var chatMentionKindLabel = map[string]string{
 	"finding": "취약점", "asset": "자산", "company": "기업", "endpoint": "엔드포인트",
 	"ip": "IP", "app": "앱", "root_domain": "도메인", "subdomain": "서브도메인", "service": "서비스",
@@ -40,16 +39,11 @@ var chatMentionKindLabel = map[string]string{
 
 // The visible token survives drafts, uploads, retries and conversation history.
 // Labels are only for display: the server trusts only the type and numeric ID.
-// 현행 와이어 라벨은 한국어이며(프론트 web/src/lib/chat-mentions.ts 와 동일), 과거에
-// 저장된 중국어 라벨 토큰도 하위호환으로 함께 인식한다.
-var chatMentionPattern = regexp.MustCompile(`@\[(서브도메인|엔드포인트|취약점|도메인|서비스|자산|기업|앱|IP|子域名|漏洞|资产|企业|接口|应用|域名|服务)#([0-9]+)(?: [^\]\r\n]*)?\]`)
+// 와이어 라벨은 한국어다(프론트 web/src/lib/chat-mentions.ts 와 동일).
+var chatMentionPattern = regexp.MustCompile(`@\[(서브도메인|엔드포인트|취약점|도메인|서비스|자산|기업|앱|IP)#([0-9]+)(?: [^\]\r\n]*)?\]`)
 var chatMentionKinds = map[string]string{
-	// 현행 한국어 라벨
 	"취약점": "finding", "자산": "asset", "기업": "company", "엔드포인트": "endpoint",
 	"IP": "ip", "앱": "app", "도메인": "root_domain", "서브도메인": "subdomain", "서비스": "service",
-	// 레거시 중국어 라벨(하위호환)
-	"漏洞": "finding", "资产": "asset", "企业": "company", "接口": "endpoint",
-	"应用": "app", "域名": "root_domain", "子域名": "subdomain", "服务": "service",
 }
 
 type chatMentionRef struct {
@@ -140,7 +134,7 @@ func composeChatMentionMessage(pg *db.DB, message string) (string, error) {
 			return "", err
 		}
 		if data == nil {
-			// 표시는 한국어 라벨로; ref.Name 은 매칭된 와이어 라벨(현행 한국어, 과거 토큰은 중국어).
+			// 표시는 한국어 라벨로; ref.Name 은 매칭된 와이어 라벨(한국어).
 			label := chatMentionKindLabel[ref.Kind]
 			if label == "" {
 				label = ref.Name
