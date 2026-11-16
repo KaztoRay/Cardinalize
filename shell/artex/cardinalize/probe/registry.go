@@ -30,6 +30,20 @@ func kindFor(f models.Finding) (string, bool) {
 	return "", false
 }
 
+// KindFor resolves a canonical probe kind from a finding's vuln class and/or CWE
+// ("CWE-89"), or ("", false) when no validator covers it.
+func KindFor(vulnClass, cwe string) (string, bool) {
+	if k, ok := classToKind[strings.ToLower(strings.TrimSpace(vulnClass))]; ok {
+		return k, true
+	}
+	if cwe != "" {
+		if k, ok := classToKind[strings.ToLower(strings.TrimSpace(cwe))]; ok {
+			return k, true
+		}
+	}
+	return "", false
+}
+
 // TargetFromURL parses a raw URL into a probe Target, choosing the parameter to inject.
 // Preference: paramHint if present in the query, else the first query parameter. Returns
 // ok=false when the URL carries no query parameter to inject into.

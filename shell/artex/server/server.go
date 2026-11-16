@@ -1067,6 +1067,10 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/cardinalize/benchmark", s.cardinalizeBenchmarkStatus)
 	mux.HandleFunc("POST /api/cardinalize/benchmark/run", s.cardinalizeBenchmarkRun)
 
+	// Cardinalize 발견 자동 검증(결정적 검증기로 익스플로잇 재현 → CONFIRMED/REFUTED)
+	mux.HandleFunc("GET /api/exploration/findings/{id}/verify", s.cardinalizeVerifyStatus)
+	mux.HandleFunc("POST /api/exploration/findings/{id}/verify", s.cardinalizeVerifyFinding)
+
 	// 차단 규칙 관리
 	mux.HandleFunc("GET /api/intercept/rules", s.interceptListRules)
 	mux.HandleFunc("POST /api/intercept/rules", s.interceptCreateRule)

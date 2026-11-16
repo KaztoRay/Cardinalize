@@ -14,6 +14,7 @@ import { FindingDefensePanel } from "@/components/finding-defense-panel";
 import { FindingInvestigationPanel } from "@/components/finding-investigation-panel";
 import { FindingRetestPanel } from "@/components/finding-retest-panel";
 import { FindingTrafficPanel } from "@/components/finding-traffic-panel";
+import { FindingVerifyPanel } from "@/components/finding-verify-panel";
 import { Markdown } from "@/components/markdown";
 import { StatusBadge } from "@/components/status-badge";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -203,6 +204,13 @@ function FindingDetailInner() {
                 </CardContent>
               </Card>
               <FindingRetestPanel key={id} findingId={id} readOnly={finding.inherited} onCompleted={load} />
+              <FindingVerifyPanel
+                key={`verify-${id}`}
+                findingId={id}
+                vulnclass={finding.vulnclass}
+                contextTask={contextTaskId || undefined}
+                readOnly={finding.inherited}
+              />
               <Card>
                 <CardHeader>
                   <CardTitle className="text-sm">{t("detail.evidence")}</CardTitle>

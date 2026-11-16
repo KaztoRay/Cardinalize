@@ -1682,3 +1682,17 @@ export interface BenchmarkStatus {
   cases?: BenchmarkCase[];
   markdown?: string;
 }
+
+// Cardinalize 발견 검증 판정(POST /api/exploration/findings/{id}/verify)
+export interface FindingVerdict {
+  finding_id: string;
+  kind: string;
+  target: string;
+  param: string;
+  status: "confirmed" | "plausible" | "refuted" | "unverified";
+  confidence: number;
+  reproductions: number;
+  detail: string;
+  evidence?: { id: string; kind: string; summary: string }[];
+  verified_at: string;
+}

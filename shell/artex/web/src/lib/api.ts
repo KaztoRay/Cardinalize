@@ -98,6 +98,7 @@ import type {
   TrafficDetail,
   TrafficEvidenceRef,
   BenchmarkStatus,
+  FindingVerdict,
   IntelStatus,
   SubscriptionStatus,
   TrafficEvidenceRole,
@@ -607,6 +608,11 @@ export const api = {
     get<Finding>(
       `/exploration/findings/${id}${contextTaskId ? `?context_task=${encodeURIComponent(contextTaskId)}` : ""}`,
     ),
+  // Cardinalize 결정적 검증기로 발견을 자동 검증(익스플로잇 재현 → CONFIRMED/REFUTED)
+  findingVerdict: (id: string) =>
+    get<{ verdict: FindingVerdict | null }>(`/exploration/findings/${id}/verify`),
+  verifyFinding: (id: string, body: { url: string; param?: string; kind?: string }) =>
+    post<{ verdict: FindingVerdict }>(`/exploration/findings/${id}/verify`, body),
   findingTraffic: (id: string, contextTask?: string) =>
     get<FindingTraffic>(
       `/exploration/findings/${id}/traffic${contextTask ? `?context_task=${encodeURIComponent(contextTask)}` : ""}`,
