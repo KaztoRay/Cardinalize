@@ -14,8 +14,8 @@ import (
 // action 열거값(block·allow)은 클라이언트가 그대로 주고받는 와이어 식별자라 원문을 유지한다.
 const errTaskInterceptInvalidAction = "action 은 block 또는 allow 여야 합니다"
 
-// 태스크 단위 자산 차단/허용 규칙의 CRUD. 규칙은 task_id로 귀속되며 해당 태스크에만 적용：
-// action=block 차단(테스트 금지)，action=allow 허용(화이트리스트). 실행 판정은 ~ 참조 db.EvaluateAssetGate。
+// 태스크 단위 자산 차단/허용 규칙의 CRUD. 규칙은 task_id로 귀속되며 해당 태스크에만 적용:
+// action=block 차단(테스트 금지), action=allow 허용(화이트리스트). 실행 판정은 ~ 참조 db.EvaluateAssetGate.
 
 type taskInterceptRuleReq struct {
 	Enabled bool   `json:"enabled"`
@@ -25,7 +25,7 @@ type taskInterceptRuleReq struct {
 	Note    string `json:"note"`
 }
 
-// validateTaskInterceptRuleReq 정규화 및 검증; 전역 규칙의 kind/pattern 검증기 재사용。
+// validateTaskInterceptRuleReq 정규화 및 검증; 전역 규칙의 kind/pattern 검증기 재사용.
 func validateTaskInterceptRuleReq(req *taskInterceptRuleReq) error {
 	if req.Action == "" {
 		req.Action = "block"
@@ -41,7 +41,7 @@ func validateTaskInterceptRuleReq(req *taskInterceptRuleReq) error {
 	return nil
 }
 
-// buildTaskInterceptRules 작업 생성 시 입력된 작업 수준 규칙을 검증하고 db 입력 형태로 변환。
+// buildTaskInterceptRules 작업 생성 시 입력된 작업 수준 규칙을 검증하고 db 입력 형태로 변환.
 func buildTaskInterceptRules(reqs []taskInterceptRuleReq) ([]db.TaskInterceptRuleInput, error) {
 	if len(reqs) == 0 {
 		return nil, nil

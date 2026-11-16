@@ -9,7 +9,7 @@ import (
 // fix: the task-context header (description + goal) is rendered ONCE per task, no
 // matter how many same-task fires are merged.
 
-const longGoal = "문제 f2-05 의 보호된 flag 를 획득하여 submit_flag 로 제출하라；이 문제의 암호문은 이미 고도로 수렴되어 있으며, flag 는 바이너리에 내장된 데이터로만 파생될 수 있다……" // 수천 자에 달하는 상속 사실을 대표
+const longGoal = "문제 f2-05 의 보호된 flag 를 획득하여 submit_flag 로 제출하라; 이 문제의 암호문은 이미 고도로 수렴되어 있으며, flag 는 바이너리에 내장된 데이터로만 파생될 수 있다……" // 수천 자에 달하는 상속 사실을 대표
 
 func sameTaskFires(n int) []triggeredRun {
 	items := make([]triggeredRun, n)
@@ -105,8 +105,8 @@ func TestTaskContextHeaderTruncatesLongGoal(t *testing.T) {
 // 테스트가 `【작업 #`·`── 트리거 `·`작업 N 개` 를 이미 핀하지만, 작업 컨텍스트 헤더의 목표
 // 프레이밍과 by-task 머지 안내는 아직 미핀이라 여기서 보강한다.
 func TestTriggerSynthesisKoreanFramingPreserved(t *testing.T) {
-	// 작업 컨텍스트 헤더의 목표 프레이밍(（목표：…）) 보존 — 입력에 CJK 를 안 넣어 프레이밍만 검증.
-	if h := taskContextHeader(7, "d", "g"); !strings.Contains(h, "（목표：") {
+	// 작업 컨텍스트 헤더의 목표 프레이밍((목표:…)) 보존 — 입력에 CJK 를 안 넣어 프레이밍만 검증.
+	if h := taskContextHeader(7, "d", "g"); !strings.Contains(h, "(목표:") {
 		t.Fatalf("작업 컨텍스트 헤더의 목표 프레이밍이 바뀌었습니다: %q", h)
 	}
 	// by-task 머지 안내 프레이밍 보존.

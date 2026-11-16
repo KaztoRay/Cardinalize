@@ -13,8 +13,8 @@ type AssetInterceptRule struct {
 	Pattern   string    `json:"pattern"`
 	Note      string    `json:"note"`
 	Builtin   bool      `json:"builtin"`
-	// Action 작업 수준 규칙에만 사용：'block'=차단 'allow'=허용(화이트리스트)。
-	// 전역 규칙(asset_intercept_rules)에는 이 컬럼이 없어 항상 비어 있으며 차단으로 간주。
+	// Action 작업 수준 규칙에만 사용:'block'=차단 'allow'=허용(화이트리스트).
+	// 전역 규칙(asset_intercept_rules)에는 이 컬럼이 없어 항상 비어 있으며 차단으로 간주.
 	Action    string    `json:"action,omitempty"`
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`

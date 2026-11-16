@@ -79,7 +79,7 @@ func TestRecordKeepsBodiesInIndex(t *testing.T) {
 
 	// The URL-mirroring tree is gone: no host directory, no nested path segments.
 	if _, err := os.Stat(filepath.Join(dir, "api.example.com")); !os.IsNotExist(err) {
-		t.Fatalf("record 가 여전히 디스크에 host 디렉터리를 생성함（stat err=%v）", err)
+		t.Fatalf("record 가 여전히 디스크에 host 디렉터리를 생성함(stat err=%v)", err)
 	}
 	entries, err := os.ReadDir(dir)
 	if err != nil {

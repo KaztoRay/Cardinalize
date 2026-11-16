@@ -378,7 +378,7 @@ function SessionItem({
     s.role === "worker" &&
     !s.inherited &&
     !deleted &&
-    // pending = 미할당(open) 의도;실행 중/일시정지 상태까지 모두 삭제 허용。
+    // pending = 미할당(open) 의도;실행 중/일시정지 상태까지 모두 삭제 허용.
     (s.status === "running" || s.status === "paused" || s.status === "pending");
   return (
     <div
@@ -527,9 +527,9 @@ export function SessionsTab({ taskId }: { taskId: string }) {
   const [currentSeg, setCurrentSeg] = React.useState(0);
   const [creatingMain, setCreatingMain] = React.useState(false);
   const [confirmNewMain, setConfirmNewMain] = React.useState(false);
-  // 모바일（<lg）세션 목록 기본 접힘: 화면 높이가 가뜩이나 빠듯한데 목록이 고정으로 차지하면 10~15rem，
-  // 아래 세션 기록이 제목과 입력창만 남게 밀림. 접은 후 기록 영역이 거의 전체 높이를 차지，
-  // 제목 바 클릭 시 대화 선택 펼침, 선택 후 자동 접힘. 데스크톱은 영향 없음(lg 이상은 항상 펼침）。
+  // 모바일(<lg)세션 목록 기본 접힘: 화면 높이가 가뜩이나 빠듯한데 목록이 고정으로 차지하면 10~15rem,
+  // 아래 세션 기록이 제목과 입력창만 남게 밀림. 접은 후 기록 영역이 거의 전체 높이를 차지,
+  // 제목 바 클릭 시 대화 선택 펼침, 선택 후 자동 접힘. 데스크톱은 영향 없음(lg 이상은 항상 펼침).
   const [listOpen, setListOpen] = React.useState(false);
   // Per-session lazily-loaded caches, keyed by session_key (main | plan | intent:<id>).
   const [store, setStore] = React.useState<SessionStore>({});
@@ -548,12 +548,12 @@ export function SessionsTab({ taskId }: { taskId: string }) {
   const [controllingIntent, setControllingIntent] = React.useState<string | null>(null);
   const [cancelIntent, setCancelIntent] = React.useState<Session | null>(null);
   const [cancelReason, setCancelReason] = React.useState("");
-  // 삭제 모드:soft=소프트 삭제(기본, deleted 설정 + 사유 기록, 데이터 보존)| hard=실제 삭제(독점 하위 항목 연쇄 제거)。
+  // 삭제 모드:soft=소프트 삭제(기본, deleted 설정 + 사유 기록, 데이터 보존)| hard=실제 삭제(독점 하위 항목 연쇄 제거).
   const [deleteMode, setDeleteMode] = React.useState<"soft" | "hard">("soft");
   const [workerMessage, setWorkerMessage] = React.useState("");
   const [workerMessageRequestId, setWorkerMessageRequestId] = React.useState("");
   const [workerMessageSending, setWorkerMessageSending] = React.useState(false);
-  // 방식1 파일 업로드: 선택한 첨부(태스크 작업 디렉터리 uploads/에 저장됨)를 다음 메시지와 함께 전송。
+  // 방식1 파일 업로드: 선택한 첨부(태스크 작업 디렉터리 uploads/에 저장됨)를 다음 메시지와 함께 전송.
   const [attachments, setAttachments] = React.useState<ChatAttachment[]>([]);
   const [uploading, setUploading] = React.useState(false);
   const fileInputRef = React.useRef<HTMLInputElement>(null);
@@ -621,7 +621,7 @@ export function SessionsTab({ taskId }: { taskId: string }) {
           patchIntentState(session.intent_id, "open");
           toast.success(t("toast.workerResumed", { id: session.intent_id }));
         } else if (mode === "hard") {
-          // 실제 삭제: 의도 및 전용 하위가 물리적으로 제거되어 목록에서 해당 행 삭제。
+          // 실제 삭제: 의도 및 전용 하위가 물리적으로 제거되어 목록에서 해당 행 삭제.
           patchIntentState(session.intent_id);
           const d = res.deleted;
           const extra = d
@@ -630,7 +630,7 @@ export function SessionsTab({ taskId }: { taskId: string }) {
           toast.success(t("toast.workerHardDeleted", { id: session.intent_id, extra }));
           setCancelReason("");
         } else {
-          // 소프트 삭제: 의도를 deleted로 설정, 삭제 사유 기록, 노드와 산출물은 보존。
+          // 소프트 삭제: 의도를 deleted로 설정, 삭제 사유 기록, 노드와 산출물은 보존.
           patchIntentState(session.intent_id, "deleted");
           toast.success(t("toast.workerSoftDeleted", { id: session.intent_id }));
           setCancelReason("");
@@ -1170,7 +1170,7 @@ export function SessionsTab({ taskId }: { taskId: string }) {
     for (const node of allIntents) {
       let title = `Intent ${node.id}`;
       let parsedPayload: unknown = node.payload;
-      // 소프트 삭제: 의도 state='deleted',삭제 사유는 별도 필드 delete_reason 에 있음。
+      // 소프트 삭제: 의도 state='deleted',삭제 사유는 별도 필드 delete_reason 에 있음.
       const deleted = node.state === "deleted";
       const deleteReason = node.delete_reason ?? "";
       if (node.payload) {
@@ -1299,8 +1299,8 @@ export function SessionsTab({ taskId }: { taskId: string }) {
   const activeSettled =
     !!activeLast && (activeLast.kind === "result" || (activeLast.kind === "text" && activeLast.is_error));
   const mainBusy = isMain && (sending || (!activeSettled && (mainChatRunning ?? recentLive(activeKey))));
-  // 접힘 상태(모바일) 타이틀바가 목록 전체를 대체: 현재 세션명 + 다른 세션의 미읽음 합계 표시，
-  // 아니면 접은 후 어느 세션을 보고 있는지도 모르고 다른 곳의 새 메시지도 못 봄。
+  // 접힘 상태(모바일) 타이틀바가 목록 전체를 대체: 현재 세션명 + 다른 세션의 미읽음 합계 표시,
+  // 아니면 접은 후 어느 세션을 보고 있는지도 모르고 다른 곳의 새 메시지도 못 봄.
   const activeDisplayTitle = (active.role === "worker" ? sessionMeta.get(active.id)?.title : "") || active.title;
   const hiddenUnread = React.useMemo(
     () => Object.entries(store).reduce((sum, [key, s]) => (key === activeKey ? sum : sum + s.unread), 0),
@@ -1566,7 +1566,7 @@ export function SessionsTab({ taskId }: { taskId: string }) {
   }
 
   const mainLoaded = !!store[currentMainKey]?.loaded;
-  // 전송 키는 시스템 설정(localStorage)으로 결정, 기본값은 Enter 전송。
+  // 전송 키는 시스템 설정(localStorage)으로 결정, 기본값은 Enter 전송.
   const sendMode = useChatSendMode();
   // What the transcript pane should show for the active session.
   const showLoader = !activeState || (activeState.loading && !activeState.loaded);
@@ -1582,9 +1582,9 @@ export function SessionsTab({ taskId }: { taskId: string }) {
 
   return (
     <TooltipProvider delayDuration={300}>
-      {/* 높이 예약: 페이지 헤더(제목 행 + 목표) + Tabs ≈ 7.5rem）+ 콘텐츠 안쪽 여백. 모바일에서 p-4、
+      {/* 높이 예약: 페이지 헤더(제목 행 + 목표) + Tabs ≈ 7.5rem)+ 콘텐츠 안쪽 여백. 모바일에서 p-4,
         데스크톱은 lg:p-6, 데스크톱은 스크롤 여유도 남겨야 하므로 두 단계 각각 예약 10rem / 13rem —— 모바일
-        13rem 을 그대로 쓰면 3rem 의 기록 높이를 낭비。 */}
+        13rem 을 그대로 쓰면 3rem 의 기록 높이를 낭비. */}
       <div
         className={cn(
           "grid h-[calc(100svh-10rem)] min-h-0 grid-cols-1 gap-4",
@@ -1826,7 +1826,7 @@ export function SessionsTab({ taskId }: { taskId: string }) {
               <div className="ml-auto flex min-w-0 max-w-full items-center justify-end gap-x-3 gap-y-1 text-xs text-muted-foreground max-sm:w-full max-sm:flex-wrap">
                 {tokenTotal.any && (
                   <Tooltip>
-                    {/* 모바일은 짧은 라벨(입/대기/출) 사용: 긴 라벨은 이 줄을 2줄로 늘려 기록 영역을 더 압축함。 */}
+                    {/* 모바일은 짧은 라벨(입/대기/출) 사용: 긴 라벨은 이 줄을 2줄로 늘려 기록 영역을 더 압축함. */}
                     <TooltipTrigger asChild>
                       <span className="inline-flex min-w-0 items-center">
                         <TokenMetrics

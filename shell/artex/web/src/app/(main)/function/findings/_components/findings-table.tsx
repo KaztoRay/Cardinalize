@@ -56,7 +56,7 @@ export const FINDING_STATUSES: FindingStatus[] = [
 
 export const UNASSIGNED_TASK = "__unassigned__";
 
-// 인라인 편집 버퍼: 현재 펼쳐진 행의 이름/분류/심각도。
+// 인라인 편집 버퍼: 현재 펼쳐진 행의 이름/분류/심각도.
 export interface FindingEdit {
   name: string;
   vulnclass: string;
@@ -93,7 +93,7 @@ interface FindingsTableProps {
   selectedIds: Set<string>;
   onToggleSelected: (id: string, checked: boolean) => void;
   onToggleSelectedPage: (ids: string[], checked: boolean) => void;
-  /** 현재 펼쳐진 행의 findingRowKey;null = 전체 접기。 */
+  /** 현재 펼쳐진 행의 findingRowKey;null = 전체 접기. */
   expandedKey: string | null;
   onToggleRow: (finding: Finding) => void;
   reports: Record<string, FindingReport>;
@@ -106,12 +106,12 @@ interface FindingsTableProps {
   activeRetests: Record<string, ActiveFindingRetest>;
   onDeepen: (finding: Finding) => void;
   onDelete: (finding: Finding) => void;
-  /** 전체 선택 체크박스의 접근성 레이블, 평면 뷰와 그룹 뷰의 문구가 다름。 */
+  /** 전체 선택 체크박스의 접근성 레이블, 평면 뷰와 그룹 뷰의 문구가 다름. */
   selectAllLabel?: string;
 }
 
 // FindingsTable 발견 목록의 테이블 본체로, 평면 뷰와 작업별 그룹 뷰가 동일한 행 렌더링을 공유함
-// (체크 / 인라인 펼침 / 인라인 이름 변경 및 상태 변경 / 재검증 / 심화 / 삭제), 차이는 외부 컨테이너와 페이지네이션에만 있음。
+// (체크 / 인라인 펼침 / 인라인 이름 변경 및 상태 변경 / 재검증 / 심화 / 삭제), 차이는 외부 컨테이너와 페이지네이션에만 있음.
 export function FindingsTable({
   items,
   selectedIds,
@@ -144,7 +144,7 @@ export function FindingsTable({
   }
 
   return (
-    /* 고정 열 너비로 펼친 내용이 표를 늘리지 않게 보장; 좁은 화면에서는 표 내부에서만 가로 스크롤。 */
+    /* 고정 열 너비로 펼친 내용이 표를 늘리지 않게 보장; 좁은 화면에서는 표 내부에서만 가로 스크롤. */
     <Table className="min-w-[60rem] table-fixed">
       <TableHeader>
         <TableRow>
@@ -331,10 +331,10 @@ export function FindingsTable({
               {open && (
                 <TableRow className="hover:bg-transparent">
                   {/* whitespace-normal TableCell 기본 nowrap 재정의, 그러지 않으면 펼침 영역 텍스트가
-                      강제 단일 행 처리되어 셀을 그대로 넘침。 */}
+                      강제 단일 행 처리되어 셀을 그대로 넘침. */}
                   <TableCell colSpan={COLUMN_COUNT} className="bg-muted/30 whitespace-normal">
                     <div className="flex flex-col gap-2 px-2 py-1">
-                      {/* 인라인 편집: 이름/분류/심각도, 수정 및 저장 가능(독립 finding 행만)。 */}
+                      {/* 인라인 편집: 이름/분류/심각도, 수정 및 저장 가능(독립 finding 행만). */}
                       {f.finding_id && edit && (
                         <div className="flex flex-wrap items-end gap-3 rounded-md border bg-background px-3 py-2.5">
                           <div className="flex min-w-[12rem] flex-1 flex-col gap-1">
@@ -401,7 +401,7 @@ export function FindingsTable({
                         {f.evidence}
                       </pre>
 
-                      {/* 상세 리포트(Markdown): 펼칠 때 finding_id 기준 지연 로드, 상세 페이지 진입 없이 열람 가능。 */}
+                      {/* 상세 리포트(Markdown): 펼칠 때 finding_id 기준 지연 로드, 상세 페이지 진입 없이 열람 가능. */}
                       {f.finding_id && (
                         <div className="flex flex-col gap-1.5">
                           <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
@@ -429,7 +429,7 @@ export function FindingsTable({
                             return (
                               // break-words 단락/목록으로 상속되며, pre는 별도 추가
                               // whitespace-pre-wrap 코드 블록도 줄바꿈되게 함——그렇지 않으면 긴 코드 줄/긴 URL
-                              // colSpan 셀을 넓혀 표 전체에 가로 스크롤바가 생기게 함。
+                              // colSpan 셀을 넓혀 표 전체에 가로 스크롤바가 생기게 함.
                               <div className="min-w-0 break-words rounded-md border bg-background px-3 py-2 [&_pre]:whitespace-pre-wrap">
                                 <Markdown text={rep.text} />
                               </div>

@@ -71,7 +71,7 @@ func New(as *db.AssetStore, proxy func() string, workers int) *Engine {
 		Timeout:       4 * time.Second,
 	})
 	if err != nil {
-		log.Printf("[enrich] dnsx 초기화 실패, DNS 해석 비활성화：%v", err)
+		log.Printf("[enrich] dnsx 초기화 실패, DNS 해석 비활성화:%v", err)
 		resolv = nil
 	}
 	e := &Engine{

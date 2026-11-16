@@ -239,12 +239,12 @@ function fmtDateTime(unix?: number): string {
 const STATUS_OPTIONS: readonly TaskStatus[] = ["created", "queued", "running", "paused", "done", "failed", "timeout"];
 
 // Select 빈 문자열 value를 허용하지 않으므로 '미분류'는 필터, 신규 폼, 일괄 이동에서
-// 이 센티넬 값을 통일하여 사용하고, 커밋 시 백엔드 값으로 변환 null。
+// 이 센티넬 값을 통일하여 사용하고, 커밋 시 백엔드 값으로 변환 null.
 const UNCATEGORIZED_VALUE = "uncategorized";
 
 // 일시정지 가능 = 비종료 상태이며 일시정지되지 않음, 백엔드 applyTaskControlWithCause 의 게이트와 일치
 // (done/failed/timeout 종료 상태로);paused 해야 진행 가능. 인라인 버튼과 일괄 제어가 이 판단을 공유,
-// 양쪽에서 하나는 클릭 가능하고 다른 하나는 불가능한 불일치가 생기지 않음。
+// 양쪽에서 하나는 클릭 가능하고 다른 하나는 불가능한 불일치가 생기지 않음.
 const PAUSABLE_STATUSES = new Set<TaskStatus>(["created", "queued", "running"]);
 const ARCHIVABLE_STATUSES = new Set<TaskStatus>(["paused", "done", "failed", "timeout"]);
 
@@ -403,7 +403,7 @@ export default function TasksPage() {
     [ordered, page, pageSize],
   );
 
-  // 다중 선택 삭제: 선택은 페이지 전환/필터를 넘어 유지되며, 작업이 실제로 사라질 때(삭제되거나 백엔드가 더 이상 반환하지 않을 때)만 정리。
+  // 다중 선택 삭제: 선택은 페이지 전환/필터를 넘어 유지되며, 작업이 실제로 사라질 때(삭제되거나 백엔드가 더 이상 반환하지 않을 때)만 정리.
   const [selectedIds, setSelectedIds] = React.useState<Set<string>>(() => new Set());
 
   React.useEffect(() => {
@@ -516,7 +516,7 @@ export default function TasksPage() {
   }, [categories, categoriesLoaded, categoryFilter]);
 
   // 실제 running 태스크가 있을 때만 매초 tick——그 외의 경우 「실행 시간」은 정적 값이며, 공회전하는 tick은 쓸데없이
-  // 전체 테이블 다시 렌더링。
+  // 전체 테이블 다시 렌더링.
   const hasRunning = React.useMemo(() => tasks.some((t) => t.status === "running"), [tasks]);
 
   // tick every second so running tasks' 실행 시간 counts up live.
@@ -547,7 +547,7 @@ export default function TasksPage() {
 
   // controlTask 인라인 일시정지/재개: 일괄은 controlTasksBatch, 단일 행은 단일 태스크 인터페이스를 사용하여 생략
   // 「먼저 체크 후 일괄 클릭」. lastRef 를 비워 다음 폴링이 동일 페이로드라도 그대로 수신하게 함, 아니면 상태
-  // 되쓰기가 중복 제거로 막혀 버튼이 반응 없어 보임。
+  // 되쓰기가 중복 제거로 막혀 버튼이 반응 없어 보임.
   const controlTask = React.useCallback(
     async (id: string, action: "pause" | "resume") => {
       try {
@@ -560,7 +560,7 @@ export default function TasksPage() {
       } catch (e) {
         toast.error(t("toast.controlFailed", { action, msg: (e as Error).message }));
       } finally {
-        // 성공/실패와 무관하게 새로고침: 실패는 대개 상태가 이미 변경된 것, 다시 가져와야 버튼이 올바른 형태로 돌아감。
+        // 성공/실패와 무관하게 새로고침: 실패는 대개 상태가 이미 변경된 것, 다시 가져와야 버튼이 올바른 형태로 돌아감.
         lastRef.current = "";
         load();
       }
@@ -616,7 +616,7 @@ export default function TasksPage() {
   );
 
   // deleteTasks 선택한 작업을 하나씩 삭제: 백엔드에 일괄 API가 없고, 단건 삭제 시 자산/트래픽/파일도 함께 정리됨,
-  // 백엔드를 한 번에 과부하시키지 않도록 직렬 실행;성공한 것은 선택 집합에서 제거하고, 실패한 것은 재시도를 위해 유지。
+  // 백엔드를 한 번에 과부하시키지 않도록 직렬 실행;성공한 것은 선택 집합에서 제거하고, 실패한 것은 재시도를 위해 유지.
   const deleteTasks = React.useCallback(
     async (ids: string[], options: DeleteTaskOptions, onProgress: (done: number) => void) => {
       const total: DeleteCounts = {
@@ -754,7 +754,7 @@ export default function TasksPage() {
     [batchControlling, load, t],
   );
 
-  // 백엔드가 전체 배치 분류 쓰기를 하나의 트랜잭션에 넣으므로, 실패 항목은 체크 후 삭제된 작업뿐임。
+  // 백엔드가 전체 배치 분류 쓰기를 하나의 트랜잭션에 넣으므로, 실패 항목은 체크 후 삭제된 작업뿐임.
   const moveSelectedTasksCategory = React.useCallback(
     async (categoryID?: number) => {
       const ids = [...selectedIds];
@@ -1000,7 +1000,7 @@ export default function TasksPage() {
                       key={task.id}
                       task={task}
                       // running 태스크만 반영 nowSec;나머지 행 전달 0 —— props 불변이면 memo 가 매초를 막아줌 tick
-                      // 로 인한 전체 테이블 재렌더링, 실행 중인 그 몇 행만 시간 경과 처리。
+                      // 로 인한 전체 테이블 재렌더링, 실행 중인 그 몇 행만 시간 경과 처리.
                       nowSec={task.status === "running" ? nowSec : 0}
                       onDelete={deleteTask}
                       onControl={controlTask}
@@ -1446,7 +1446,7 @@ function TaskPinAction({ task, onTogglePinned }: { task: Task; onTogglePinned: (
   );
 }
 
-// 3상태 아이콘을 중첩 삼항이 아니라 분리해서 작성: 저장소 Biome 기준선에서 금지 noNestedTernary。
+// 3상태 아이콘을 중첩 삼항이 아니라 분리해서 작성: 저장소 Biome 기준선에서 금지 noNestedTernary.
 function taskControlIcon(pending: boolean, action: "pause" | "resume" | null) {
   if (pending) return <Loader2Icon className="animate-spin" />;
   if (action === "resume") return <PlayIcon />;
@@ -1454,7 +1454,7 @@ function taskControlIcon(pending: boolean, action: "pause" | "resume" | null) {
 }
 
 // TaskControlButton 인라인 일시정지/재개 스위치. 종료 상태 태스크는 숨김이 아니라 disabled로 렌더링,
-// 이렇게 하면 각 행의 작업 열 너비가 일치하여 버튼 위치가 상태에 따라 흔들리지 않음。
+// 이렇게 하면 각 행의 작업 열 너비가 일치하여 버튼 위치가 상태에 따라 흔들리지 않음.
 function TaskControlButton({
   task,
   onControl,
@@ -2463,7 +2463,7 @@ function SourceTaskPicker({
 
 // CategoryPicker 새 작업 생성의 단일 선택 분류 선택기: 기존 분류 검색 가능; DB 에 없는 이름 입력 후
 // 엔터(또는 드롭다운의 「생성」 클릭)로 즉시 분류를 새로 만들어 선택, 선택 항목은 제거 가능한 tag 로 표시. 분류는
-// 전역 리소스, 여기서 즉시 생성하는 것은 '분류 관리'에서 수동 생성과 동일. 분류 하나만 허용。
+// 전역 리소스, 여기서 즉시 생성하는 것은 '분류 관리'에서 수동 생성과 동일. 분류 하나만 허용.
 function CategoryPicker({
   categories,
   value,
@@ -2481,7 +2481,7 @@ function CategoryPicker({
   const [inputValue, setInputValue] = React.useState("");
   const [creating, setCreating] = React.useState(false);
   // 새로 만든 분류는 부모 계층이 다시 가져와야 categories에 반영되므로, 우선 로컬에 하나 보관하여 선택된 chip과
-  // 이 구간 동안 드롭다운은 '알 수 없는 분류'로 표시」。
+  // 이 구간 동안 드롭다운은 '알 수 없는 분류'로 표시」.
   const [localExtra, setLocalExtra] = React.useState<TaskCategory[]>([]);
 
   const allCategories = React.useMemo(() => {
@@ -2497,14 +2497,14 @@ function CategoryPicker({
 
   const trimmed = inputValue.trim();
   const lower = trimmed.toLowerCase();
-  // base-ui의 기본 부분 문자열 필터와 일치시켜 「관련 분류가 있는지」 판단에 사용」。
+  // base-ui의 기본 부분 문자열 필터와 일치시켜 「관련 분류가 있는지」 판단에 사용」.
   const matchCount = trimmed
     ? allCategories.filter((c) => c.name.toLowerCase().includes(lower)).length
     : allCategories.length;
 
   const createAndSelect = async () => {
     if (!trimmed || creating) return;
-    // 정확히 같은 이름이 이미 있으면 바로 선택, 중복 생성 안 함。
+    // 정확히 같은 이름이 이미 있으면 바로 선택, 중복 생성 안 함.
     const existing = allCategories.find((c) => c.name.toLowerCase() === lower);
     if (existing) {
       onValueChange(existing.id);
@@ -2533,7 +2533,7 @@ function CategoryPicker({
       multiple
       value={selectedIDs}
       onValueChange={(next: string[]) => {
-        // 단일 선택: 가장 최근 선택된 하나를 취함; chip 제거(비우기) 시 미분류로 복귀。
+        // 단일 선택: 가장 최근 선택된 하나를 취함; chip 제거(비우기) 시 미분류로 복귀.
         const last = next[next.length - 1];
         onValueChange(last ? Number(last) : undefined);
         setInputValue("");
@@ -2551,7 +2551,7 @@ function CategoryPicker({
           id="task-category"
           placeholder={selectedIDs.length ? "" : t("categoryPicker.placeholder")}
           onKeyDown={(e) => {
-            // 완전 무일치 시 엔터 = 생성; 일치 항목이 있으면 base-ui 의 「엔터로 강조 항목 선택」 유지」。
+            // 완전 무일치 시 엔터 = 생성; 일치 항목이 있으면 base-ui 의 「엔터로 강조 항목 선택」 유지」.
             if (e.key === "Enter" && matchCount === 0 && trimmed) {
               e.preventDefault();
               void createAndSelect();
@@ -3159,7 +3159,7 @@ function CreateTaskSheet({
   const [seedFirstIntent, setSeedFirstIntent] = React.useState(false); // 생성 시 시드 의도를 전달하여 worker가 첫 라운드 planner를 기다리지 않고 바로 실행;기본 꺼짐, 표준 '먼저 계획 후 실행'으로 진행
   const [coverageEnabled, setCoverageEnabled] = React.useState(true); // 자산 커버리지 기능;기본값 켜짐. 끄기=커버리지 계산/표시 안 함, 범위 누적 안 함, 범위류 도구 숨김(company 연관은 영향 없음)
   const [interceptRules, setInterceptRules] = React.useState<AssetInterceptRuleInput[]>([]); // 작업 단위 자산 차단 규칙(본 작업에만 적용, 전역 테이블에 들어가지 않음)
-  // 방식1 파일 업로드: 작업 생성 전 파일을 임시 저장 drafts/<draftId>/uploads/,절대 경로를 받아와 설명에 추가。
+  // 방식1 파일 업로드: 작업 생성 전 파일을 임시 저장 drafts/<draftId>/uploads/,절대 경로를 받아와 설명에 추가.
   const [uploading, setUploading] = React.useState(false);
   const [uploadCount, setUploadCount] = React.useState(0);
   const draftIdRef = React.useRef<string>("");
@@ -3182,7 +3182,7 @@ function CreateTaskSheet({
   // absolute paths to the description; the task's agents open them by path via Read/Bash.
   async function pickFiles(files: FileList | null) {
     if (!files || files.length === 0) return;
-    // crypto.randomUUID 보안 컨텍스트에서만 사용 가능(https/localhost);IP+http로 접근 시 다운그레이드。
+    // crypto.randomUUID 보안 컨텍스트에서만 사용 가능(https/localhost);IP+http로 접근 시 다운그레이드.
     if (!draftIdRef.current) {
       draftIdRef.current =
         globalThis.crypto?.randomUUID?.() ?? `d${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
@@ -3261,8 +3261,8 @@ function CreateTaskSheet({
           <PlusIcon /> {t("create.newTask")}
         </Button>
       </SheetTrigger>
-      {/* 45vw 넓은 우측 드로어: 전체 화면 높이로 스크롤 가능, 긴 폼이 더 이상 팝업 높이 제한을 받지 않음. 좁은 화면에서는 전체 너비로 폴백。
-            콘텐츠는 flex 열: 헤더/푸터 고정, 중간 필드 영역은 flex-1로 독립 스크롤。 */}
+      {/* 45vw 넓은 우측 드로어: 전체 화면 높이로 스크롤 가능, 긴 폼이 더 이상 팝업 높이 제한을 받지 않음. 좁은 화면에서는 전체 너비로 폴백.
+            콘텐츠는 flex 열: 헤더/푸터 고정, 중간 필드 영역은 flex-1로 독립 스크롤. */}
       <SheetContent
         ref={sheetContentRef}
         side="right"
@@ -3320,7 +3320,7 @@ function CreateTaskSheet({
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
               />
-              {/* 파일 업로드(다중 선택 가능): drafts/ 에 임시 저장하고, 절대 경로를 위 설명에 추가하며, worker 가 이를 근거로 Read/Bash 로 엶。 */}
+              {/* 파일 업로드(다중 선택 가능): drafts/ 에 임시 저장하고, 절대 경로를 위 설명에 추가하며, worker 가 이를 근거로 Read/Bash 로 엶. */}
               <div className="flex flex-wrap items-center gap-2">
                 <input
                   ref={fileInputRef}
@@ -3391,7 +3391,7 @@ function CreateTaskSheet({
               <FieldDescription>{t("create.llmHint")}</FieldDescription>
             </Field>
 
-            {/* 고급 파라미터 기본 접힘: 타임아웃/하트비트/첫 의도, 펼칠 때만 공간 차지, 자주 쓰는 경로는 깔끔하게 유지。 */}
+            {/* 고급 파라미터 기본 접힘: 타임아웃/하트비트/첫 의도, 펼칠 때만 공간 차지, 자주 쓰는 경로는 깔끔하게 유지. */}
             <Collapsible>
               <CollapsibleTrigger className="group flex w-full items-center gap-2 border-t pt-4 text-sm font-medium">
                 <ChevronRightIcon className="text-muted-foreground size-4 transition-transform group-data-[state=open]:rotate-90" />

@@ -1,6 +1,6 @@
-// Mock 라우트: (method, path) 를 lib/mock/data 의 정적 데이터에 매핑。
-// 미적중 시 일괄 안전 기본값 반환（[] / {} / {ok:true}），어떤 페이지도 크래시하지 않도록 보장。
-// 다음에서만 NEXT_PUBLIC_MOCK=1 시 api.ts의 http() 숏서킷을 통해 여기로 진입。
+// Mock 라우트: (method, path) 를 lib/mock/data 의 정적 데이터에 매핑.
+// 미적중 시 일괄 안전 기본값 반환([] / {} / {ok:true}), 어떤 페이지도 크래시하지 않도록 보장.
+// 다음에서만 NEXT_PUBLIC_MOCK=1 시 api.ts의 http() 숏서킷을 통해 여기로 진입.
 
 import {
   classifyCompanyScopeLine,
@@ -53,9 +53,9 @@ const mockRetests: FindingRetest[] = [];
 const mockRetestMessages: Record<number, Activity[]> = {};
 
 // ── 연관 트래픽 증거(finding traffic) ─────────────────────────────────────────────
-// 백엔드가 요청/응답 스냅샷을 evidence 테이블에 별도 저장, 프런트 상세 페이지는 FindingTrafficPanel로 표시。
+// 백엔드가 요청/응답 스냅샷을 evidence 테이블에 별도 저장, 프런트 상세 페이지는 FindingTrafficPanel로 표시.
 // demo 에서 일부 취약점에 바인딩을 사전 설정, 스냅샷은 mock 캡처를 직접 참조(data.traffic.exchanges),
-// 나머지 취약점은 빈 바인딩 반환. 이 라우트가 없으면 상세 페이지가 빈 객체를 읽어 bindings.length 접근 시 페이지 전체가 깨짐。
+// 나머지 취약점은 빈 바인딩 반환. 이 라우트가 없으면 상세 페이지가 빈 객체를 읽어 bindings.length 접근 시 페이지 전체가 깨짐.
 const mockExchangeById = new Map((D.traffic.exchanges ?? []).map((exchange) => [exchange.id, exchange]));
 
 interface MockBindingSeed {
@@ -65,7 +65,7 @@ interface MockBindingSeed {
 }
 
 // 각 취약점에 사전 설정된 트래픽 증거(finding id → 바인딩된 패킷 캡처). 취약점 의미에 대응하는 요청 선택,
-// demo 상세 페이지의 '연관 트래픽' 블록이 실제처럼 보이게 함。
+// demo 상세 페이지의 '연관 트래픽' 블록이 실제처럼 보이게 함.
 const mockFindingTrafficSeeds: Record<string, MockBindingSeed[]> = {
   "f-1": [{ traffic_id: "x-2", role: "proof", note: "q 파라미터 인젝션 payload 로 응답에 MSSQL 오류가 에코됐다." }],
   "f-2": [
@@ -89,7 +89,7 @@ const mockFindingTrafficSeeds: Record<string, MockBindingSeed[]> = {
   ],
 };
 
-// demo 고정 메시지 본문 사용, 상세 페이지 Request/Response 공백 방지。
+// demo 고정 메시지 본문 사용, 상세 페이지 Request/Response 공백 방지.
 const mockEvidenceBodies: Record<string, { req: string; resp: string }> = {
   "x-2": {
     req: "q=1' AND 1=CONVERT(int,@@version)--",
@@ -110,7 +110,7 @@ const mockEvidenceBodies: Record<string, { req: string; resp: string }> = {
   "x-19": { req: "[psexec] acme/svc_deploy@10.10.10.10", resp: "[*] Got SYSTEM on DC01" },
 };
 
-// 런타임 상태:finding id → 바인딩 목록(추가/삭제/수정/정렬 가능, demo 메모리 상태). 최초 접근 시 시드로 초기화。
+// 런타임 상태:finding id → 바인딩 목록(추가/삭제/수정/정렬 가능, demo 메모리 상태). 최초 접근 시 시드로 초기화.
 const mockFindingTraffic: Record<string, FindingTrafficBinding[]> = {};
 const mockFindingTrafficVersion: Record<string, number> = {};
 let mockBindingSeq = 900;
@@ -122,7 +122,7 @@ function mockBuildSnapshot(trafficId: string): TrafficEvidenceSnapshot {
   try {
     if (exchange) pathAndQuery = new URL(exchange.url).pathname + new URL(exchange.url).search;
   } catch {
-    // 최후 수단으로 루트 경로 사용。
+    // 최후 수단으로 루트 경로 사용.
   }
   const body = mockEvidenceBodies[trafficId];
   return {
@@ -164,7 +164,7 @@ function mockTrafficSummary(findingID: string): FindingTraffic {
   const bindings = mockTrafficBindings(findingID).map((binding, index) => ({
     ...binding,
     position: index,
-    // 목록/요약 API 는 패킷 헤더를 제거, 백엔드 trafficSummary 와 일치。
+    // 목록/요약 API 는 패킷 헤더를 제거, 백엔드 trafficSummary 와 일치.
     snapshot: { ...binding.snapshot, req_head: "", resp_head: "" },
   }));
   const version = mockFindingTrafficVersion[findingID] ?? 1;

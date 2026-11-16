@@ -1,5 +1,5 @@
-// Package db is the PostgreSQL data source for ARTEX (구 graph 단일 파일 대체 SQLite)。
-// 연결을 열고 schema 를 적용하며 내장 agent 와 변수 목록을 시드。
+// Package db is the PostgreSQL data source for ARTEX (구 graph 단일 파일 대체 SQLite).
+// 연결을 열고 schema 를 적용하며 내장 agent 와 변수 목록을 시드.
 package db
 
 import (
@@ -162,22 +162,22 @@ type builtinAgent struct {
 	key, name, role, desc string
 	vars                  []promptVar
 	interactiveShell      bool // 행 생성 시의 기본 인터랙티브 shell 스위치; ON CONFLICT는 사용자의 이후 수동 전환을 덮지 않음
-	runSeconds            *int // 행 생성 시 단일 run의 벽시계 상한(초)；nil=시드 기본값 사용(1200)，0=시간 제한 없음
+	runSeconds            *int // 행 생성 시 단일 run의 벽시계 상한(초); nil=시드 기본값 사용(1200), 0=시간 제한 없음
 }
 
 type promptVar struct{ name, desc, example, source string }
 
-// intp v의 포인터를 반환하여 builtinAgent 선택 필드(예: runSeconds)에 명시적으로 값을 부여。
+// intp v의 포인터를 반환하여 builtinAgent 선택 필드(예: runSeconds)에 명시적으로 값을 부여.
 func intp(v int) *int { return &v }
 
-// builtinAgents mirrors docs §5(a). 내장 도구는 DB에 넣지 않음; 여기선 agent + 변수 디렉터리만 seed。
+// builtinAgents mirrors docs §5(a). 내장 도구는 DB에 넣지 않음; 여기선 agent + 변수 디렉터리만 seed.
 // 주: planner/worker/mainagent/auto 의 인터랙티브 shell 은 기본적으로 아래에서 interactive_shell_default_v1
-// 블록을 일괄 true 로 설정(이후 toggle 존중); 여기의 interactiveShell 은 「행 생성 시 기본 켬」이 필요한 신규에만 제공 agent。
+// 블록을 일괄 true 로 설정(이후 toggle 존중); 여기의 interactiveShell 은 「행 생성 시 기본 켬」이 필요한 신규에만 제공 agent.
 var builtinAgents = []builtinAgent{
 	{"goals", "목표 분해", "goals", "침투 작업 목표를 여러 개의 독립적이고 검증 가능한 하위 목표로 분해한다.", []promptVar{
 		{"EngagementDescription", "작업 설명(테스트 대상/배경)", "example.com 사이트 테스트", "exploration"},
 		// Now 전역 runtime 변수임(server.globalPromptVars 참조), 더 이상 각 agent 디렉터리 안에 있지 않음
-		// 중복 정의, 그렇지 않으면 withGlobalVars 추가 시 전역 항목과 이름 충돌。
+		// 중복 정의, 그렇지 않으면 withGlobalVars 추가 시 전역 항목과 이름 충돌.
 	}, false, nil},
 	{"planner", "플래닝", "planner", "상황을 읽고 목표를 판정하며, 미커버 신규 방향이 확실히 있을 때만 탐색 의도를 보충한다(작업마다 플래닝 루프 하나).", []promptVar{
 		{"Goal", "작업 총목표", "example.com 의 관리자 권한 장악", "exploration"},
@@ -192,9 +192,9 @@ var builtinAgents = []builtinAgent{
 		{"ProxyAddr", "기록 프록시 주소(if 이중 문안 구동용)", "127.0.0.1:8080", "runtime"},
 		{"WorkerName", "worker 자기 식별(선택)", "worker-1", "runtime"},
 	}, false, nil},
-	// Auto:내장 '플랫폼 작업' agent. 침투 오케스트레이션 루프에 참여 안 함, 대화 페이지로 구동, 도구로 플랫폼 조작。
+	// Auto:내장 '플랫폼 작업' agent. 침투 오케스트레이션 루프에 참여 안 함, 대화 페이지로 구동, 도구로 플랫폼 조작.
 	{"auto", "Auto", "assistant", "플랫폼 조작 도우미: 도구로 작업(생성/조회/일시정지/힌트 제공)과 자산을 관리하고, skill·커스텀 도구·MCP 를 생성/수정할 수 있다.", nil, false, nil},
-	// 침투 테스트: 내장 '독립 침투' agent. 대화 페이지로 구동, 혼자 정찰부터 마무리까지 전체 침투 체인 수행, 스스로 계획·실행·검증. 기본으로 인터랙티브 활성화 shell。
+	// 침투 테스트: 내장 '독립 침투' agent. 대화 페이지로 구동, 혼자 정찰부터 마무리까지 전체 침투 체인 수행, 스스로 계획·실행·검증. 기본으로 인터랙티브 활성화 shell.
 	{"pentest", "침투 테스트", "assistant", "독립 침투 agent: 혼자서 정찰→공격면 탐색→심층 익스플로잇→검증→마무리까지 전체 체인을 수행하며, 스스로 계획하고 스스로 실행하고 스스로 적대적으로 검증한다.", nil, true, intp(0)},
 }
 
@@ -224,7 +224,7 @@ ON CONFLICT (agent_id, var_name) DO UPDATE
 	// Drop catalog entries for variables that were renamed, so the white-list no
 	// longer advertises a name templates can't resolve (EngagementTitle→Description).
 	// 'Now' 각 agent 디렉터리에서 전역 runtime 변수로 승격된 후, 구 DB 의 goals 에 여전히 한 건 잔류 'Now'
-	// 전역 항목과 이름 충돌(프론트엔드 변수 목록 key 중복);함께 비움。
+	// 전역 항목과 이름 충돌(프론트엔드 변수 목록 key 중복);함께 비움.
 	if _, err := d.Exec(`DELETE FROM agent_prompt_vars WHERE var_name IN ('EngagementTitle', 'CoverageGaps', 'Now')`); err != nil {
 		return fmt.Errorf("cleanup renamed vars: %w", err)
 	}
@@ -466,8 +466,8 @@ func (d *DB) seedDefaultInterceptRules() error {
 			priority: 90,
 		},
 		// ── HTTP 파괴적 요청 (priority 80) ──────────────────────────────────
-		// Agent DELETE 요청을 보내는 세 가지 흔한 방식：
-		//   1. curl -X DELETE / --request DELETE（Bash 도구로 직접 실행하거나 스크립트에 기록）
+		// Agent DELETE 요청을 보내는 세 가지 흔한 방식:
+		//   1. curl -X DELETE / --request DELETE(Bash 도구로 직접 실행하거나 스크립트에 기록)
 		//   2. Python HTTP 클라이언트 .delete() 메서드
 		//   3. JS/범용 스크립트의 method: 'DELETE' / method="DELETE"
 		{

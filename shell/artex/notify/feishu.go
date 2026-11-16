@@ -12,23 +12,23 @@ import (
 	"time"
 )
 
-// feishuChannel 페이슈(Lark 포함) 커스텀 봇 구현, 인터랙티브 카드 사용。
+// feishuChannel 페이슈(Lark 포함) 커스텀 봇 구현, 인터랙티브 카드 사용.
 //
-// 플랫폼 특성：
-//   - 서명 알고리즘은 딩톡과**다름**，그리고 틀리기 매우 쉬움, feishuSign 주석 참조。
-//   - DingTalk과 마찬가지로 업무 오류를 HTTP 200의 body 안에 넣음（code != 0）。
-//   - 카드 header는 컬러 템플릿 지원, 등급 매핑으로 배색하여 메시지 목록에서 심각도를 한눈에 파악。
+// 플랫폼 특성:
+//   - 서명 알고리즘은 딩톡과**다름**, 그리고 틀리기 매우 쉬움, feishuSign 주석 참조.
+//   - DingTalk과 마찬가지로 업무 오류를 HTTP 200의 body 안에 넣음(code != 0).
+//   - 카드 header는 컬러 템플릿 지원, 등급 매핑으로 배색하여 메시지 목록에서 심각도를 한눈에 파악.
 type feishuChannel struct{}
 
 func (feishuChannel) Kind() string { return KindFeishu }
 
-// Feishu 커스텀 봇은 약 초당 5회, 분당 100회에 해당。
+// Feishu 커스텀 봇은 약 초당 5회, 분당 100회에 해당.
 func (feishuChannel) DefaultRatePerMin() int { return 100 }
 
-// Webhook 주소 마지막 구간이 봇 고유 식별자이며 자격증명에 속함。
+// Webhook 주소 마지막 구간이 봇 고유 식별자이며 자격증명에 속함.
 func (feishuChannel) SecretKeys() []string { return []string{"webhook", "secret"} }
 
-// 마찬가지: Webhook 주소 변경 시 새 주소에 대해 서명 키를 다시 표명해야 함。
+// 마찬가지: Webhook 주소 변경 시 새 주소에 대해 서명 키를 다시 표명해야 함.
 func (feishuChannel) DestinationKeys() []string { return []string{"webhook"} }
 
 func (feishuChannel) Validate(cfg map[string]any) error {
@@ -51,7 +51,7 @@ func (c feishuChannel) Send(ctx context.Context, cfg map[string]any, m Message) 
 		"msg_type": "interactive",
 		"card":     card,
 	}
-	// 서명 파라미터는 메시지와 동일 계층, secret 이 설정된 경우에만 나타남。
+	// 서명 파라미터는 메시지와 동일 계층, secret 이 설정된 경우에만 나타남.
 	if secret := cfgString(cfg, "secret"); secret != "" {
 		ts := strconv.FormatInt(time.Now().Unix(), 10)
 		payload["timestamp"] = ts
@@ -64,7 +64,7 @@ func (c feishuChannel) Send(ctx context.Context, cfg map[string]any, m Message) 
 	var res struct {
 		Code int    `json:"code"`
 		Msg  string `json:"msg"`
-		// 일부 버전의 Feishu hook 은 이 필드명 세트를 사용, 함께 호환。
+		// 일부 버전의 Feishu hook 은 이 필드명 세트를 사용, 함께 호환.
 		StatusCode    int    `json:"StatusCode"`
 		StatusMessage string `json:"StatusMessage"`
 	}
@@ -80,23 +80,23 @@ func (c feishuChannel) Send(ctx context.Context, cfg map[string]any, m Message) 
 	return kept, nil
 }
 
-// feishuSign Feishu 공식 규칙으로 서명 계산。
+// feishuSign Feishu 공식 규칙으로 서명 계산.
 //
 // 여기는 특히 함정에 빠지기 쉬움: 공식 예시는
 //
 //	hmac.new(string_to_sign.encode(), digestmod=sha256)
 //
-// 즉 **key = timestamp + "\n" + secret，message 비어 있음**，직관적인 ~이 아니라
-// 「key=secret, message=stringToSign」——그것이 바로 딩톡의 알고리즘. 양쪽 알고리즘이 정확히 반대임，
-// 다른 서비스의 구현을 따라 작성하면 반드시 서명 검증에 실패함(에러 19021）。
+// 즉 **key = timestamp + "\n" + secret, message 비어 있음**, 직관적인 ~이 아니라
+// 「key=secret, message=stringToSign」——그것이 바로 딩톡의 알고리즘. 양쪽 알고리즘이 정확히 반대임,
+// 다른 서비스의 구현을 따라 작성하면 반드시 서명 검증에 실패함(에러 19021).
 func feishuSign(timestamp, secret string) string {
 	stringToSign := timestamp + "\n" + secret
 	mac := hmac.New(sha256.New, []byte(stringToSign))
 	return base64.StdEncoding.EncodeToString(mac.Sum(nil))
 }
 
-// feishuSeverityTemplate 취약점 등급을 카드 header 색상 템플릿에 매핑。
-// 알 수 없는 레벨은 grey——blue를 쓰지 않음, low와 혼동 방지。
+// feishuSeverityTemplate 취약점 등급을 카드 header 색상 템플릿에 매핑.
+// 알 수 없는 레벨은 grey——blue를 쓰지 않음, low와 혼동 방지.
 func feishuSeverityTemplate(severity string) string {
 	switch severity {
 	case "critical":
@@ -112,18 +112,18 @@ func feishuSeverityTemplate(severity string) string {
 	}
 }
 
-// feishuMaxCardBytes 카드 내용의 보수적 상한. Feishu는 카드에 용량 제한이 있어 초과하면 전체가 거부됨；
-// 공식 상한보다 명확히 낮은 값을 취함, JSON 래핑 오버헤드도 포함。
+// feishuMaxCardBytes 카드 내용의 보수적 상한. Feishu는 카드에 용량 제한이 있어 초과하면 전체가 거부됨;
+// 공식 상한보다 명확히 낮은 값을 취함, JSON 래핑 오버헤드도 포함.
 const feishuMaxCardBytes = 24000
 
-// feishuCard 인터랙티브 카드를 구성하여 카드와 ~를 반환**실제로 기록된 항목 수**。
-// kept 용도는 markdownBody와 동일: 실제로 카드에 들어간 항목만 전달됨으로 표시해야 함。
+// feishuCard 인터랙티브 카드를 구성하여 카드와 ~를 반환**실제로 기록된 항목 수**.
+// kept 용도는 markdownBody와 동일: 실제로 카드에 들어간 항목만 전달됨으로 표시해야 함.
 func feishuCard(m Message) (map[string]any, int) {
 	elements := []any{}
 	kept := 0
 	if m.Batch {
-		// 먼저 전체를 묶은 후 헤더를 붙임: 헤더에는 「나머지 N 개는 다음 메시지에서 이어짐」을 기록」，
-		// N 실제로 담긴 건수에서 와야 함。
+		// 먼저 전체를 묶은 후 헤더를 붙임: 헤더에는 「나머지 N 개는 다음 메시지에서 이어짐」을 기록」,
+		// N 실제로 담긴 건수에서 와야 함.
 		kept = packItemCount(m.Items, feishuMaxCardBytes, markdownReservedBytes, "", byteSize, func(it Item, idx int) string {
 			return feishuBatchLine(it, idx+1)
 		})
@@ -171,11 +171,11 @@ func feishuButton(label, url string) map[string]any {
 	}
 }
 
-// feishuItemLines 단일 취약점의 lark_md 본문 렌더링。
+// feishuItemLines 단일 취약점의 lark_md 본문 렌더링.
 //
 // lark_md markdown과 동족인 텍스트 포맷, 마찬가지로 링크와 강조를 파싱하므로 외부에서 온
-// 의 필드는 모두 markdownText를 거침(한 줄화 + 이스케이프）——그렇지 않으면 취약점 제목 하나만으로도 다음에서
-// Feishu에서 클릭 가능한 외부 링크로 변환됨。
+// 의 필드는 모두 markdownText를 거침(한 줄화 + 이스케이프)——그렇지 않으면 취약점 제목 하나만으로도 다음에서
+// Feishu에서 클릭 가능한 외부 링크로 변환됨.
 func feishuItemLines(it Item) string {
 	out := fmt.Sprintf("**%s · %s**", SeverityLabel(it.Severity), markdownText(it.Title(), 0))
 	if it.IsStatusChange() {
@@ -196,7 +196,7 @@ func feishuItemLines(it Item) string {
 	return out
 }
 
-// feishuBatchLine 요약 카드의 한 항목 렌더링。
+// feishuBatchLine 요약 카드의 한 항목 렌더링.
 func feishuBatchLine(it Item, index int) string {
 	line := fmt.Sprintf("**%d. %s · %s**", index, SeverityLabel(it.Severity), markdownText(it.Title(), 0))
 	if a := assetLine(it.Assets, maxAssetsShown); a != "" {

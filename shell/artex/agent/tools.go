@@ -38,7 +38,7 @@ func compactIntents(ns []*db.Node, parentsOf, yieldsOf map[int64][]int64) []map[
 			m["asset_ids"] = []any{tg}
 		}
 		if ps := parentsOf[n.ID]; len(ps) > 0 {
-			m["parents"] = ps // 상류: 이 의도가 어느 노드에서 파생되었는지(여러 사실이 공동으로 하나의 의도를 낳을 수 있음）
+			m["parents"] = ps // 상류: 이 의도가 어느 노드에서 파생되었는지(여러 사실이 공동으로 하나의 의도를 낳을 수 있음)
 		}
 		if ys := yieldsOf[n.ID]; len(ys) > 0 {
 			m["yields"] = ys // 하류: 본 의도가 어떤 사실/발견을 생성했는가
@@ -94,14 +94,14 @@ type ToolSet struct {
 	// can't, because the planner's terminal gate swallows wakes. Wired ONLY for the
 	// main agent (human steering); nil for the goals decomposer and workers.
 	resumeTask func()
-	// notifyGoal, if set, wakes the planner AND records ONE "사용자가 목표 N 개를 추가함：…" trigger
+	// notifyGoal, if set, wakes the planner AND records ONE "사용자가 목표 N 개를 추가함:…" trigger
 	// for a whole set_goals call (batch-aware — one call, one trigger, not one per goal)
 	// so the next round spells out the added goals (instead of the planner having to
 	// spot new open goals in the overview). Wired ONLY for the main agent; nil for the
 	// goals decomposer (round-0 has no running planner to inform) and workers → those
 	// fall back to the bare notify.
 	notifyGoal func(texts []string)
-	// notifyHint, if set, wakes the planner AND records ONE "사용자가 전략 힌트 N건 추가함：…"
+	// notifyHint, if set, wakes the planner AND records ONE "사용자가 전략 힌트 N건 추가함:…"
 	// trigger for a whole add_hint call (batch-aware — one call, one trigger) so the next
 	// round is told the round was fired by a new hint and spells the hint out, instead of
 	// the planner having to spot it folded into the graph overview. Wired for the main
@@ -463,7 +463,7 @@ func (t *ToolSet) graphOverviewData() map[string]any {
 		gsum = append(gsum, map[string]any{"id": g.ID, "state": g.State, "text": p["text"]})
 	}
 	out["goals"] = gsum
-	// hints: 사람/메인 agent가 add_hint로 그래프에 건 전략 힌트；folded in so the
+	// hints: 사람/메인 agent가 add_hint로 그래프에 건 전략 힌트; folded in so the
 	// planner reads them every round when generating intents (그렇지 않으면 쓰기만 하고 읽지 않음).
 	hints, _ := t.ts.ListByKind(db.KindHint, 50)
 	hsum := make([]map[string]any, 0, len(hints))
@@ -526,13 +526,13 @@ func (t *ToolSet) graphOverviewData() map[string]any {
 		}
 	}
 	out["running_intents"] = compactIntents(running, parentsOf, yieldsOf)
-	// done_intents_total：종료된 의도(done/blocked/exhausted) 총수, ~와 recent_done_intents
-	// 병렬 명명——후자는 그것의 최신 윈도우 절단 뷰일 뿐. 두 키를 나란히 두면 자기 설명적："보이는 것은 N/전체 수"，
-	// planner가 중복 제거 시 다음을 처리하지 않도록"표시되지 않음"...로 간주"파견한 적 없음"，프롬프트에서 따로 설명할 필요 없음。
+	// done_intents_total: 종료된 의도(done/blocked/exhausted) 총수, ~와 recent_done_intents
+	// 병렬 명명——후자는 그것의 최신 윈도우 절단 뷰일 뿐. 두 키를 나란히 두면 자기 설명적:"보이는 것은 N/전체 수",
+	// planner가 중복 제거 시 다음을 처리하지 않도록"표시되지 않음"...로 간주"파견한 적 없음", 프롬프트에서 따로 설명할 필요 없음.
 	if dt, err := t.ts.CountFinishedIntents(); err == nil {
 		out["done_intents_total"] = dt
 	}
-	// frontier_open：오픈 의도 실제 총수(open_intents 는 그중 우선순위 최상위 N건을 자른 뷰일 뿐）。
+	// frontier_open: 오픈 의도 실제 총수(open_intents 는 그중 우선순위 최상위 N건을 자른 뷰일 뿐).
 	if fo, err := t.ts.CountOpenIntents(); err == nil {
 		out["frontier_open"] = fo
 	} else {
@@ -544,12 +544,12 @@ func (t *ToolSet) graphOverviewData() map[string]any {
 	// via node_detail(id).
 	vulnNodes, _ := t.ts.ListByKind(db.KindFinding, 1000)
 	factNodes, _ := t.ts.ListByKind(db.KindFact, 1000) // newest first
-	out["findings_total"] = len(vulnNodes)             // 확인된 취약점 총수(목표 판정이 이를 봄); 상세는 finding_list 참조(최신 윈도우）
-	out["facts"] = len(factNodes)                      // 탐색 사실/결론 수(부정 결론 포함）
-	// findings 태스크에서 가장 가치 높은 산출물 → 개요에 최신 한 윈도우 포함（≤10 건, vulnNodes는 id 내림차순으로 즉 최신이 앞에 옴），
-	// planner 가 라운드마다 목표를 판단할 때 최근 확인된 취약점을 한눈에 보게 함; 전량/더 이전 것은 list_findings 로 취득。
-	// 건별로 ~만 남김 {id, summary, from_intent?}：from_intent 본 취약점을 생성한 의도。
-	// evidence/assets/vulnclass/severity/state 등은 여전히 list_findings / node_detail(id)로 가져올 수 있음。
+	out["findings_total"] = len(vulnNodes)             // 확인된 취약점 총수(목표 판정이 이를 봄); 상세는 finding_list 참조(최신 윈도우)
+	out["facts"] = len(factNodes)                      // 탐색 사실/결론 수(부정 결론 포함)
+	// findings 태스크에서 가장 가치 높은 산출물 → 개요에 최신 한 윈도우 포함(≤10 건, vulnNodes는 id 내림차순으로 즉 최신이 앞에 옴),
+	// planner 가 라운드마다 목표를 판단할 때 최근 확인된 취약점을 한눈에 보게 함; 전량/더 이전 것은 list_findings 로 취득.
+	// 건별로 ~만 남김 {id, summary, from_intent?}: from_intent 본 취약점을 생성한 의도.
+	// evidence/assets/vulnclass/severity/state 등은 여전히 list_findings / node_detail(id)로 가져올 수 있음.
 	const findingListCap = 10
 	findingList := make([]map[string]any, 0, findingListCap)
 	for _, n := range vulnNodes {
@@ -565,9 +565,9 @@ func (t *ToolSet) graphOverviewData() map[string]any {
 		findingList = append(findingList, m)
 	}
 	out["finding_list"] = findingList
-	// recent_facts：접히지 않은 사실 중 최신 한 창（≤N，factNodes id 내림차순, 즉 최신이 앞에 옴). 이미 접혀 들어감
+	// recent_facts: 접히지 않은 사실 중 최신 한 창(≤N, factNodes id 내림차순, 즉 최신이 앞에 옴). 이미 접혀 들어감
 	// digest 그리고 여전히 콜드(hidden)인 것은 cold_digests로 가며 여기서 중복하지 않음. 각 건은 {id, summary, from_intent?,
-	// confidence?}；evidence 등 상세는 node_detail(id) 사용. 더 이전 것은 list_facts 로 넘김。
+	// confidence?}; evidence 등 상세는 node_detail(id) 사용. 더 이전 것은 list_facts 로 넘김.
 	const recentFactsCap = 20
 	recentFacts := make([]map[string]any, 0, recentFactsCap)
 	for _, n := range factNodes {
@@ -582,7 +582,7 @@ func (t *ToolSet) graphOverviewData() map[string]any {
 			m["from_intent"] = from // 본 사실이 어느 의도에서 생성됐는지
 		}
 		// confidence 개요에 포함: 플래너가 어떤 결론이 단지 inferred인지 한눈에 알게 함(특히 부정적 결론
-		// 확정 사실로 단정하지 말 것); evidence는 길어서 다음에 맡김 node_detail(id)。
+		// 확정 사실로 단정하지 말 것); evidence는 길어서 다음에 맡김 node_detail(id).
 		var fp map[string]any
 		if json.Unmarshal(n.Payload, &fp) == nil {
 			if c, ok := fp["confidence"].(string); ok && c != "" {
@@ -592,15 +592,15 @@ func (t *ToolSet) graphOverviewData() map[string]any {
 		recentFacts = append(recentFacts, m)
 	}
 	out["recent_facts"] = recentFacts
-	// recent_done_intents：접히지 않은 종료된 의도 중 최신 한 창（≤N，recentDone 이미 id 내림차순 정렬됨）。
-	// 더 이전 것은 done_intents_total 카운트를 참조 + node_detail(id)。
+	// recent_done_intents: 접히지 않은 종료된 의도 중 최신 한 창(≤N, recentDone 이미 id 내림차순 정렬됨).
+	// 더 이전 것은 done_intents_total 카운트를 참조 + node_detail(id).
 	const recentDoneCap = 12
 	if len(recentDone) > recentDoneCap {
 		recentDone = recentDone[:recentDoneCap]
 	}
 	out["recent_done_intents"] = compactIntents(recentDone, parentsOf, yieldsOf)
 	// cold-digest §6.1: 콜드 영역 접기의 digest body, 최신 멤버 시간 내림차순으로 앞 N 개 취득; 잘린 것은 더 오래됨 digest
-	// 노출 id 만 제공(여전히 expand_digest 로 펼침 가능), 콜드 영역의 유일한 출구가 무한히 늘어나는 것 방지。
+	// 노출 id 만 제공(여전히 expand_digest 로 펼침 가능), 콜드 영역의 유일한 출구가 무한히 늘어나는 것 방지.
 	const coldDigestsCap = 15
 	if cds, more := coldDigestsRecent(t.ts, coldDigestsCap); len(cds) > 0 {
 		out["cold_digests"] = cds // [{id, body, member_count}] —— 직접 읽기 body (§6.1)
@@ -617,11 +617,11 @@ func (t *ToolSet) graphOverviewData() map[string]any {
 	// summaries in a separate field so their intents never enter this task's
 	// frontier or get mistaken for locally claimable work.
 	out["related_tasks"] = t.relatedTaskOverviews()
-	// coverage：대략적인 자산 테스트 커버리지 참고——범위(task_scope) 내 자산 중 fact가 건드린 것
-	// 비율 + by_type(유형별 총수/테스트됨). 미테스트 자산의 구체 내역은 agent가 필요에 따라 list_untested_assets를 호출하여 직접 판단. 작업 컨텍스트에만 있음。
-	// 자산 커버리지 기능이 꺼졌을 때(coverageDisabled): host_count(대상 호스트 수 인지 정보)만 유지)，
+	// coverage: 대략적인 자산 테스트 커버리지 참고——범위(task_scope) 내 자산 중 fact가 건드린 것
+	// 비율 + by_type(유형별 총수/테스트됨). 미테스트 자산의 구체 내역은 agent가 필요에 따라 list_untested_assets를 호출하여 직접 판단. 작업 컨텍스트에만 있음.
+	// 자산 커버리지 기능이 꺼졌을 때(coverageDisabled): host_count(대상 호스트 수 인지 정보)만 유지),
 	// denominator/tested/pct/by_type/note 등 커버리지 지표를 폐기, 컨텍스트 오염 방지 및 유도 방지
-	// 숨겨진 add_task_scope/list_untested_assets。
+	// 숨겨진 add_task_scope/list_untested_assets.
 	if t.as != nil && t.ts != nil && t.taskID > 0 {
 		{
 			m := map[string]any{}
@@ -641,7 +641,7 @@ func (t *ToolSet) graphOverviewData() map[string]any {
 			}
 			if hosts, err := t.as.HostsByTaskWithSources(t.taskID); err == nil {
 				// 호스트 총수만 제공, host 목록을 graph_overview에 평탄하게 넣지 않음(대규모 작업에서는 매 라운드마다
-				// 모두 반복해서 담는 대량의 문자열로, 계획 결정에 대한 가치는 제한적); 구체적 호스트는 필요에 따라 list_assets로 조회。
+				// 모두 반복해서 담는 대량의 문자열로, 계획 결정에 대한 가치는 제한적); 구체적 호스트는 필요에 따라 list_assets로 조회.
 				m["host_count"] = len(hosts)
 			}
 			if len(m) > 0 {
@@ -1108,7 +1108,7 @@ func (t *ToolSet) nodeDetail() actool.CoreTool {
 				return actool.Errorf(err.Error()), nil
 			}
 			if n == nil {
-				return actool.Errorf(fmt.Sprintf("탐색 노드 %d을 찾을 수 없음. 자산을 조회하려면 list_assets / asset_neighbors 사용(자산과 탐색 노드는 서로 다른 id 공간이며 자산 id는 다음에 전달할 수 없음) node_detail）。", id)), nil
+				return actool.Errorf(fmt.Sprintf("탐색 노드 %d을 찾을 수 없음. 자산을 조회하려면 list_assets / asset_neighbors 사용(자산과 탐색 노드는 서로 다른 id 공간이며 자산 id는 다음에 전달할 수 없음) node_detail).", id)), nil
 			}
 			if err := t.ts.PopulateFindingTrafficIDs([]*db.Node{n}); err != nil {
 				return actool.Errorf(err.Error()), nil
@@ -1119,7 +1119,7 @@ func (t *ToolSet) nodeDetail() actool.CoreTool {
 
 // --- planner write tools ---
 
-// intentItem add_intent 일괄/단일의 탐색 방향 하나。
+// intentItem add_intent 일괄/단일의 탐색 방향 하나.
 type intentItem struct {
 	Summary   string            `json:"summary"`
 	AssetIDs  []json.RawMessage `json:"asset_ids"`
@@ -1127,15 +1127,15 @@ type intentItem struct {
 	Priority  int               `json:"priority"`
 }
 
-// addOneIntent 의도 노드 한 건을 생성하고 상류 혈통에 연결, 반환 id。
+// addOneIntent 의도 노드 한 건을 생성하고 상류 혈통에 연결, 반환 id.
 // 제약: 의도는 확인된 지식에만 앵커 가능——각 parent_id 는 이미 존재하는 fact/finding
-// 노드(다른 의도/목표/힌트에 매달 수 없음). 최상위의 완전히 새 방향은 parent_ids 를 비움, 폴백으로 연결 origin fact。
-// 이렇게"각 의도는 fact 노드에 연결되며, 발견 기반이고 근거 없는 계획이 아님"생성 경로에서 강제됨。
+// 노드(다른 의도/목표/힌트에 매달 수 없음). 최상위의 완전히 새 방향은 parent_ids 를 비움, 폴백으로 연결 origin fact.
+// 이렇게"각 의도는 fact 노드에 연결되며, 발견 기반이고 근거 없는 계획이 아님"생성 경로에서 강제됨.
 func (t *ToolSet) addOneIntent(it intentItem) (int64, error) {
 	if strings.TrimSpace(it.Summary) == "" {
 		return 0, fmt.Errorf("summary 비워둘 수 없음")
 	}
-	// 먼저 앵커 검증(노드 생성 전, 잘못된 앵커가 고아 의도를 남기는 것을 방지）。
+	// 먼저 앵커 검증(노드 생성 전, 잘못된 앵커가 고아 의도를 남기는 것을 방지).
 	parents := pidList(it.ParentIDs)
 	for _, pidv := range parents {
 		n, err := t.ts.GetNodeWithSources(pidv)
@@ -1151,14 +1151,14 @@ func (t *ToolSet) addOneIntent(it intentItem) (int64, error) {
 		priority = 5
 	}
 	anchors := pidList(it.AssetIDs)
-	// 자산 차단: 의도에 묶인 자산이 시스템 자산 차단 규칙에 적중하면 해당 의도 발행 금지。
+	// 자산 차단: 의도에 묶인 자산이 시스템 자산 차단 규칙에 적중하면 해당 의도 발행 금지.
 	if t.as != nil && len(anchors) > 0 {
 		// Validate asset ids before writing the intent. Exploration node ids and
 		// asset ids are separate namespaces; a model can confuse them and the
 		// foreign-key error from AddIntent does not explain how to recover.
 		assets, err := t.as.GetByIDs(anchors)
 		if err != nil {
-			return 0, fmt.Errorf("자산 ID 검증 실패：%w", err)
+			return 0, fmt.Errorf("자산 ID 검증 실패:%w", err)
 		}
 		found := make(map[int64]bool, len(assets))
 		for _, asset := range assets {
@@ -1171,7 +1171,7 @@ func (t *ToolSet) addOneIntent(it intentItem) (int64, error) {
 		}
 		hits, err := t.as.CheckAssetsIntercept(t.taskID, anchors)
 		if err != nil {
-			return 0, fmt.Errorf("자산 차단 검증 실패：%w", err)
+			return 0, fmt.Errorf("자산 차단 검증 실패:%w", err)
 		}
 		if len(hits) > 0 {
 			var b strings.Builder
@@ -1243,8 +1243,8 @@ func (t *ToolSet) addIntent() actool.CoreTool {
 
 			// 사람이 메인 agent를 통해 직접 의도 투입 → 작업이 이미 done이면(open 목표가 없는 goalless 분기), 그것을
 			// running으로 되돌려야 worker가 이 의도를 수령해 실행 가능. resumeTask는 메인 agent의 Chat에서만 접속함
-			// (SetResumeTask)；planner 의 ToolSet 이 nil 이므로, planner 가 스스로 add_intent 를 호출할 때 이 구간
-			// no-op，그 정상 의도 생성에 영향 없음. 의도 노드는 위에서 이미 생성됨(open), 되살릴 때 고갈로 오판되지 않음。
+			// (SetResumeTask); planner 의 ToolSet 이 nil 이므로, planner 가 스스로 add_intent 를 호출할 때 이 구간
+			// no-op, 그 정상 의도 생성에 영향 없음. 의도 노드는 위에서 이미 생성됨(open), 되살릴 때 고갈로 오판되지 않음.
 			if createdAny && t.resumeTask != nil {
 				t.resumeTask()
 			}
@@ -1305,7 +1305,7 @@ func (t *ToolSet) proveGoal() actool.CoreTool {
 			_ = t.ts.Link(ev, db.RelProves, goal)
 			_ = t.ts.SetNodeState(goal, "met")
 			// 목표를 met 로 표시할 때마다 본 작업의 【모든 목표】가 met 인지 확인; 그렇다면 자동 판정
-			// 작업 완료(GoalMet 설정), 모델의 명시적 호출에 더 이상 의존할 필요 없음 goal_met。
+			// 작업 완료(GoalMet 설정), 모델의 명시적 호출에 더 이상 의존할 필요 없음 goal_met.
 			if goals, err := t.ts.ListByKind(db.KindGoal, 1000); err == nil && len(goals) > 0 {
 				allMet := true
 				for _, g := range goals {
@@ -1316,8 +1316,8 @@ func (t *ToolSet) proveGoal() actool.CoreTool {
 				}
 				if allMet {
 					t.GoalMet = true
-					t.Reason = fmt.Sprintf("모든 %d개 목표가 met됨(최종적으로 goal %d가 트리거）", len(goals), goal)
-					return actool.Text(fmt.Sprintf("goal %d marked met；본 태스크의 모든 목표가 달성됨, 태스크 자동 완료 판정", goal)), nil
+					t.Reason = fmt.Sprintf("모든 %d개 목표가 met됨(최종적으로 goal %d가 트리거)", len(goals), goal)
+					return actool.Text(fmt.Sprintf("goal %d marked met; 본 태스크의 모든 목표가 달성됨, 태스크 자동 완료 판정", goal)), nil
 				}
 			}
 			return actool.Text(fmt.Sprintf("goal %d marked met", goal)), nil
@@ -1461,18 +1461,18 @@ func (t *ToolSet) addFinding() actool.CoreTool {
 // This is the home for observations and — importantly — negative results
 // ("port closed", "param not injectable", "no login found"). Such conclusions
 // must NOT be stuffed into the asset graph via upsert_asset.
-// factItem record_fact 일괄/단일의 사실 한 건。
+// factItem record_fact 일괄/단일의 사실 한 건.
 type factItem struct {
 	Summary    string            `json:"summary"`
 	Detail     string            `json:"detail"`
 	Evidence   string            `json:"evidence"`   // 한 줄 핵심 증거(명령+핵심 출력 행), 결론 뒷받침, 사후 대조 용이
-	Confidence string            `json:"confidence"` // observed（직접 확인）| inferred（현상으로부터 추론）
+	Confidence string            `json:"confidence"` // observed(직접 확인)| inferred(현상으로부터 추론)
 	IntentID   json.RawMessage   `json:"intent_id"`
 	AssetIDs   []json.RawMessage `json:"asset_ids"`
 }
 
-// recordOneFact fact 노드 하나를 작성해 의도에 연결（intent→yields→fact）。defaultIntent 다음임
-// 일괄 처리 시의 기본 의도(이 항목에 intent_id를 주지 않을 때 사용）。
+// recordOneFact fact 노드 하나를 작성해 의도에 연결(intent→yields→fact). defaultIntent 다음임
+// 일괄 처리 시의 기본 의도(이 항목에 intent_id를 주지 않을 때 사용).
 func (t *ToolSet) recordOneFact(it factItem, defaultIntent int64) (int64, error) {
 	if strings.TrimSpace(it.Summary) == "" {
 		return 0, fmt.Errorf("summary 비워둘 수 없음")
@@ -1494,7 +1494,7 @@ func (t *ToolSet) recordOneFact(it factItem, defaultIntent int64) (int64, error)
 	if intent > 0 {
 		node, err := t.ts.GetNode(intent)
 		if err != nil || node == nil || node.Kind != db.KindIntent {
-			return 0, fmt.Errorf("intent_id 본 작업의 의도여야 함(연관 작업 의도는 읽기 전용）")
+			return 0, fmt.Errorf("intent_id 본 작업의 의도여야 함(연관 작업 의도는 읽기 전용)")
 		}
 	}
 	// a fact is its OWN node kind (distinct from a vuln finding).
@@ -1570,7 +1570,7 @@ type hintItem struct {
 	TrafficRefs []db.TrafficRef   `json:"traffic_refs"`
 }
 
-// addOneHint hint 노드(active/human) 하나를 탐색 그래프에 부착, 자산 앵커링 가능, 반환 id。
+// addOneHint hint 노드(active/human) 하나를 탐색 그래프에 부착, 자산 앵커링 가능, 반환 id.
 func (t *ToolSet) addOneHint(it hintItem) (int64, error) {
 	if len(it.TrafficRefs) > 0 && !findingTrafficBindingEnabled() {
 		return 0, fmt.Errorf("Agent 트래픽 자동 바인딩이 꺼져 있어 traffic_refs를 담은 힌트를 저장하지 않음; 시스템 설정에서 켜거나 텍스트만 인계할 수 있음")
@@ -1592,8 +1592,8 @@ func (t *ToolSet) addOneHint(it hintItem) (int64, error) {
 	if len(refs) > 0 {
 		payload["traffic_refs"] = refs
 	}
-	// planner 깨우기는 여기서 건별로 하지 않음——addHint가 전체 배치를 다 쓴 후 통일하여 한 번 트리거(힌트 텍스트 포함），
-	// 한 번의 add_hint에 여러 힌트가 planner의 트리거 행을 하나씩 도배하는 것을 방지。
+	// planner 깨우기는 여기서 건별로 하지 않음——addHint가 전체 배치를 다 쓴 후 통일하여 한 번 트리거(힌트 텍스트 포함),
+	// 한 번의 add_hint에 여러 힌트가 planner의 트리거 행을 하나씩 도배하는 것을 방지.
 	return t.ts.AddNode(db.KindHint, payload, 0, "active", "human", anchors)
 }
 
@@ -1602,9 +1602,9 @@ type goalItem struct {
 	VulnClass string `json:"vulnclass"`
 }
 
-// addOneGoal goal 노드(open) 하나를 탐색 그래프에 연결: 태스크 루트에 연결(origin fact,rel spawns)。
-// origin t.worker 가져옴(기본 system): goals 분해기가 쓴 기록 "goals"、메인 agent 실행 시 기록
-// "human"。planner 깨우기는 setGoals가 전체 배치를 다 쓴 후 통일하여 수행(아래 참조), 여기서는 DB 기록만 담당。
+// addOneGoal goal 노드(open) 하나를 탐색 그래프에 연결: 태스크 루트에 연결(origin fact,rel spawns).
+// origin t.worker 가져옴(기본 system): goals 분해기가 쓴 기록 "goals", 메인 agent 실행 시 기록
+// "human". planner 깨우기는 setGoals가 전체 배치를 다 쓴 후 통일하여 수행(아래 참조), 여기서는 DB 기록만 담당.
 func (t *ToolSet) addOneGoal(it goalItem) (int64, error) {
 	text := strings.TrimSpace(it.Text)
 	if text == "" {
@@ -1629,7 +1629,7 @@ func (t *ToolSet) addOneGoal(it goalItem) (int64, error) {
 }
 
 // setGoals 【이 작업】에 탐색 목표(goal 노드)를 추가. 목표 분해기의 제출 도구이자 메인
-// agent 런타임에 목표를 보완하는 도구——동일한 관리형 도구, web에서 설명/schema를 수정하고 agent별로 바인딩 가능。
+// agent 런타임에 목표를 보완하는 도구——동일한 관리형 도구, web에서 설명/schema를 수정하고 agent별로 바인딩 가능.
 func (t *ToolSet) setGoals() actool.CoreTool {
 	return writeTool("set_goals",
 		"【본 작업】에 탐색 목표(goal)를 추가. 목표=최종적으로 전달/검증 가능한 결과이며, 공격 단계나 정찰 동작이 아님.\n"+
@@ -1670,7 +1670,7 @@ func (t *ToolSet) setGoals() actool.CoreTool {
 			if len(addedTexts) > 0 {
 				// planner 를 깨움(전체 배치 한 번). notifyGoal 우선: set_goals 한 번당 「사람이 추가함」 한 건 기록
 				// N 개 목표:…」트리거, 항목마다 화면 도배하지 않음;분해기/worker에는 이 콜백 없음 → 순수 notify로 폴백(분해기
-				// round-0 notify조차 연결되지 않음, 즉 무동작, 이 시점에 planner가 아직 시작되지 않았기 때문)。
+				// round-0 notify조차 연결되지 않음, 즉 무동작, 이 시점에 planner가 아직 시작되지 않았기 때문).
 				switch {
 				case t.notifyGoal != nil:
 					t.notifyGoal(addedTexts)
@@ -1678,7 +1678,7 @@ func (t *ToolSet) setGoals() actool.CoreTool {
 					t.notify()
 				}
 				// 메인 agent 런타임에 목표 추가 → 완료/일시정지된 작업을 running으로 되돌려 계속 실행(종료 상태 게이트가
-				// 일반 notify 를 삼킴, 반드시 명시적으로 부활시켜야 함). mainagent 만 이 콜백을 연결함;분해기/worker 는 nil。
+				// 일반 notify 를 삼킴, 반드시 명시적으로 부활시켜야 함). mainagent 만 이 콜백을 연결함;분해기/worker 는 nil.
 				if t.resumeTask != nil {
 					t.resumeTask()
 				}
@@ -1704,7 +1704,7 @@ type constraintItem struct {
 }
 
 // addOneConstraint 작업 제약 한 건을 task_constraints에 기록. origin은 t.worker 사용(기본값 system):
-// 분해기가 기록 "goals"、메인 agent가 작성 "human"。
+// 분해기가 기록 "goals", 메인 agent가 작성 "human".
 func (t *ToolSet) addOneConstraint(it constraintItem) (int64, error) {
 	text := strings.TrimSpace(it.Text)
 	if text == "" {
@@ -1722,7 +1722,7 @@ func (t *ToolSet) addOneConstraint(it constraintItem) (int64, error) {
 
 // setConstraints 【본 작업】에 작업 제약을 추가(allow=무엇을 허용하는지 / deny=무엇을 금지하는지). 목표이자
 // 분해기 round-0 에서 제약을 추출하는 제출 도구이자, 메인 agent 실행 시 제약을 보충하는 도구——동일한 관리 대상 도구, 다음에서 가능 web
-// 측에서 설명/schema 변경, agent별 바인딩. 제약은 planner/worker의 시스템 프롬프트에 주입되어 탐색 경계를 제한함。
+// 측에서 설명/schema 변경, agent별 바인딩. 제약은 planner/worker의 시스템 프롬프트에 주입되어 탐색 경계를 제한함.
 func (t *ToolSet) setConstraints() actool.CoreTool {
 	return writeTool("set_constraints",
 		"【본 작업】에 작업 제약을 추가해 탐색 경계를 설정: type=allow(허용되는 작업) 또는 deny(금지되는 작업).\n"+
@@ -1807,8 +1807,8 @@ func (t *ToolSet) addHint() actool.CoreTool {
 			}
 			if len(addedTexts) > 0 {
 				// planner 깨우기(배치 전체 한 번). notifyHint 우선: add_hint 한 번으로 「사용자가 추가함」 한 건 기록
-				// N 건의 전략 힌트：…」트리거하여 planner가 명확히 하게 함"이번 라운드는 새 hint 추가로 트리거됨"그리고 힌트 내용을 확인；
-				// 해당 콜백을 연결하지 않았을 때는 순수 notify로 폴백(bare wake, hint는 여전히 그래프에 접혀 있어 자체적으로 읽을 수 있음）。
+				// N 건의 전략 힌트:…」트리거하여 planner가 명확히 하게 함"이번 라운드는 새 hint 추가로 트리거됨"그리고 힌트 내용을 확인;
+				// 해당 콜백을 연결하지 않았을 때는 순수 notify로 폴백(bare wake, hint는 여전히 그래프에 접혀 있어 자체적으로 읽을 수 있음).
 				switch {
 				case t.notifyHint != nil:
 					t.notifyHint(addedTexts)
@@ -1891,7 +1891,7 @@ func (t *ToolSet) steerWorkTool() actool.CoreTool {
 			if err := t.steerWork(id, a.Message); err != nil {
 				return actool.Errorf(err.Error()), nil
 			}
-			return actool.Text(fmt.Sprintf("의도 %d 의 work 에 교정 지시를 주입함(다음 단계에 적용）", id)), nil
+			return actool.Text(fmt.Sprintf("의도 %d 의 work 에 교정 지시를 주입함(다음 단계에 적용)", id)), nil
 		})
 }
 
@@ -2104,7 +2104,7 @@ func (t *ToolSet) searchAllWorkerTraces() actool.CoreTool {
 			if strings.TrimSpace(a.Q) == "" {
 				return actool.Errorf("q 필수"), nil
 			}
-			// 호출자 자신의 이 의도 단계를 제외(worker의 자체 trace는 이미 그 컨텍스트에 있음）。
+			// 호출자 자신의 이 의도 단계를 제외(worker의 자체 trace는 이미 그 컨텍스트에 있음).
 			acts, err := t.ts.ActivityTraceSearchAllWithSources(t.ownerNode, a.Q, a.Limit)
 			if err != nil {
 				return actool.Errorf(err.Error()), nil
@@ -2196,18 +2196,18 @@ func (t *ToolSet) PlannerTools() []actool.CoreTool {
 		t.expandDigest(),
 		t.getWorkerOutput(), t.getWorkerTrace(), t.searchAllWorkerTraces(), t.listGoals(), t.addIntent(), t.proveGoal(), t.goalMet(),
 		t.killWorkTool(), t.steerWorkTool(),
-		// report_finding：계획 상황 판단 시 스스로 이미 취약점을 확증했다면 직접 등록 가능(worker와 동일 도구）。
+		// report_finding: 계획 상황 판단 시 스스로 이미 취약점을 확증했다면 직접 등록 가능(worker와 동일 도구).
 		t.addFinding(),
-		// list_companies：기업 목록 + scope + 자산 수 조회(company_id 획득 / 귀속 범위 파악)）。
+		// list_companies: 기업 목록 + scope + 자산 수 조회(company_id 획득 / 귀속 범위 파악)).
 		t.listCompanies(),
-		// list_assets：계획 시 DSL로 전체 자산 저장소를 검색(list_untested_assets의 ~와 함께"범위 내 미테스트"관점，
-		// 보완"도메인/지문/포트/상태 코드 등 조건으로 전체 DB 조회"의 능력）。
+		// list_assets: 계획 시 DSL로 전체 자산 저장소를 검색(list_untested_assets의 ~와 함께"범위 내 미테스트"관점,
+		// 보완"도메인/지문/포트/상태 코드 등 조건으로 전체 DB 조회"의 능력).
 		t.listAssets(),
-		// add_company_scope：계획 시 도메인/IP/CIDR/ICP/키워드를 특정 회사의 자산 범위에 포함 가능(적중 자산 자동 클레임）。
+		// add_company_scope: 계획 시 도메인/IP/CIDR/ICP/키워드를 특정 회사의 자산 범위에 포함 가능(적중 자산 자동 클레임).
 		t.addCompanyScope(),
-		// add_task_scope：루트 도메인 전체/회사 전체/특정 서브도메인/IP를 본 태스크 테스트 범위에 능동적으로 포함(커버리지 분모))。
+		// add_task_scope: 루트 도메인 전체/회사 전체/특정 서브도메인/IP를 본 태스크 테스트 범위에 능동적으로 포함(커버리지 분모)).
 		t.addTaskScope(),
-		// list_untested_assets：필요 시 본 작업 범위 내 미테스트 자산(유형+페이지) 조회, 보완 테스트 여부는 자체 판단。
+		// list_untested_assets: 필요 시 본 작업 범위 내 미테스트 자산(유형+페이지) 조회, 보완 테스트 여부는 자체 판단.
 		t.listUntestedAssets(),
 	}
 }

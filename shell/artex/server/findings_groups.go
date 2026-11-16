@@ -30,13 +30,13 @@ func findingPaginationParam(raw string, fallback, upperBound int) int {
 }
 
 // findingFilterFromQuery builds the shared findings filter from a request's
-// query string. 목록 / 그룹 / 자산 트리 / 내보내기가 동일한 파싱 사용, 필터 항목 추가 시 여기만 수정。
+// query string. 목록 / 그룹 / 자산 트리 / 내보내기가 동일한 파싱 사용, 필터 항목 추가 시 여기만 수정.
 func findingFilterFromQuery(q url.Values) db.FindingFilter {
 	return db.FindingFilter{
 		Severity:  normFilter(q.Get("severity")),
 		Status:    normFilter(q.Get("status")),
 		VulnClass: normFilter(q.Get("vulnclass")),
-		// task_id('작업 노드별' 분기로 전환되는 task 파라미터와 독립): 전역 테이블을 작업별로 필터링。
+		// task_id('작업 노드별' 분기로 전환되는 task 파라미터와 독립): 전역 테이블을 작업별로 필터링.
 		TaskID:     normFilter(q.Get("task_id")),
 		Query:      q.Get("q"),
 		Sort:       q.Get("sort"),

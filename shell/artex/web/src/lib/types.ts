@@ -38,7 +38,7 @@ export interface Task {
   source_task_ids?: string[]; // directly related tasks inherited as read-only context
   archive_blocked_by_task_id?: string; // live direct dependent that must be archived first
   company_ids?: number[]; // associated company scopes; current company assets join the task at creation
-  coverage_enabled?: boolean; // 자산 커버리지 기능 스위치(생성 시 결정, 기본 켜짐))；false=커버리지 미계산/미표시
+  coverage_enabled?: boolean; // 자산 커버리지 기능 스위치(생성 시 결정, 기본 켜짐)); false=커버리지 미계산/미표시
 }
 
 export interface TaskCategory {
@@ -284,8 +284,8 @@ export interface TaskAssetScopeMutation {
 }
 
 // ---- Asset coverage graph (per task) ----
-// 포스 디렉티드 '자산 커버리지 그래프'의 한 노드. key 유일: 자산="a:<id>"、회사="c:<id>"、
-// 자산 행이 없는 루트 도메인="r:<domain>"。in_scope=false 은 연결선용으로만 쓰이는 회색 컨텍스트 노드。
+// 포스 디렉티드 '자산 커버리지 그래프'의 한 노드. key 유일: 자산="a:<id>", 회사="c:<id>",
+// 자산 행이 없는 루트 도메인="r:<domain>". in_scope=false 은 연결선용으로만 쓰이는 회색 컨텍스트 노드.
 export interface CoverageGraphNode {
   key: string;
   kind: "company" | "root_domain" | "subdomain" | "ip" | "service" | "app" | "endpoint";
@@ -315,7 +315,7 @@ export interface CoverageGraphData {
   edges: CoverageGraphEdge[];
 }
 
-// 특정 자산이 본 작업 탐색 그래프에서 연결된 의도/사실/발견(커버리지 그래프 노드 드로어용）。
+// 특정 자산이 본 작업 탐색 그래프에서 연결된 의도/사실/발견(커버리지 그래프 노드 드로어용).
 export interface CoverageAssetRef {
   id: number;
   kind: string;
@@ -350,7 +350,7 @@ export interface WorkspaceFile {
   content?: string;
 }
 
-// 태스크 테스트 범위의 한 항목(커버리지 분모 + 인가 경계）。
+// 태스크 테스트 범위의 한 항목(커버리지 분모 + 인가 경계).
 export interface TaskScopeRow {
   id: number;
   task_id: number;
@@ -366,14 +366,14 @@ export interface TaskScopeRow {
 
 export type CompanyScopeKind = "domain" | "ip" | "cidr" | "icp" | "keyword";
 
-// 기업 추가 시 제출하는 구조화된 자산 범위 규칙。
+// 기업 추가 시 제출하는 구조화된 자산 범위 규칙.
 export interface CompanyScopeRule {
   kind: CompanyScopeKind;
   value: string;
 }
 
-// 자산 범위 기록 결과. errors는 이번 제출의 유효하지 않은 행; warnings는 이번 제출과 무관、
-// 다만 귀속 결과가 예상과 다른 기존 데이터 문제를 유발(예: ip 필드에 호스트명이 저장된 자산)）。
+// 자산 범위 기록 결과. errors는 이번 제출의 유효하지 않은 행; warnings는 이번 제출과 무관,
+// 다만 귀속 결과가 예상과 다른 기존 데이터 문제를 유발(예: ip 필드에 호스트명이 저장된 자산)).
 export interface CompanyScopeMutation {
   added: number;
   skipped: number;
@@ -382,7 +382,7 @@ export interface CompanyScopeMutation {
   warnings?: string[];
 }
 
-// 회사 자산 범위 규칙의 한 항목(귀속의 단일 진실 공급원）。
+// 회사 자산 범위 규칙의 한 항목(귀속의 단일 진실 공급원).
 export interface ScopeRow {
   id: number;
   company_id: number;
@@ -394,7 +394,7 @@ export interface ScopeRow {
   reason?: string;
 }
 
-// 기업：type=company 의 자산 노드 + 아이콘 + 자산 카운트 + 자산 범위 규칙。
+// 기업: type=company 의 자산 노드 + 아이콘 + 자산 카운트 + 자산 범위 규칙.
 export interface Company {
   id: number;
   name: string;
@@ -425,7 +425,7 @@ export interface TaskNode {
 }
 
 // 브로드캐스트 보드 한 페이지: 생성 순서로 페이징된 노드 + 이 페이지가 관련된 엣지 + 엣지 반대편 노드(refs, id로 인덱싱),
-// 이렇게 하면 각 알림이 '어디서 왔고 무엇을 산출했는지'를 명확히 전달하여 전체 그래프를 가져올 필요 없음。
+// 이렇게 하면 각 알림이 '어디서 왔고 무엇을 산출했는지'를 명확히 전달하여 전체 그래프를 가져올 필요 없음.
 export interface ExplorationNodePage {
   items: TaskNode[];
   total: number;
@@ -433,7 +433,7 @@ export interface ExplorationNodePage {
   size: number;
   edges: Edge[];
   refs: Record<string, TaskNode>;
-  // 노드 id → 해당 노드가 앵커링한 자산(브로드캐스트 보드 펼침 시 함께 표시, 현재 페이지 노드와 그 이웃 포함)。
+  // 노드 id → 해당 노드가 앵커링한 자산(브로드캐스트 보드 펼침 시 함께 표시, 현재 페이지 노드와 그 이웃 포함).
   assets: Record<string, FindingAsset[]>;
 }
 
@@ -446,7 +446,7 @@ export interface ExplorationNodeQuery {
   order?: "asc" | "desc";
 }
 
-// 목표 관리 카드에 쓰는 목표(백엔드가 이미 payload를 분해함 text/vulnclass)。
+// 목표 관리 카드에 쓰는 목표(백엔드가 이미 payload를 분해함 text/vulnclass).
 export interface TaskGoal {
   id: string;
   text: string;
@@ -456,7 +456,7 @@ export interface TaskGoal {
   ts: string;
 }
 
-// 제약 관리 카드에서 쓰는 작업 제약(allow=허용 / deny=금지)。
+// 제약 관리 카드에서 쓰는 작업 제약(allow=허용 / deny=금지).
 export type ConstraintKind = "allow" | "deny";
 export interface TaskConstraint {
   id: string;
@@ -469,7 +469,7 @@ export interface TaskConstraint {
 // ---- Findings ----
 export type Severity = "critical" | "high" | "medium" | "low";
 
-// 취약점 처리 상태: 대기 / 처리 중 / 확인됨 / 처리됨 / 수정됨 / 오탐 / 무시 / 중복 / 위험 수용。
+// 취약점 처리 상태: 대기 / 처리 중 / 확인됨 / 처리됨 / 수정됨 / 오탐 / 무시 / 중복 / 위험 수용.
 export type FindingStatus =
   | "pending"
   | "in_progress"
@@ -481,7 +481,7 @@ export type FindingStatus =
   | "duplicate"
   | "risk_accepted";
 
-// FindingAsset 한 취약점에 바인딩된 자산(백엔드에서 사전 렌더링됨 label)。
+// FindingAsset 한 취약점에 바인딩된 자산(백엔드에서 사전 렌더링됨 label).
 export interface FindingAsset {
   id: string;
   type: string;
@@ -512,7 +512,7 @@ export interface Finding {
   ts: string;
 }
 
-// FindingsPage 발견 목록의 서버 측 페이지네이션 응답。
+// FindingsPage 발견 목록의 서버 측 페이지네이션 응답.
 export interface FindingsPage {
   items: Finding[];
   total: number;
@@ -548,7 +548,7 @@ export interface FindingDeepenResponse {
   queued: boolean;
 }
 
-// FindingStats 발견 전체 테이블 집계(통계 카드 + 취약점 유형 드롭다운), 서버에서 계산, 페이지네이션 영향 없음。
+// FindingStats 발견 전체 테이블 집계(통계 카드 + 취약점 유형 드롭다운), 서버에서 계산, 페이지네이션 영향 없음.
 export interface FindingStats {
   total: number;
   pending: number;
@@ -561,7 +561,7 @@ export interface FindingStats {
 }
 
 // FindingTaskOption 발견 페이지 「태스크별」 필터 드롭다운의 한 항목: 취약점이 있는 태스크(설명이 비면 태스크 삭제됨을 의미,
-// 프론트엔드가 id 로 폴백 표시)와 그 취약점 건수。
+// 프론트엔드가 id 로 폴백 표시)와 그 취약점 건수.
 export interface FindingTaskOption {
   id: string | number;
   name?: string; // 선택적 작업 이름;빈 값/기본값=이름 없음
@@ -569,7 +569,7 @@ export interface FindingTaskOption {
   count: number;
 }
 
-// FindingQuery 발견 목록의 페이지/필터/정렬 파라미터。
+// FindingQuery 발견 목록의 페이지/필터/정렬 파라미터.
 export interface FindingQuery {
   page: number;
   pageSize: number;
@@ -579,15 +579,15 @@ export interface FindingQuery {
   task?: string; // 작업 id;"all"/비어 있음 = 작업 기준으로 필터링 안 함
   query?: string;
   sort?: "severity" | "time";
-  // 자산 트리 노드 key;노드 하나 선택 = 그것의 전체 서브트리 선택. 비움 = 자산 기준으로 필터링하지 않음。
+  // 자산 트리 노드 key;노드 하나 선택 = 그것의 전체 서브트리 선택. 비움 = 자산 기준으로 필터링하지 않음.
   assetScope?: string;
 }
 
 // ---- Findings by asset (자산 뷰) ----
 export type FindingAssetKind = "company" | "root_domain" | "subdomain" | "ip" | "service" | "app" | "endpoint" | "none";
 
-// FindingAssetNode 자산 트리의 한 노드. key 형식은 a:<id>(자산)、c:<id>(기업)、
-// r:<domain>(DB 에 자산 행이 없는 루트 도메인)、__none__(연결된 자산 없음)。
+// FindingAssetNode 자산 트리의 한 노드. key 형식은 a:<id>(자산), c:<id>(기업),
+// r:<domain>(DB 에 자산 행이 없는 루트 도메인),__none__(연결된 자산 없음).
 export interface FindingAssetNode {
   key: string;
   parent?: string;
@@ -611,7 +611,7 @@ export interface FindingAssetTree {
   dropped_kinds?: string[];
 }
 
-// FINDING_UNASSIGNED_ASSET 백엔드 db.FindingUnassignedAsset에 대응。
+// FINDING_UNASSIGNED_ASSET 백엔드 db.FindingUnassignedAsset에 대응.
 export const FINDING_UNASSIGNED_ASSET = "__none__";
 
 // ---- Activity / sessions ----
@@ -629,7 +629,7 @@ export type ActivityKind =
   | "llm_failover" // task-level provider switch / chain exhaustion audit event
   | "intercept_request"; // user-approval request from the intercept layer
 
-// ChatAttachment 한 번 업로드된 파일: path는 해당 세션/작업 작업 디렉터리 기준 상대 경로(즉 agent의 CWD)。
+// ChatAttachment 한 번 업로드된 파일: path는 해당 세션/작업 작업 디렉터리 기준 상대 경로(즉 agent의 CWD).
 export interface ChatAttachment {
   name: string;
   path: string;
@@ -794,7 +794,7 @@ export interface BatchControlItem {
   error?: string;
 }
 
-// 일괄 분류 변경의 작업별 결과. 실패는 작업이 이미 삭제된 경우뿐이며, 분류 자체의 쓰기는 원자적임。
+// 일괄 분류 변경의 작업별 결과. 실패는 작업이 이미 삭제된 경우뿐이며, 분류 자체의 쓰기는 원자적임.
 export interface BatchCategoryItem {
   id: string;
   ok: boolean;
@@ -921,29 +921,29 @@ export interface Settings {
   // write-only: only sent on PUT to store/clear the key.
   brave_search_api_key?: string;
   tavily_search_api_key?: string;
-  // 독립 아웃바운드 프록시(http/https/socks5), 검색 엔드포인트 접근용; 트래픽을 기록하는 MITM 프록시와 무관. 빈 값=직접 연결。
+  // 독립 아웃바운드 프록시(http/https/socks5), 검색 엔드포인트 접근용; 트래픽을 기록하는 MITM 프록시와 무관. 빈 값=직접 연결.
   web_search_proxy?: string;
   // 전역 아웃바운드 프록시(http/https/socks5, user:pass 가능), 모든 대상 트래픽이 이를 경유. 트래픽 캡처 활성화 시 역할
-  // MITM 상위; 캡처를 끌 때 agent의 bash/WebFetch에 직접 주입. 빈 값=직접 연결。
+  // MITM 상위; 캡처를 끌 때 agent의 bash/WebFetch에 직접 주입. 빈 값=직접 연결.
   global_proxy?: string;
   python_interpreter?: string; // 커스텀 스크립트 도구의 python 인터프리터 경로(비면=런타임 감지)
   workers?: number; // 동시 작업 agent 수(기본값 3); 이후 시작되는 작업에 적용
-  // 작업 동시 실행 상한: 동시에 '실행 중'인 작업 수 상한. 끄기=제한 없음;활성화 시 신규 태스크가 상한을 초과하면 대기열에 넣고, 빈 자리가 생기면 자동 시작。
+  // 작업 동시 실행 상한: 동시에 '실행 중'인 작업 수 상한. 끄기=제한 없음;활성화 시 신규 태스크가 상한을 초과하면 대기열에 넣고, 빈 자리가 생기면 자동 시작.
   task_concurrency_enabled?: boolean; // 기본값 false
   task_concurrency_limit?: number; // 켠 후 기본 5
   // LLM 폴링(페일오버). 기본 꺼짐; 켜면 「모델 미지정」 agent 가 현재 구성에서 사용 불가
-  // （잔액 부족/key 무효/레이트 리밋/서비스 이상 시 자동으로 다음 설정으로 전환。
+  // (잔액 부족/key 무효/레이트 리밋/서비스 이상 시 자동으로 다음 설정으로 전환.
   llm_pool_enabled?: boolean; // 기본값 false
-  // 지정 설정이 바인딩된 agent/작업 실패 시 폴링 체인으로 폴백할지 여부. 기본값 false = 바인딩 시 전용。
+  // 지정 설정이 바인딩된 agent/작업 실패 시 폴링 체인으로 폴백할지 여부. 기본값 false = 바인딩 시 전용.
   llm_pool_bind_fallback?: boolean;
-  // 작업 제약 주입 범위(기본값 모두 켜짐): 작업의 allow/deny 제약을 해당 agent의 시스템 프롬프트에 결합。
+  // 작업 제약 주입 범위(기본값 모두 켜짐): 작업의 allow/deny 제약을 해당 agent의 시스템 프롬프트에 결합.
   constraints_inject_planner?: boolean;
   constraints_inject_worker?: boolean;
   // 실험 기능: noa 모델 기반 컨텍스트 압축(기본 꺼짐). 켜면 플랫폼에 연결된 네 종류 agent(planner/
   // worker/메인 agent/대화)의 컨텍스트 압축을 noa 가 맡아 내장 기능을 대체 compaction;run 마다 한 번 읽음, 에 대해
-  // 이후 시작되는 run 에 적용。
+  // 이후 시작되는 run 에 적용.
   noa_compaction?: boolean;
-  // ---- 취약점 IM 푸시(채널 자체는 독립 리소스, 참조 /api/notify/*，여기에는 세 가지 전역 설정만 있음）----
+  // ---- 취약점 IM 푸시(채널 자체는 독립 리소스, 참조 /api/notify/*, 여기에는 세 가지 전역 설정만 있음)----
   notify_enabled?: boolean; // 푸시 마스터 스위치, 기본 켜짐; 유지보수 기간에 원클릭 긴급 차단용
   notify_public_base_url?: string; // 취약점 상세 백링크의 외부 접근 주소; 비움=메시지에 역링크 미포함
   notify_digest_interval_min?: number; // 요약 모드 주기(분), 기본값 30
@@ -951,19 +951,19 @@ export interface Settings {
 
 // ---- 취약점 IM 푸시 ----
 
-// NotificationFilter 채널의 필터 조건, 필드는 모두 선택적이며, 생략 시 필터링 안 함。
-// 백엔드는 모든 필드에 검증을 하지 않음: 설정이 비정상이면 「적중」으로 처리(과다 전송이 누락보다 나음）。
+// NotificationFilter 채널의 필터 조건, 필드는 모두 선택적이며, 생략 시 필터링 안 함.
+// 백엔드는 모든 필드에 검증을 하지 않음: 설정이 비정상이면 「적중」으로 처리(과다 전송이 누락보다 나음).
 export interface NotificationFilter {
   min_severity?: string; // "" | low | medium | high | critical
   task_ids?: number[]; // 비어 있음=제한 없음; 비어 있지 않으면 취약점이 속한 작업과 교집합 필요
   asset_ids?: number[]; // 비어 있음=제한 없음; 비어있지 않으면 취약점 앵커 자산과 교집합 요구
-  vulnclass_include?: string[]; // 비어 있음=전부 수신; 비어 있지 않으면 취약점 유형이 키워드 중 하나와 일치해야 함(대소문자 무시 부분 문자열）
-  vulnclass_exclude?: string[]; // 키워드 중 하나라도 일치하면 제외(제외가 포함보다 우선）
+  vulnclass_include?: string[]; // 비어 있음=전부 수신; 비어 있지 않으면 취약점 유형이 키워드 중 하나와 일치해야 함(대소문자 무시 부분 문자열)
+  vulnclass_exclude?: string[]; // 키워드 중 하나라도 일치하면 제외(제외가 포함보다 우선)
   on_status_change?: boolean; // 취약점 처리 상태 변경 이벤트도 수신할지 여부
 }
 
-// NotificationChannel 하나의 채널 인스턴스. config의 필드는 kind에 따라 다름，
-// 그리고 자격증명 필드는 읽을 때 ...로 대체됨 "__masked__" 로 시작하는 마스킹 값——그대로 반환하면 「변경 안 함」을 의미」。
+// NotificationChannel 하나의 채널 인스턴스. config의 필드는 kind에 따라 다름,
+// 그리고 자격증명 필드는 읽을 때 ...로 대체됨 "__masked__" 로 시작하는 마스킹 값——그대로 반환하면 「변경 안 함」을 의미」.
 export interface NotificationChannel {
   id: number;
   name: string;
@@ -975,12 +975,12 @@ export interface NotificationChannel {
   rate_per_min: number;
   created_at: string;
   updated_at: string;
-  // secret_keys 백엔드가 채널 유형별로 제공, 프런트엔드가 이에 따라 비밀번호 입력창과 「비워두면 변경 안 함」 안내 렌더링，
-  // 어떤 채널 지식도 하드코딩하지 않음。
+  // secret_keys 백엔드가 채널 유형별로 제공, 프런트엔드가 이에 따라 비밀번호 입력창과 「비워두면 변경 안 함」 안내 렌더링,
+  // 어떤 채널 지식도 하드코딩하지 않음.
   secret_keys: string[];
 }
 
-// NotificationKind /api/notify/meta가 반환하는 채널 유형 메타데이터。
+// NotificationKind /api/notify/meta가 반환하는 채널 유형 메타데이터.
 export interface NotificationKind {
   kind: string;
   default_rate_per_min: number;
@@ -1003,7 +1003,7 @@ export interface NotificationMeta {
   };
 }
 
-// NotificationDelivery 하나의 전송 기록, 전송 이력 및 실패 재전송에 사용。
+// NotificationDelivery 하나의 전송 기록, 전송 이력 및 실패 재전송에 사용.
 export interface NotificationDelivery {
   id: number;
   finding_id: string;
@@ -1066,30 +1066,30 @@ export interface LLMProfile {
   // OpenAI Responses API access_programs.cyber. Empty = omit the field.
   cyber_access_program?: "" | "standard" | "daybreak_blue" | "daybreak_red";
   is_default: boolean;
-  // 폴링 순위: 클수록 먼저 선택됨. 활성 구성은 항상 체인 맨 앞이며 이 값과 무관。
+  // 폴링 순위: 클수록 먼저 선택됨. 활성 구성은 항상 체인 맨 앞이며 이 값과 무관.
   priority?: number;
-  // true = 페일오버 대상으로 삼지 않음(여전히 agent/작업이 명시적으로 바인딩하여 사용 가능）。
+  // true = 페일오버 대상으로 삼지 않음(여전히 agent/작업이 명시적으로 바인딩하여 사용 가능).
   pool_exclude?: boolean;
-  // true（기본값）= 스트리밍(SSE) | false = 참·비스트리밍(stream:false, 한 번에 반환)。
+  // true(기본값)= 스트리밍(SSE) | false = 참·비스트리밍(stream:false, 한 번에 반환).
   streaming?: boolean;
-  // 단일 응답의 출력 상한(token)。0 = 해당 필드를 전송하지 않고 서버 기본값으로 결정。
-  // context_window_k와 구분 주의: 후자는 모델 총 용량으로, 로컬에서 압축 임계값에만 사용。
+  // 단일 응답의 출력 상한(token). 0 = 해당 필드를 전송하지 않고 서버 기본값으로 결정.
+  // context_window_k와 구분 주의: 후자는 모델 총 용량으로, 로컬에서 압축 임계값에만 사용.
   max_tokens?: number;
-  // 상한에 어떤 요청 필드 이름을 쓸지, 만 format="openai" 의미 있음：
+  // 상한에 어떤 요청 필드 이름을 쓸지, 만 format="openai" 의미 있음:
   // ""=max_tokens(기본값) | "max_completion_tokens"(OpenAI 추론 모델은 이것만 인식)
   max_tokens_field?: string;
   // Bedrock Marketplace InvokeModel text adapter: response/request schema and prompt wrapper.
   invoke_schema?: "tgi" | "deepseek";
   prompt_style?: "raw" | "deepseek" | "qwen" | "llama";
-  // 커스텀 세션 헤더명: 비어있지 않으면 매 요청에 해당 HTTP 헤더 포함, 헤더 값=현재 세션/의도의 session id。
-  // ""=미전송. session-id 헤더 기반 프롬프트 캐싱/스티키 라우팅 게이트웨이용。
+  // 커스텀 세션 헤더명: 비어있지 않으면 매 요청에 해당 HTTP 헤더 포함, 헤더 값=현재 세션/의도의 session id.
+  // ""=미전송. session-id 헤더 기반 프롬프트 캐싱/스티키 라우팅 게이트웨이용.
   session_header_key?: string;
-  // 이 설정의 재시도 오버라이드(연결 수립/빈 응답/동일 provider 안전 윈도우). 비워두거나 전부 0 = 전역 정책을 따름。
+  // 이 설정의 재시도 오버라이드(연결 수립/빈 응답/동일 provider 안전 윈도우). 비워두거나 전부 0 = 전역 정책을 따름.
   retry?: LLMRetryOverride;
 }
 
 // ---- LLM 재시도 정책 ----
-// 한 레이어 재시도의 두 노브. 둘 다「0 = 미설정」：
+// 한 레이어 재시도의 두 노브. 둘 다「0 = 미설정」:
 //   attempts    0=기본 횟수 사용 | -1=해당 계층 재시도 비활성화 | >0=재시도 횟수
 //   interval_ms 0=기본 지수 백오프 사용 | >0=이 고정 밀리초 간격으로 변경
 export interface LLMRetryRule {
@@ -1097,34 +1097,34 @@ export interface LLMRetryRule {
   interval_ms: number;
 }
 
-// 단일 LLM 구성이 재정의할 수 있는 3개 계층(모두 「엔드포인트를 따르는」 재시도）。
+// 단일 LLM 구성이 재정의할 수 있는 3개 계층(모두 「엔드포인트를 따르는」 재시도).
 export interface LLMRetryOverride {
   connect: LLMRetryRule; // 연결 수립 재시도: 연결 리셋/타임아웃/429/5xx, 스트림 시작 전
-  empty: LLMRetryRule; // 빈 응답 재시도: 완료되었으나 아무 내용 없음(openai 형식만）
+  empty: LLMRetryRule; // 빈 응답 재시도: 완료되었으나 아무 내용 없음(openai 형식만)
   stream: LLMRetryRule; // 동일 provider 안전 윈도 재시도: 출력 전달 전 스트림 중단 재생
 }
 
-// 전역 정책 = 위 세 레이어의 기본값 + 전역만 있는 두 레이어：
-//   breaker 라운드로빈 서킷 브레이커（attempts=연속 몇 차례 일시적 실패 시 서킷 차단，interval_ms=고정 쿨다운 시간）
-//   intent  의도 재실행(worker 가 model_error 로 종료된 후 의도 전체 재실행）
+// 전역 정책 = 위 세 레이어의 기본값 + 전역만 있는 두 레이어:
+//   breaker 라운드로빈 서킷 브레이커(attempts=연속 몇 차례 일시적 실패 시 서킷 차단, interval_ms=고정 쿨다운 시간)
+//   intent  의도 재실행(worker 가 model_error 로 종료된 후 의도 전체 재실행)
 export interface LLMRetryPolicy extends LLMRetryOverride {
   breaker: LLMRetryRule;
   intent: LLMRetryRule;
 }
 
-// ---- LLM 폴링(장애 조치）----
-// 폴링 체인 내 설정의 위치와 건강 상태。state:
+// ---- LLM 폴링(장애 조치)----
+// 폴링 체인 내 설정의 위치와 건강 상태. state:
 //   ok       정상
 //   degraded 연속 실패가 있으나 서킷 차단 임계치 미도달
-//   tripped  서킷 차단됨, 쿨다운 기간 내 건너뜀(cooldown_secs는 남은 초 수）
+//   tripped  서킷 차단됨, 쿨다운 기간 내 건너뜀(cooldown_secs는 남은 초 수)
 export interface LLMPoolMember {
   profile_id: string;
   name: string;
   model: string;
   format: string;
   priority: number;
-  active: boolean; // 현재 활성 설정인지 여부(항상 체인 선두）
-  excluded: boolean; // pool_exclude：폴링에 참여하지 않음
+  active: boolean; // 현재 활성 설정인지 여부(항상 체인 선두)
+  excluded: boolean; // pool_exclude: 폴링에 참여하지 않음
   state: "ok" | "degraded" | "tripped";
   fails: number;
   trips: number;
@@ -1148,15 +1148,15 @@ export interface Agent {
   role: string;
   builtin: boolean;
   enabled: boolean;
-  llm_profile_id?: number | null; // 바인딩된 LLM 설정；null/absent = 작업/세션/전역 따름
+  llm_profile_id?: number | null; // 바인딩된 LLM 설정; null/absent = 작업/세션/전역 따름
   max_turns?: number; // 0 = 무제한
-  run_seconds?: number; // worker 1회 실행 월클록 상한(초)；0 = 무제한
+  run_seconds?: number; // worker 1회 실행 월클록 상한(초); 0 = 무제한
   web_search?: boolean; // 네트워크 검색 활성화 여부(시스템 전역 스위치로 게이팅됨)
   interactive_shell?: boolean; // 대화형 shell 활성화 여부(영속 PTY 세션 도구군)
   // P3 트리거 후 처리 정책(커스텀 agent 에서만 의미 있음)
   trigger_run_mode?: "serial" | "parallel"; // 직렬 큐잉 / 트리거마다 각각 세션 하나씩 동시 실행
   trigger_merge_mode?: "by_task" | "all" | "none"; // serial 만: 동일 태스크 병합 / 전체 병합 / 병합 안 함
-  trigger_max_parallel?: number; // parallel 전용: agent 당 동시 실행 상한；0=제한 없음
+  trigger_max_parallel?: number; // parallel 전용: agent 당 동시 실행 상한; 0=제한 없음
   // 바인딩 개수(목록 인터페이스만 반환): 노출 MCP / 노출 Skill / 바인딩 도구
   mcp_count?: number;
   skill_count?: number;
@@ -1189,7 +1189,7 @@ export interface AgentDetail {
   wrapup_default?: string; // 내장 기본 마무리 프롬프트(플레이스홀더/기본값 복원)
   wrapup_max_turns?: number; // 저장된 마무리 라운드 수(0=내장 기본값 사용)
   wrapup_max_turns_default?: number; // 내장 기본 마무리 라운드 수(제공용) "0=기본값N" 힌트)
-  // 태스크 단위 타임아웃 마무리 문구(한정) worker/planner，task_timeout_wrapup_supported=true 일 때만 해당 섹션 표시)
+  // 태스크 단위 타임아웃 마무리 문구(한정) worker/planner, task_timeout_wrapup_supported=true 일 때만 해당 섹션 표시)
   task_timeout_wrapup_supported?: boolean;
   task_timeout_wrapup_prompt?: string;
   task_timeout_wrapup_default?: string;
@@ -1226,23 +1226,23 @@ export interface SkillItem {
   compatibility?: string; // optional: environment requirements
   mcps?: string[]; // MCP server names this skill unlocks on load
   files: string[]; // files in the skill directory
-  // 호출 통계(skill_usage 원장). 한 번도 호출된 적 없는 skill：calls=0、last_used 기본값。
+  // 호출 통계(skill_usage 원장). 한 번도 호출된 적 없는 skill: calls=0, last_used 기본값.
   calls: number;
-  tasks: number; // 이를 로드한 태스크 수(chat 세션은 집계 제외）
+  tasks: number; // 이를 로드한 태스크 수(chat 세션은 집계 제외)
   usage_agents: string[]; // 이것을 로드한 적 있는 agent key
   last_used?: string;
 }
 
-// SkillCall 1회 Skill() 호출(단일 skill 의 최근 호출 목록）。
+// SkillCall 1회 Skill() 호출(단일 skill 의 최근 호출 목록).
 export interface SkillCall {
   ts: string;
   agent_key: string;
-  task_id: number; // 0 = 비작업 시나리오(대화 세션）
+  task_id: number; // 0 = 비작업 시나리오(대화 세션)
   session_id: string;
   args_len: number;
 }
 
-// MissingSkill 지목되었으나 존재하지 않는 skill —— "쓰려 하지만 없음"의 공백。
+// MissingSkill 지목되었으나 존재하지 않는 skill —— "쓰려 하지만 없음"의 공백.
 export interface MissingSkill {
   skill: string;
   calls: number;
@@ -1301,7 +1301,7 @@ export interface InterceptRule {
   updated_at: string;
 }
 
-// ---- Asset Intercept Rules（자산 차단: 전역 블랙리스트） ----
+// ---- Asset Intercept Rules(자산 차단: 전역 블랙리스트) ----
 export type AssetInterceptKind =
   | "exact_domain"
   | "exact_ip"
@@ -1311,10 +1311,10 @@ export type AssetInterceptKind =
   | "fuzzy_url"
   | "cidr";
 
-// action 작업 수준 규칙에만 사용：block=차단(테스트 금지) allow=허용(화이트리스트)。
+// action 작업 수준 규칙에만 사용: block=차단(테스트 금지) allow=허용(화이트리스트).
 export type AssetInterceptAction = "block" | "allow";
 
-// 작업 수준 자산 차단/허용 규칙의 입력 항목(작업 생성, 작업 상세 편집에서 사용）。
+// 작업 수준 자산 차단/허용 규칙의 입력 항목(작업 생성, 작업 상세 편집에서 사용).
 export interface AssetInterceptRuleInput {
   action: AssetInterceptAction;
   kind: AssetInterceptKind;
@@ -1351,7 +1351,7 @@ export interface InterceptPending {
   created_at: string;
 }
 
-// JudgeConfig: 모델 폴백 승인(차단 규칙이 하나도 적중하지 않을 때만 모델이 판단)의 전역 설정。
+// JudgeConfig: 모델 폴백 승인(차단 규칙이 하나도 적중하지 않을 때만 모델이 판단)의 전역 설정.
 export interface JudgeConfig {
   enabled: boolean;
   profile_id: number; // 0 = 활성/기본 설정 추종
@@ -1415,7 +1415,7 @@ export interface CommandRecord {
   created_at: string;
 }
 
-// 개별 도구의 호출 통계(/commands/stats); errors는 그중 실패 횟수。
+// 개별 도구의 호출 통계(/commands/stats); errors는 그중 실패 횟수.
 export interface ToolStat {
   tool: string;
   total: number;
@@ -1444,8 +1444,8 @@ export interface LLMRecordDetail extends LLMRecordItem {
   request_body: string;
   response_body: string;
   // provider 실제 송수신한 HTTP 원문: 요청은 buildBody()가 보낸 전체 body(도구 포함)
-  // schema），응답은 원본 SSE 프레임. 위의 request_body/response_body는 정규화된 뷰，
-  // 도구 schema와 tool_use 블록을 버림. 구 기록은 비어 있음。
+  // schema), 응답은 원본 SSE 프레임. 위의 request_body/response_body는 정규화된 뷰,
+  // 도구 schema와 tool_use 블록을 버림. 구 기록은 비어 있음.
   raw_request?: string;
   raw_response?: string;
 }
@@ -1575,41 +1575,41 @@ export interface FindingTrafficDetail {
   response: EvidenceBodyPreview;
 }
 
-/** GET /api/update/check —— 현재 버전과 GitHub 최신 정식 버전의 비교 결과。 */
+/** GET /api/update/check —— 현재 버전과 GitHub 최신 정식 버전의 비교 결과. */
 export interface UpdateCheck {
-  /** 현재 실행 중인 버전; 개발 빌드는 "dev" 또는 git describe 의 접미사 형식。 */
+  /** 현재 실행 중인 버전; 개발 빌드는 "dev" 또는 git describe 의 접미사 형식. */
   current: string;
-  /** 실행 형태. docker에서 교체는 컨테이너 쓰기 가능 레이어에만 적용, 컨테이너 재생성 시 이미지 버전으로 되돌아감。 */
+  /** 실행 형태. docker에서 교체는 컨테이너 쓰기 가능 레이어에만 적용, 컨테이너 재생성 시 이미지 버전으로 되돌아감. */
   mode: "docker" | "binary";
   os: string;
   arch: string;
   repo: string;
-  /** 롤백 가능한 이전 버전이 존재하는지 여부（artex.old）。 */
+  /** 롤백 가능한 이전 버전이 존재하는지 여부(artex.old). */
   has_backup: boolean;
-  /** 이번 시작 시 자가 업데이트 부트스트랩 결과(교체 실패 / 롤백됨 등), 아무 일 없으면 비움。 */
+  /** 이번 시작 시 자가 업데이트 부트스트랩 결과(교체 실패 / 롤백됨 등), 아무 일 없으면 비움. */
   boot_notice?: string;
   rolled_back?: boolean;
-  /** GitHub 조회 실패 시 원인을 제공하며, 이때 아래 필드는 모두 값이 없음。 */
+  /** GitHub 조회 실패 시 원인을 제공하며, 이때 아래 필드는 모두 값이 없음. */
   error?: string;
   latest?: string;
   notes?: string;
   html_url?: string;
   published_at?: string;
-  /** 현재 플랫폼에 해당하는 릴리스 패키지명, 그리고 해당 Release가 실제로 그것을 포함하는지。 */
+  /** 현재 플랫폼에 해당하는 릴리스 패키지명, 그리고 해당 Release가 실제로 그것을 포함하는지. */
   asset?: string;
   asset_available?: boolean;
   size?: number;
   has_update?: boolean;
-  /** 양쪽 버전 번호가 비교 가능한지; 개발 빌드는 false 이며, 이때 원클릭 업데이트 비활성화。 */
+  /** 양쪽 버전 번호가 비교 가능한지; 개발 빌드는 false 이며, 이때 원클릭 업데이트 비활성화. */
   comparable?: boolean;
-  /** comparable false 일 때의 설명。 */
+  /** comparable false 일 때의 설명. */
   reason?: string;
 }
 
-/** /api/update/stream 푸시되는 업데이트 진행 상황 한 건。 */
+/** /api/update/stream 푸시되는 업데이트 진행 상황 한 건. */
 export interface UpdateProgress {
   phase: "idle" | "downloading" | "verifying" | "extracting" | "staged" | "failed";
-  /** 다운로드 단계에서만 의미 있음(0-100); 나머지 단계는 -1。 */
+  /** 다운로드 단계에서만 의미 있음(0-100); 나머지 단계는 -1. */
   percent: number;
   message: string;
   version?: string;

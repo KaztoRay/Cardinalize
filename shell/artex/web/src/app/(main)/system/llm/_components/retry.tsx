@@ -1,11 +1,11 @@
 "use client";
 
-// LLM 재시도 설정의 공용 부분: 5개 레이어 재시도 각각의 「횟수 + 간격」」。
+// LLM 재시도 설정의 공용 부분: 5개 레이어 재시도 각각의 「횟수 + 간격」」.
 //
-// 5계층 안쪽에서 바깥쪽으로: 연결 수립(SDK) → 빈 응답(SDK) → 동일 provider 안전 창 → 라운드로빈 서킷 브레이커 → 의도 재실행。
-// 앞 3개 계층은 엔드포인트를 따르므로 각 모델 구성이 전역 기본값을 재정의 가능; 뒤 2개 계층은 프로세스 단위로 전역에 하나뿐。
+// 5계층 안쪽에서 바깥쪽으로: 연결 수립(SDK) → 빈 응답(SDK) → 동일 provider 안전 창 → 라운드로빈 서킷 브레이커 → 의도 재실행.
+// 앞 3개 계층은 엔드포인트를 따르므로 각 모델 구성이 전역 기본값을 재정의 가능; 뒤 2개 계층은 프로세스 단위로 전역에 하나뿐.
 //
-// 모든 입력은 동일한 '비워두면' 규칙을 따름 = 설정 안 함' 의미, 백엔드 db.RetryRule과 일치：
+// 모든 입력은 동일한 '비워두면' 규칙을 따름 = 설정 안 함' 의미, 백엔드 db.RetryRule과 일치:
 //   횟수   비움/0 = 내장 기본값 사용 | -1 = 이 레이어 재시도 끄기 | >0 = 이 횟수를 사용
 //   간격   비움/0 = 이 계층의 원래 지수 백오프 사용 | >0 = 이 고정 밀리초 간격으로 변경
 
@@ -33,8 +33,8 @@ const ZERO_POLICY: LLMRetryPolicy = {
   intent: ZERO_RULE,
 };
 
-// 각 계층의 「횟수 미입력 시 기본값」, 입력창 플레이스홀더용으로만 사용. 나머지 문구(제목 / 트리거 / 설명 등）
-// 경유 i18n（llmPage.retryLayer.<계층>.*），런타임 언어에 따라 렌더링。
+// 각 계층의 「횟수 미입력 시 기본값」, 입력창 플레이스홀더용으로만 사용. 나머지 문구(제목 / 트리거 / 설명 등)
+// 경유 i18n(llmPage.retryLayer.<계층>.*), 런타임 언어에 따라 렌더링.
 export const RETRY_LAYERS = {
   connect: { defAttempts: 3 },
   empty: { defAttempts: 2 },
@@ -45,7 +45,7 @@ export const RETRY_LAYERS = {
 
 type LayerKey = keyof typeof RETRY_LAYERS;
 
-/** 밀리초를 사람이 읽기 쉽게 표현, 입력 박스 옆에 표시하는 용도로만 사용하여 0을 세지 않도록 함。 */
+/** 밀리초를 사람이 읽기 쉽게 표현, 입력 박스 옆에 표시하는 용도로만 사용하여 0을 세지 않도록 함. */
 function humanMs(ms: number) {
   if (!Number.isFinite(ms) || ms <= 0) return "";
   if (ms < 1000) return `${ms}ms`;
@@ -53,7 +53,7 @@ function humanMs(ms: number) {
   return `${Number((ms / 60_000).toFixed(2))}min`;
 }
 
-/** 제어형 숫자 입력: 빈 문자열 ↔ 0，중간 상태（"-"、"1e"）그대로 로컬에 두고 상위에 간섭하지 않음。 */
+/** 제어형 숫자 입력: 빈 문자열 ↔ 0, 중간 상태("-","1e")그대로 로컬에 두고 상위에 간섭하지 않음. */
 function NumField({
   id,
   value,
@@ -68,8 +68,8 @@ function NumField({
   min: number;
 }) {
   const [text, setText] = React.useState(value === 0 ? "" : String(value));
-  // 상위가 값 세트 전체를 교체(정책 로드, 구성 전환)할 때 따라감; 직접 타이핑할 때는 여기 오지 않음，
-  // 그때 value는 이미 로컬 텍스트 parse 후의 결과와 같기 때문。
+  // 상위가 값 세트 전체를 교체(정책 로드, 구성 전환)할 때 따라감; 직접 타이핑할 때는 여기 오지 않음,
+  // 그때 value는 이미 로컬 텍스트 parse 후의 결과와 같기 때문.
   React.useEffect(() => {
     const incoming = value === 0 ? "" : String(value);
     setText((cur) => (Number(cur || 0) === value ? cur : incoming));
@@ -91,7 +91,7 @@ function NumField({
   );
 }
 
-/** 한 계층 재시도의 두 노브. idPrefix는 같은 페이지에 여러 번 나타날 때 label을 유지하는 데 사용 htmlFor。 */
+/** 한 계층 재시도의 두 노브. idPrefix는 같은 페이지에 여러 번 나타날 때 label을 유지하는 데 사용 htmlFor. */
 export function RetryRuleFields({
   layer,
   idPrefix,
@@ -116,7 +116,7 @@ export function RetryRuleFields({
           <Label className="text-sm">{t(`retryLayer.${layer}.title`)}</Label>
           <span className="text-muted-foreground text-xs">{t(`retryLayer.${layer}.where`)}</span>
         </div>
-        {/* 어떤 오류가 이 레이어로 오는지, 상태 코드 단위로——노브를 설정해도 효과가 안 보이면 대개 오류가 애초에 이 계층에 떨어지지 않은 것임。 */}
+        {/* 어떤 오류가 이 레이어로 오는지, 상태 코드 단위로——노브를 설정해도 효과가 안 보이면 대개 오류가 애초에 이 계층에 떨어지지 않은 것임. */}
         <p className="text-muted-foreground text-xs">
           <span className="font-medium text-foreground">{t("retry.triggerLabel")}</span>:{" "}
           {t(`retryLayer.${layer}.trigger`)}
@@ -167,7 +167,7 @@ export function RetryRuleFields({
   );
 }
 
-/** 모델 설정 드로어의 3계층 오버라이드(엔드포인트를 따르는 그 3계층）。 */
+/** 모델 설정 드로어의 3계층 오버라이드(엔드포인트를 따르는 그 3계층). */
 export function ProfileRetryFields({
   value,
   onChange,
@@ -197,7 +197,7 @@ export function ProfileRetryFields({
   );
 }
 
-/** 「재시도 및 백오프」 탭: 5 계층의 전역 기본값。 */
+/** 「재시도 및 백오프」 탭: 5 계층의 전역 기본값. */
 export function RetryPolicyPanel() {
   const t = useTranslations("llmPage");
   const [policy, setPolicy] = React.useState<LLMRetryPolicy>(ZERO_POLICY);
@@ -224,7 +224,7 @@ export function RetryPolicyPanel() {
     if (saving) return;
     setSaving(true);
     try {
-      // 백엔드가 범위를 벗어난 값을 구간으로 클램프해 반환, 반환값으로 바로 갱신, 보이는 그대로 저장됨。
+      // 백엔드가 범위를 벗어난 값을 구간으로 클램프해 반환, 반환값으로 바로 갱신, 보이는 그대로 저장됨.
       const saved = await api.saveLLMRetryPolicy(policy);
       setPolicy({ ...ZERO_POLICY, ...saved });
       toast.success(t("retry.toast.saved"));

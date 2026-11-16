@@ -403,7 +403,7 @@ FROM task_llm_profiles WHERE task_id=$1 ORDER BY position`, taskID)
 // activeProfileID=0 selects the first entry. An empty list restores the existing
 // agent-binding/global fallback behavior.
 // 종료 상태(done/failed/timeout) 작업도 체인 수정 허용: 작업 종료 후에도 메인 Agent 대화는 여전히 이 체인을 거침,
-// 체인상 모델을 사용할 수 없을 때 반드시 교체 가능해야 함, 그렇지 않으면 완료된 작업과 더 이상 상호작용할 수 없음。
+// 체인상 모델을 사용할 수 없을 때 반드시 교체 가능해야 함, 그렇지 않으면 완료된 작업과 더 이상 상호작용할 수 없음.
 func (d *DB) ReplaceTaskLLMProfiles(taskID int64, profileIDs []int64, activeProfileID int64) error {
 	tx, err := d.Begin()
 	if err != nil {

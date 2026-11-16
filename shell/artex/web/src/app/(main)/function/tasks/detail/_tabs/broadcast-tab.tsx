@@ -40,8 +40,8 @@ const POLL_MS = 8000;
 type KindMeta = { icon: LucideIcon; dot: string; chip: string };
 
 // 브로드캐스트 보드 자체의 표시 메타데이터. 탐색 경로 그래프 것을 의도적으로 재사용 안 함: 그래프는 토폴로지 관점(노드 카드, 연결선 배색)),
-// 브로드캐스트는 흐름 관점(타임라인 행)으로, 양쪽의 정보 밀도와 색상 요구가 달라 각자 발전시키는 편이 간편함。
-// 문구는 i18n(taskDetail.broadcastTab.kind)으로 처리, 여기엔 아이콘과 색상만 남김。
+// 브로드캐스트는 흐름 관점(타임라인 행)으로, 양쪽의 정보 밀도와 색상 요구가 달라 각자 발전시키는 편이 간편함.
+// 문구는 i18n(taskDetail.broadcastTab.kind)으로 처리, 여기엔 아이콘과 색상만 남김.
 const KIND_META: Record<string, KindMeta> = {
   begin: {
     icon: FlagIcon,
@@ -89,11 +89,11 @@ function kindKeyOf(kind: string): string {
   return kind in KIND_META ? kind : "fact";
 }
 
-// 필터링 가능한 타입. 시작점(fact/state=origin)별도 나열 안 함, 「사실」과 함께 필터링됨。
+// 필터링 가능한 타입. 시작점(fact/state=origin)별도 나열 안 함, 「사실」과 함께 필터링됨.
 const FILTER_KINDS: ExploreKind[] = ["goal", "intent", "fact", "finding", "hint", "digest"];
 
 // goal / intent 의 상태 의미는 전역 status 테이블이 제공(StatusBadge);나머지 타입의 상태는 다음에서만
-// 그래프와 알림에 나타나므로 여기에 하나 보충(문구는 i18n으로, 여기엔 색상만 유지)。
+// 그래프와 알림에 나타나므로 여기에 하나 보충(문구는 i18n으로, 여기엔 색상만 유지).
 const STATE_TONE: Record<string, Record<string, Tone>> = {
   fact: {
     origin: "slate",
@@ -114,7 +114,7 @@ const STATE_TONE: Record<string, Record<string, Tone>> = {
   },
 };
 
-// 태스크 루트는 state=origin 의 fact, 브로드캐스트에서는 「시작점」으로 읽음」。
+// 태스크 루트는 state=origin 의 fact, 브로드캐스트에서는 「시작점」으로 읽음」.
 function viewKind(n: TaskNode): string {
   return n.type === "fact" && n.state === "origin" ? "begin" : n.type;
 }
@@ -195,7 +195,7 @@ function KindChip({ kind }: { kind: string }) {
 }
 
 // 노드에 앵커된 자산: 타입 라벨 + 식별 가능한 텍스트. 데이터는 브리핑 페이지와 함께 전달됨(node id → 자산),
-// 펼칠 때 바로 표시, 추가 요청 없음. 유형 문구는 i18n(assetType) 사용, 미지원 유형은 원본 문자열로 폴백。
+// 펼칠 때 바로 표시, 추가 요청 없음. 유형 문구는 i18n(assetType) 사용, 미지원 유형은 원본 문자열로 폴백.
 function AssetList({ assets, dense = false }: { assets: FindingAsset[]; dense?: boolean }) {
   const t = useTranslations("taskDetail.broadcastTab");
   if (assets.length === 0) return null;
@@ -224,8 +224,8 @@ function AssetList({ assets, dense = false }: { assets: FindingAsset[]; dense?: 
   );
 }
 
-// 상·하류 항목에 호버 시 뜨는 노드 카드: 유형/상태/출처/시간 + 요약 + payload 조각 + 관련 자산。
-// 데이터는 이 페이지가 이미 가진 refs에서 가져옴, 추가 요청 안 함——알림 API가 이미 이웃 노드를 통째로 가져옴。
+// 상·하류 항목에 호버 시 뜨는 노드 카드: 유형/상태/출처/시간 + 요약 + payload 조각 + 관련 자산.
+// 데이터는 이 페이지가 이미 가진 refs에서 가져옴, 추가 요청 안 함——알림 API가 이미 이웃 노드를 통째로 가져옴.
 function RelatedNodeCard({ node, assets }: { node: TaskNode; assets: FindingAsset[] }) {
   const t = useTranslations("taskDetail.broadcastTab");
   const kind = viewKind(node);
@@ -255,7 +255,7 @@ function RelatedNodeCard({ node, assets }: { node: TaskNode; assets: FindingAsse
   );
 }
 
-// 한 브로드캐스트가 관련된 상·하류: 상류 = 본 노드를 가리키는 엣지, 하위 = 본 노드에서 나가는 엣지。
+// 한 브로드캐스트가 관련된 상·하류: 상류 = 본 노드를 가리키는 엣지, 하위 = 본 노드에서 나가는 엣지.
 function RelatedList({
   title,
   rows,
@@ -331,7 +331,7 @@ function BroadcastRow({
   const upstream = edges.filter((e) => e.dst === node.id).map((e) => ({ rel: e.rel, id: e.src }));
   const downstream = edges.filter((e) => e.src === node.id).map((e) => ({ rel: e.rel, id: e.dst }));
 
-  // 상대 시간: 임계값으로 구간 전환, 문구와 단위는 i18n 사용. ts 파싱 실패(NaN) 시 빈 문자열 반환, 표시 안 함。
+  // 상대 시간: 임계값으로 구간 전환, 문구와 단위는 i18n 사용. ts 파싱 실패(NaN) 시 빈 문자열 반환, 표시 안 함.
   const relTime = (tsMs: number, nowMs: number): string => {
     if (!nowMs || !tsMs) return "";
     const sec = Math.max(0, (nowMs - tsMs) / 1000);
@@ -451,8 +451,8 @@ export function BroadcastTab({ taskId }: { taskId: string }) {
   const seenRef = React.useRef<Set<string>>(new Set());
   const baselineRef = React.useRef<number | null>(null);
   const streamRef = React.useRef("");
-  // '최신순 1페이지'만이 진짜 실시간 위치; 나머지 위치의 폴링은 읽지 않음 카운트만 갱신，
-  // 목록을 건드리지 않음, 페이지 이동/펼침 시 콘텐츠가 발밑에서 바뀌지 않도록。
+  // '최신순 1페이지'만이 진짜 실시간 위치; 나머지 위치의 폴링은 읽지 않음 카운트만 갱신,
+  // 목록을 건드리지 않음, 페이지 이동/펼침 시 콘텐츠가 발밑에서 바뀌지 않도록.
   const atLive = page === 1 && order === "desc";
 
   React.useEffect(() => {
@@ -461,7 +461,7 @@ export function BroadcastTab({ taskId }: { taskId: string }) {
     return () => clearInterval(t);
   }, []);
 
-  // 입력 디바운스: 타이핑이 300ms 멈춰야 실제 조회하며 첫 페이지로 복귀。
+  // 입력 디바운스: 타이핑이 300ms 멈춰야 실제 조회하며 첫 페이지로 복귀.
   React.useEffect(() => {
     const t = setTimeout(() => {
       setQuery(queryInput);
@@ -474,7 +474,7 @@ export function BroadcastTab({ taskId }: { taskId: string }) {
     let alive = true;
     let rendered = false; // 이번 쿼리에서 콘텐츠를 이미 렌더링한 적이 있는지
     // 태스크/필터/정렬 전환 = 알림 스트림을 바꾸면: 「신규」 표시와 미읽음 기준선을 지움. 페이지 전환은 스트림 변경이 아님,
-    // 그러지 않으면 최신으로 돌아왔을 때 계산할 미읽음 카운트가 없어짐。
+    // 그러지 않으면 최신으로 돌아왔을 때 계산할 미읽음 카운트가 없어짐.
     const stream = `${taskId}|${kinds.join(",")}|${query}|${order}`;
     if (streamRef.current !== stream) {
       streamRef.current = stream;
@@ -487,7 +487,7 @@ export function BroadcastTab({ taskId }: { taskId: string }) {
         .explorationNodes(taskId, { page, size, kinds, q: query, order })
         .then((r) => {
           if (!alive) return;
-          // 라이브 슬롯은 매 라운드 새로고침;다른 위치는 최초 한 번만 렌더링하고, 이후 폴링은 읽지 않음 카운트만 갱신。
+          // 라이브 슬롯은 매 라운드 새로고침;다른 위치는 최초 한 번만 렌더링하고, 이후 폴링은 읽지 않음 카운트만 갱신.
           if (atLive || !rendered) {
             rendered = true;
             setItems(r.items);
@@ -509,7 +509,7 @@ export function BroadcastTab({ taskId }: { taskId: string }) {
           setLoaded(true);
         })
         .catch(() => {
-          // 폴링은 best-effort: 직전 성공한 브로드캐스트 내용 유지, 다음 라운드에 자동 재시도。
+          // 폴링은 best-effort: 직전 성공한 브로드캐스트 내용 유지, 다음 라운드에 자동 재시도.
         });
     void load();
     if (!live) {
@@ -536,7 +536,7 @@ export function BroadcastTab({ taskId }: { taskId: string }) {
   };
 
   // 서버의 refs는 「현재 페이지에 없는 이웃」만 보완하며, 같은 페이지 노드 간 참조는 items가 자체적으로 처리,
-  // 그렇지 않으면 인접한 두 방송이 서로 참조할 때 밋밋한 '노드'로 퇴화함 #id」。
+  // 그렇지 않으면 인접한 두 방송이 서로 참조할 때 밋밋한 '노드'로 퇴화함 #id」.
   const nodeIndex = React.useMemo(() => {
     const idx: Record<string, TaskNode> = { ...refs };
     for (const n of items) idx[n.id] = n;
@@ -547,12 +547,12 @@ export function BroadcastTab({ taskId }: { taskId: string }) {
   const start = total === 0 ? 0 : (page - 1) * size + 1;
   const end = (page - 1) * size + items.length;
 
-  // 태스크나 필터 전환 후 항목 수가 줄면, 범위를 벗어난 페이지 번호를 되돌림。
+  // 태스크나 필터 전환 후 항목 수가 줄면, 범위를 벗어난 페이지 번호를 되돌림.
   React.useEffect(() => {
     if (page > pageCount) setPage(pageCount);
   }, [page, pageCount]);
 
-  // 일별 그룹화: 알림 스트림을 날짜별로 줄바꿈, 장기 작업 페이지 전환 시에도 「어느 날 일인지」 알아볼 수 있음」。
+  // 일별 그룹화: 알림 스트림을 날짜별로 줄바꿈, 장기 작업 페이지 전환 시에도 「어느 날 일인지」 알아볼 수 있음」.
   const groups: Array<{ day: string; rows: TaskNode[] }> = [];
   for (const node of items) {
     const ts = Date.parse(node.ts);

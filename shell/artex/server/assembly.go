@@ -235,7 +235,7 @@ func wireTools(pg *db.DB, domainReg map[string]actool.CoreTool) {
 	// bashInteractiveShellNote is appended to Bash's description ONLY for agents whose
 	// interactive_shell is on, so Bash points at shell_open for interactive programs
 	// without ever referencing a tool that isn't injected (§14.1/§14.2).
-	const bashInteractiveShellNote = "\n\n【대화형 입력】이 필요한 프로그램(msfconsole / ssh 대화형 로그인 / mysql、psql、python 등 REPL / 비밀번호 또는 yes/no 프롬프트 / nc 리버스 shell)은 Bash 를 쓰지 마세요(stdin 이 없어 멈춥니다). shell_open 으로 대화형 세션을 여세요(끝나면 shell_close). 일회성·비대화형 명령은 계속 Bash 를 쓰세요."
+	const bashInteractiveShellNote = "\n\n【대화형 입력】이 필요한 프로그램(msfconsole / ssh 대화형 로그인 / mysql, psql, python 등 REPL / 비밀번호 또는 yes/no 프롬프트 / nc 리버스 shell)은 Bash 를 쓰지 마세요(stdin 이 없어 멈춥니다). shell_open 으로 대화형 세션을 여세요(끝나면 shell_close). 일회성·비대화형 명령은 계속 Bash 를 쓰세요."
 	agent.ToolResolve = func(ctx context.Context, agentKey string, tools []actool.CoreTool) []actool.CoreTool {
 		rows, err := pg.ListTools()
 		if err != nil {

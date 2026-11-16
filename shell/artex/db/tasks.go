@@ -38,17 +38,17 @@ type Task struct {
 	ParentRef          string     `json:"parent_ref,omitempty"` // 부모 태스크 id(오케스트레이션 spawn 기록;비어 있음=최상위)
 	CreatedAt          time.Time  `json:"created_at"`
 	CompletedAt        *time.Time `json:"completed_at,omitempty"` // 종료 상태(done/failed/timeout)에 진입한 시각;비종료 상태는 nil
-	// 태스크 레벨 타임아웃(docs/태스크 레벨 타임아웃 및 마무리 설계 참조.md)。
+	// 태스크 레벨 타임아웃(docs/태스크 레벨 타임아웃 및 마무리 설계 참조.md).
 	TimeoutSeconds int        `json:"timeout_seconds"`        // 0=시간 제한 없음
 	FirstRunAt     *time.Time `json:"first_run_at,omitempty"` // 최초로 실제 실행을 시작한 시점(~ 아님 created_at);nil=아직 실행 안 됨
 	DeadlineAt     *time.Time `json:"deadline_at,omitempty"`  // = first_run_at + timeout_seconds;nil=제한 없음 또는 미실행
-	// planner 하트비트 트리거 간격(초): 직전 라운드 plan 종료/작업 시작으로부터 이 값만큼 경과했고 그동안 트리거가 없을 때 → 한 라운드 트리거。
-	// 하한=기본값=300(5min)，미만이면 모두 300으로 올림(CreateTask에서 정규화). 참조: docs/planner-trigger-impl-plan.md
+	// planner 하트비트 트리거 간격(초): 직전 라운드 plan 종료/작업 시작으로부터 이 값만큼 경과했고 그동안 트리거가 없을 때 → 한 라운드 트리거.
+	// 하한=기본값=300(5min), 미만이면 모두 300으로 올림(CreateTask에서 정규화). 참조: docs/planner-trigger-impl-plan.md
 	PlanHeartbeatSeconds int `json:"plan_heartbeat_seconds"`
 	// CoverageEnabled '자산 커버리지 기능'의 마스터 스위치(기본 true). false일 때: 테스트 ...을 계산/표시하지 않음
-	// 커버리지, 자동 누적 안 함 task_scope(source=auto)、agent 에 개방하지 않음 add_task_scope/
-	// list_untested_assets、situational 에 coverage 블록을 주입하지 않음(scope 필드는 유지). company 연관
-	// (task_scope kind=company)이 스위치와 무관, 영향받지 않음. 참조 db/task_scope.go。
+	// 커버리지, 자동 누적 안 함 task_scope(source=auto), agent 에 개방하지 않음 add_task_scope/
+	// list_untested_assets, situational 에 coverage 블록을 주입하지 않음(scope 필드는 유지). company 연관
+	// (task_scope kind=company)이 스위치와 무관, 영향받지 않음. 참조 db/task_scope.go.
 	CoverageEnabled bool `json:"coverage_enabled"`
 }
 
@@ -70,7 +70,7 @@ type TaskDeletePreparation struct {
 }
 
 // IsTerminal reports whether a task status is a terminal (finished) state.
-// 단일 진실 소스, 곳곳에 흩어진 done/failed 하드코딩 판정을 대체。
+// 단일 진실 소스, 곳곳에 흩어진 done/failed 하드코딩 판정을 대체.
 func IsTerminal(status string) bool {
 	return status == "done" || status == "failed" || status == "timeout"
 }
@@ -78,8 +78,8 @@ func IsTerminal(status string) bool {
 // CreateTask creates an exploration + task in one transaction and returns the task.
 // timeoutSeconds is the task-level wall-clock budget (0 = 시간 제한 없음); deadline_at is
 // stamped later at first real run (see engine), not here.
-// MinPlanHeartbeatSeconds planner 하트비트 간격의 하한 = 기본값 = 10min。
-// 그것 미만이면(기본값 0 / 음수 / 잘못 설정된 작은 값 포함) 모두 10min으로 올려 planner가 터지는 것을 방지。
+// MinPlanHeartbeatSeconds planner 하트비트 간격의 하한 = 기본값 = 10min.
+// 그것 미만이면(기본값 0 / 음수 / 잘못 설정된 작은 값 포함) 모두 10min으로 올려 planner가 터지는 것을 방지.
 const MinPlanHeartbeatSeconds = 600
 
 // MaxTaskSourceCount bounds the amount of live inherited context one task can
@@ -152,9 +152,9 @@ type TaskCreateOptions struct {
 	TimeoutSeconds       int
 	PlanHeartbeatSeconds int
 	// CoverageEnabled '자산 커버리지 기능' 스위치;nil=기본 켜짐(true), 이 스위치에 무관심한 생성이
-	// 경로(오케스트레이션 spawn, 구 API)는 원래 동작 유지. web 작업 생성 시에만 명시적으로 false 전달해 끌 수 있음。
+	// 경로(오케스트레이션 spawn, 구 API)는 원래 동작 유지. web 작업 생성 시에만 명시적으로 false 전달해 끌 수 있음.
 	CoverageEnabled *bool
-	// InterceptRules 작업 단위 자산 차단 규칙임, 생성 시 작업과 함께 동일 트랜잭션 내에서 기록 task_intercept_rules。
+	// InterceptRules 작업 단위 자산 차단 규칙임, 생성 시 작업과 함께 동일 트랜잭션 내에서 기록 task_intercept_rules.
 	InterceptRules []TaskInterceptRuleInput
 }
 
@@ -363,7 +363,7 @@ func (d *DB) SetParentRef(id int64, parentRef string) error {
 
 // ListTasks returns alive tasks with pinned tasks first, then newest ids.
 func (d *DB) ListTasks() ([]*Task, error) {
-	// id BIGSERIAL이므로, 같은 시각에 생성된 태스크도 안정적이고 고유한 순서를 가짐。
+	// id BIGSERIAL이므로, 같은 시각에 생성된 태스크도 안정적이고 고유한 순서를 가짐.
 	rows, err := d.Query(`SELECT ` + taskCols + ` FROM tasks WHERE deleted_at IS NULL
 ORDER BY (pinned_at IS NOT NULL) DESC, pinned_at DESC NULLS LAST, id DESC`)
 	if err != nil {

@@ -284,7 +284,7 @@ func TestPrepareConfigUpdatePortTypeTolerance(t *testing.T) {
 //
 //	신규 생성 시 DB 에 base_url:"" 저장(생성 경로는 프런트가 제출한 config 를 바로 저장, MergeConfig 미경유)
 //	→ 첫 번째 저장, MergeConfig 가 빈 문자열을 명시적 비우기로 보고 해당 키를 delete
-//	→ 두 번째 저장, incoming 은 여전히 ""、stored 에는 이미 그 키가 없어 「주소가 바뀜」으로 판정
+//	→ 두 번째 저장, incoming 은 여전히 "", stored 에는 이미 그 키가 없어 「주소가 바뀜」으로 판정
 //	→ bot_token 은 마스킹 회신 값 → 400「목적지 주소가 변경되었으니 자격증명 필드도 다시 입력하세요」
 //
 // 사용자는 아무것도 안 바꿨는데 Bot Token 을 다시 붙여 넣기 전까지 더 이상 저장되지 않는다.

@@ -39,7 +39,7 @@ export default function Layout({ children }: Readonly<{ children: ReactNode }>) 
     } else {
       // 클라이언트 가드가 미로그인으로 판단할 때는 반드시 cookie 도 함께 비워야 함: 그렇지 않으면 proxy.ts 가 단지
       // “cookie 존재함”우리를 /login 에서 다시 메인 화면으로 리다이렉트해, 이 가드와 왕복 튕김 발생
-      // 무한 리다이렉트 발생 → 화이트 스크린(cookie와 localStorage 불일치 시 발생）。
+      // 무한 리다이렉트 발생 → 화이트 스크린(cookie와 localStorage 불일치 시 발생).
       auth.clearToken();
       window.location.href = "/login";
     }

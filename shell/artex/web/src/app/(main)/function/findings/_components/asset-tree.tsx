@@ -22,7 +22,7 @@ import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/in
 import type { FindingAssetKind, FindingAssetNode } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-// 아이콘은 자산 페이지의 유형 매핑을 따라, 같은 종류 자산이 두 곳에서 동일하게 보임。
+// 아이콘은 자산 페이지의 유형 매핑을 따라, 같은 종류 자산이 두 곳에서 동일하게 보임.
 const KIND_ICON: Record<FindingAssetKind, LucideIcon> = {
   company: BuildingIcon,
   root_domain: GlobeIcon,
@@ -35,11 +35,11 @@ const KIND_ICON: Record<FindingAssetKind, LucideIcon> = {
 };
 
 // TreeNode 노드 배열로 조립한 트리. 백엔드가 이미 「같은 부모 아래 발견 많은 것이 앞」 순으로 정렬함,
-// 여기서는 배열 순서대로 마운트하기만 하면 됨。
+// 여기서는 배열 순서대로 마운트하기만 하면 됨.
 interface TreeNode extends FindingAssetNode {
   children: TreeNode[];
   depth: number;
-  /** 트리에 실제로 렌더링되는 텍스트;전체 label은 label에 유지(호버 툴팁과 브레드크럼용))。 */
+  /** 트리에 실제로 렌더링되는 텍스트;전체 label은 label에 유지(호버 툴팁과 브레드크럼용)). */
   display: string;
 }
 
@@ -56,7 +56,7 @@ function parseAssetURL(raw: string): URL | null {
 }
 
 // hostOf 노드가 대표하는 호스트 추출: URL은 hostname, 「host:port」는 host, 그 외는 그대로
-// 레이블 자체(루트 도메인 / 서브도메인 / IP)。
+// 레이블 자체(루트 도메인 / 서브도메인 / IP).
 function hostOf(label: string): string {
   const url = parseAssetURL(label);
   if (url) return stripBrackets(url.hostname);
@@ -66,23 +66,23 @@ function hostOf(label: string): string {
 
 // shortLabel 부모 노드와 중복되는 접두사 제거. service / endpoint 의 label 은 전체 URL 이고,
 // 호스트 도메인/IP 는 윗줄에 이미 적혀 있음 —— 깊은 노드는 원래 좁은데 host 를 또 반복하면, 정작
-// 정보량이 있는 포트와 경로가 전부 잘려버림. 전체 값은 여전히 title과 브레드크럼에 있음。
+// 정보량이 있는 포트와 경로가 전부 잘려버림. 전체 값은 여전히 title과 브레드크럼에 있음.
 function shortLabel(node: FindingAssetNode, parent?: FindingAssetNode): string {
   if (!parent) return node.label;
 
-  // 서브도메인은 루트 도메인 아래에 달림: 루트 도메인 접미사를 제거하고 자기 부분만 남김。
+  // 서브도메인은 루트 도메인 아래에 달림: 루트 도메인 접미사를 제거하고 자기 부분만 남김.
   if (node.kind === "subdomain" && node.label.endsWith(`.${parent.label}`)) {
     return node.label.slice(0, -(parent.label.length + 1)) || node.label;
   }
   if (node.kind !== "service" && node.kind !== "endpoint") return node.label;
 
-  // 부모 라벨이 바로 자신의 접두사인 경우(인터페이스가 같은 URL 서비스 하위, 서비스가 같은 IP 하위): 바로 잘라냄。
+  // 부모 라벨이 바로 자신의 접두사인 경우(인터페이스가 같은 URL 서비스 하위, 서비스가 같은 IP 하위): 바로 잘라냄.
   if (node.label.startsWith(parent.label)) {
     return node.label.slice(parent.label.length) || node.label;
   }
 
   // 그렇지 않으면 부모 노드가 실제로 이 URL의 호스트일 때만 축약하며, 아니면 식별 정보를 잃게 됨
-  // (예컨대 서비스가 서브도메인 자산 행이 없어 루트 도메인 바로 아래에 걸리면 전체를 표시해야 함 URL)。
+  // (예컨대 서비스가 서브도메인 자산 행이 없어 루트 도메인 바로 아래에 걸리면 전체를 표시해야 함 URL).
   if (hostOf(node.label) !== hostOf(parent.label)) return node.label;
 
   const url = parseAssetURL(node.label);
@@ -103,7 +103,7 @@ export function buildAssetTree(nodes: FindingAssetNode[]): TreeNode[] {
     const current = byKey.get(node.key);
     if (!current) continue;
     const parent = node.parent ? byKey.get(node.parent) : undefined;
-    // 부모 노드가 없을 때(계층 잘림으로 누락) 최상위로 올려, 서브트리 전체가 사라지지 않게 함。
+    // 부모 노드가 없을 때(계층 잘림으로 누락) 최상위로 올려, 서브트리 전체가 사라지지 않게 함.
     if (parent) {
       parent.children.push(current);
       current.display = shortLabel(node, parent);
@@ -120,7 +120,7 @@ export function buildAssetTree(nodes: FindingAssetNode[]): TreeNode[] {
 }
 
 // assetPathOf 최상위부터 해당 노드까지의 경로 반환, 우측 브레드크럼용. 각 단계도 상대 경로만 표시
-// 상위 레벨 대비 증분(display), 전체 값은 label 에 보관。
+// 상위 레벨 대비 증분(display), 전체 값은 label 에 보관.
 export function assetPathOf(nodes: FindingAssetNode[], key: string | null): (FindingAssetNode & { display: string })[] {
   if (!key) return [];
   const byKey = new Map(nodes.map((n) => [n.key, n]));
@@ -135,8 +135,8 @@ export function assetPathOf(nodes: FindingAssetNode[], key: string | null): (Fin
   return path.map((node, index) => ({ ...node, display: shortLabel(node, path[index - 1]) }));
 }
 
-// filterTree 키워드로 필터링: 매치된 노드 유지, 그 전체 조상 체인도 유지(조상 자체는 매치 안 돼도 됨)。
-// 적중 노드의 하위 항목도 함께 유지하여 계속 드릴다운하기 편하게。
+// filterTree 키워드로 필터링: 매치된 노드 유지, 그 전체 조상 체인도 유지(조상 자체는 매치 안 돼도 됨).
+// 적중 노드의 하위 항목도 함께 유지하여 계속 드릴다운하기 편하게.
 function filterTree(nodes: TreeNode[], keyword: string): TreeNode[] {
   const kw = keyword.trim().toLowerCase();
   if (!kw) return nodes;
@@ -150,7 +150,7 @@ function filterTree(nodes: TreeNode[], keyword: string): TreeNode[] {
   return nodes.map(walk).filter((n): n is TreeNode => n !== null);
 }
 
-// collectKeys 한 (서브)트리의 모든 key 수집, '일치 항목 전체 펼치기'용」。
+// collectKeys 한 (서브)트리의 모든 key 수집, '일치 항목 전체 펼치기'용」.
 function collectKeys(nodes: TreeNode[], out: Set<string> = new Set()): Set<string> {
   for (const node of nodes) {
     out.add(node.key);
@@ -166,9 +166,9 @@ interface AssetTreeProps {
   loading?: boolean;
   truncated?: boolean;
   droppedKinds?: string[];
-  /** 자산을 선택하지 않았을 때 우측에 표시되는 전체 발견 수, 「전체 자산」 행에 사용。 */
+  /** 자산을 선택하지 않았을 때 우측에 표시되는 전체 발견 수, 「전체 자산」 행에 사용. */
   findingTotal: number;
-  /** 자산 뷰는 폴링하지 않으며, 트리 카운트는 이 버튼이나 페이지 내 추가/삭제/수정으로 갱신됨。 */
+  /** 자산 뷰는 폴링하지 않으며, 트리 카운트는 이 버튼이나 페이지 내 추가/삭제/수정으로 갱신됨. */
   onRefresh?: () => void;
 }
 
@@ -186,13 +186,13 @@ export function AssetTree({
   const kindLabel = (kind: string) => (t.has(`assetTree.kind.${kind}`) ? t(`assetTree.kind.${kind}`) : kind);
   const [keyword, setKeyword] = React.useState("");
   const [expanded, setExpanded] = React.useState<Set<string>>(() => new Set());
-  // 사용자가 수동으로 접은 노드를 기억하여, 「기본 최상위 펼침」이 갱신 때마다 다시 펼치지 않게 함。
+  // 사용자가 수동으로 접은 노드를 기억하여, 「기본 최상위 펼침」이 갱신 때마다 다시 펼치지 않게 함.
   const [collapsed, setCollapsed] = React.useState<Set<string>>(() => new Set());
 
   const roots = React.useMemo(() => buildAssetTree(nodes), [nodes]);
   const visible = React.useMemo(() => filterTree(roots, keyword), [roots, keyword]);
 
-  // 검색 시 일치한 분기를 모두 펼침, 아니면 일치 항목이 접힌 노드에 숨어 검색 안 한 것과 같음。
+  // 검색 시 일치한 분기를 모두 펼침, 아니면 일치 항목이 접힌 노드에 숨어 검색 안 한 것과 같음.
   const searching = keyword.trim() !== "";
   const searchKeys = React.useMemo(() => (searching ? collectKeys(visible) : null), [searching, visible]);
 
@@ -200,7 +200,7 @@ export function AssetTree({
     (node: TreeNode) => {
       if (searchKeys) return searchKeys.has(node.key);
       if (expanded.has(node.key)) return true;
-      // 최상위는 기본 한 단계 펼침: 더 깊은 레벨은 사용자가 직접 열어야 함, 한 번에 수천 행 펼침 방지。
+      // 최상위는 기본 한 단계 펼침: 더 깊은 레벨은 사용자가 직접 열어야 함, 한 번에 수천 행 펼침 방지.
       return node.depth === 0 && !collapsed.has(node.key);
     },
     [collapsed, expanded, searchKeys],

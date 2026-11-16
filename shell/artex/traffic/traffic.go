@@ -131,7 +131,7 @@ const (
 // TrafficSearchDescription is persisted into the tool catalog for new and
 // upgraded installations. Keep it in the traffic package so the runtime tool
 // and the catalog migration cannot drift apart.
-const TrafficSearchDescription = "기록 프록시가 수집한 대상 트래픽을 조회한다(host 는 필수; 베어 호스트、호스트:포트 또는 전체 URL 지원, URL 부분 문자열이나 본문 키워드로 추가 필터 가능)。포트를 지정하면 해당 서비스의 트래픽만 반환하여 같은 IP 의 다른 포트가 섞이는 것을 방지한다。body_contains 는 이미 수집한 요청/응답 헤더와 본문에서 전문 검색을 하며, 임의의 부분 문자열과 한국어(최소 3자)를 지원한다。극히 가벼운 색인(id/method/url/status/resp_len)만 반환하고 응답 내용은 포함하지 않는다; 결과가 비어 있지 않으면 반드시 traffic_get 으로 요청/응답을 하나씩 확인한 뒤, 현재 취약점을 실제로 뒷받침하는 ID 를 bind_finding_traffic 에 넘긴다。기본은 3건만 반환하고 페이지당 최대 10건; 결과가 많으면 page 로 넘긴다。"
+const TrafficSearchDescription = "기록 프록시가 수집한 대상 트래픽을 조회한다(host 는 필수; 베어 호스트, 호스트:포트 또는 전체 URL 지원, URL 부분 문자열이나 본문 키워드로 추가 필터 가능). 포트를 지정하면 해당 서비스의 트래픽만 반환하여 같은 IP 의 다른 포트가 섞이는 것을 방지한다. body_contains 는 이미 수집한 요청/응답 헤더와 본문에서 전문 검색을 하며, 임의의 부분 문자열과 한국어(최소 3자)를 지원한다. 극히 가벼운 색인(id/method/url/status/resp_len)만 반환하고 응답 내용은 포함하지 않는다; 결과가 비어 있지 않으면 반드시 traffic_get 으로 요청/응답을 하나씩 확인한 뒤, 현재 취약점을 실제로 뒷받침하는 ID 를 bind_finding_traffic 에 넘긴다. 기본은 3건만 반환하고 페이지당 최대 10건; 결과가 많으면 page 로 넘긴다."
 
 // Traffic runs the recording proxy and owns the file tree + index.
 type Traffic struct {
@@ -278,13 +278,13 @@ func (t *Traffic) initIndex() error {
 	}
 	t.incrementalVacuum = mode == autoVacuumIncremental
 	if !t.incrementalVacuum {
-		log.Printf("[traffic] 인덱스 저장소에 증분 회수 미활성화（auto_vacuum=%d）：트래픽 삭제는 index.sqlite를 축소하지 않음, 변환하려면 스토리지 압축을 한 번 실행해야 함", mode)
+		log.Printf("[traffic] 인덱스 저장소에 증분 회수 미활성화(auto_vacuum=%d): 트래픽 삭제는 index.sqlite를 축소하지 않음, 변환하려면 스토리지 압축을 한 번 실행해야 함", mode)
 	}
 	if _, err := conn.ExecContext(ctx, indexSchema); err != nil {
 		return err
 	}
 	if _, err := conn.ExecContext(ctx, ftsSchema); err != nil {
-		log.Printf("[traffic] 전문 색인을 사용할 수 없어 본문 검색이 비활성화됨(메타데이터 검색은 영향 없음）：%v", err)
+		log.Printf("[traffic] 전문 색인을 사용할 수 없어 본문 검색이 비활성화됨(메타데이터 검색은 영향 없음):%v", err)
 		return nil
 	}
 	t.fts = true
@@ -414,7 +414,7 @@ func (t *Traffic) maybePassthrough(f *mproxy.Flow, err error) {
 		return
 	}
 	if _, loaded := t.pass.LoadOrStore(host, struct{}{}); !loaded {
-		log.Printf("[traffic] %s 와의 MITM 오류, 투과 전달로 전환(해당 host 는 이후 대상에 직접 연결되어 기록 안 되나 요청은 정상 진행）：%v", host, err)
+		log.Printf("[traffic] %s 와의 MITM 오류, 투과 전달로 전환(해당 host 는 이후 대상에 직접 연결되어 기록 안 되나 요청은 정상 진행):%v", host, err)
 	}
 }
 
@@ -456,7 +456,7 @@ func (t *Traffic) record(f *mproxy.Flow) {
 
 	tx, err := t.db.Begin()
 	if err != nil {
-		log.Printf("[traffic] %s 기록 실패(트랜잭션 시작）：%v", url, err)
+		log.Printf("[traffic] %s 기록 실패(트랜잭션 시작):%v", url, err)
 		return
 	}
 	defer tx.Rollback() //nolint:errcheck // no-op once committed
@@ -468,19 +468,19 @@ VALUES(?,?,?,?,?,?,?,?,?,?,'')`,
 		id, now.Unix(), host, method, tmpl, url, f.Response.StatusCode, ct,
 		len(f.Request.Body), len(f.Response.Body))
 	if err != nil {
-		log.Printf("[traffic] %s 기록 실패(인덱스 쓰기）：%v", url, err)
+		log.Printf("[traffic] %s 기록 실패(인덱스 쓰기):%v", url, err)
 		return
 	}
 	rowid, err := res.LastInsertId()
 	if err != nil {
-		log.Printf("[traffic] 레코드 %s 실패(가져오기 rowid）：%v", url, err)
+		log.Printf("[traffic] 레코드 %s 실패(가져오기 rowid):%v", url, err)
 		return
 	}
 
 	if _, err := tx.Exec(`INSERT OR REPLACE INTO exchange_bodies(id,req_head,req_body,req_blob,resp_head,resp_body,resp_blob)
 VALUES(?,?,?,?,?,?,?)`,
 		id, reqHead, reqB.inline, nullIfEmpty(reqB.hash), respHead, respB.inline, nullIfEmpty(respB.hash)); err != nil {
-		log.Printf("[traffic] %s 기록 실패(본문 쓰기)）：%v", url, err)
+		log.Printf("[traffic] %s 기록 실패(본문 쓰기)):%v", url, err)
 		return
 	}
 
@@ -489,7 +489,7 @@ VALUES(?,?,?,?,?,?,?)`,
 			continue
 		}
 		if _, err := tx.Exec(`INSERT OR IGNORE INTO blob_refs(hash,exchange_id) VALUES(?,?)`, h, id); err != nil {
-			log.Printf("[traffic] %s 기록 실패(blob 참조 등록）：%v", url, err)
+			log.Printf("[traffic] %s 기록 실패(blob 참조 등록):%v", url, err)
 			return
 		}
 	}
@@ -499,13 +499,13 @@ VALUES(?,?,?,?,?,?,?)`,
 		// fully searchable even though only its preview is stored inline.
 		idx := strings.Join([]string{url, reqHead, reqB.index, respHead, respB.index}, "\n")
 		if _, err := tx.Exec(`INSERT INTO ex_fts(rowid,content) VALUES(?,?)`, rowid, idx); err != nil {
-			log.Printf("[traffic] %s 기록 실패(전문 색인 쓰기）：%v", url, err)
+			log.Printf("[traffic] %s 기록 실패(전문 색인 쓰기):%v", url, err)
 			return
 		}
 	}
 
 	if err := tx.Commit(); err != nil {
-		log.Printf("[traffic] 기록 %s 실패(커밋）：%v", url, err)
+		log.Printf("[traffic] 기록 %s 실패(커밋):%v", url, err)
 	}
 }
 
@@ -544,13 +544,13 @@ func (t *Traffic) spill(body []byte, contentType string) storedBody {
 	// the store only ever holds bodies above maxInlineBody, deduplicated by hash.
 	blobDir := filepath.Join(t.dir, "_blobs", "sha256", h[:2])
 	if err := os.MkdirAll(blobDir, 0o755); err != nil {
-		log.Printf("[traffic] blob 디렉터리 생성 실패：%v", err)
+		log.Printf("[traffic] blob 디렉터리 생성 실패:%v", err)
 		return storedBody{inline: clipBytes(body, blobPreview), index: indexText()}
 	}
 	blobPath := filepath.Join(blobDir, h+".bin")
 	if _, err := os.Stat(blobPath); os.IsNotExist(err) {
 		if err := os.WriteFile(blobPath, body, 0o644); err != nil {
-			log.Printf("[traffic] blob %s 쓰기 실패：%v", h, err)
+			log.Printf("[traffic] blob %s 쓰기 실패:%v", h, err)
 			return storedBody{inline: clipBytes(body, blobPreview), index: indexText()}
 		}
 	}
@@ -1112,7 +1112,7 @@ func (t *Traffic) DeleteAll() (deleted int64, reclaimed int64, err error) {
 	if err := t.compactIndex(); err != nil {
 		// The deletion is already durable; compaction is disk space, not
 		// correctness, so it must not turn a completed purge into a failed one.
-		log.Printf("[traffic] 인덱스 컴팩션 실패：%v", err)
+		log.Printf("[traffic] 인덱스 컴팩션 실패:%v", err)
 		return deleted, 0, nil
 	}
 	return deleted, before - t.indexBytes(), nil
@@ -1271,8 +1271,8 @@ func (t *Traffic) stageTreesForArchive(dirs, hosts []string, archiveID, taskID i
 	}
 	// 아카이브 경로에 과거 host 디렉터리가 하나도 없더라도(신규 설치 머신의 트래픽은 다음에만 저장) SQLite + _blobs)
 	// 저널을 반드시 남겨야 함: 크래시 지점이 PostgreSQL 커밋과 SQLite 커밋 사이에 있으면, 재시작 후
-	// SQLite 트랜잭션이 롤백되면 이 journal만이 복구 과정에서 host 행 삭제를 보완할 수 있음. 없으면，
-	// 콜드로 전환된 태스크의 전용 트래픽이 핫 DB 에 영구히 남음。
+	// SQLite 트랜잭션이 롤백되면 이 journal만이 복구 과정에서 host 행 삭제를 보완할 수 있음. 없으면,
+	// 콜드로 전환된 태스크의 전용 트래픽이 핫 DB 에 영구히 남음.
 	uniqueHosts := uniqueArchiveHosts(hosts)
 	if len(planned) == 0 && len(uniqueHosts) == 0 {
 		return "", nil, nil
@@ -1360,7 +1360,7 @@ func (t *Traffic) reapStage(stageDir string) {
 	}
 	t.reaping.Go(func() {
 		if err := os.RemoveAll(stageDir); err != nil {
-			log.Printf("[traffic] 과거 트래픽 디렉터리 %s 정리 실패：%v", stageDir, err)
+			log.Printf("[traffic] 과거 트래픽 디렉터리 %s 정리 실패:%v", stageDir, err)
 		}
 	})
 }
@@ -1714,7 +1714,7 @@ func (t *Traffic) reclaim() {
 		ctx := context.Background()
 		conn, err := t.db.Conn(ctx)
 		if err != nil {
-			log.Printf("[traffic] 인덱스 공간 회수 실패(연결 획득）：%v", err)
+			log.Printf("[traffic] 인덱스 공간 회수 실패(연결 획득):%v", err)
 			return
 		}
 		defer conn.Close()
@@ -1725,7 +1725,7 @@ func (t *Traffic) reclaim() {
 			progressed, err := t.reclaimChunk(ctx, conn, &merges)
 			t.wmu.Unlock()
 			if err != nil {
-				log.Printf("[traffic] 인덱스 공간 회수 실패：%v", err)
+				log.Printf("[traffic] 인덱스 공간 회수 실패:%v", err)
 				return
 			}
 			if !progressed {
@@ -1749,7 +1749,7 @@ func (t *Traffic) reclaim() {
 		t.wmu.Lock()
 		defer t.wmu.Unlock()
 		if _, err := conn.ExecContext(ctx, `PRAGMA wal_checkpoint(TRUNCATE)`); err != nil {
-			log.Printf("[traffic] WAL 잘라내기 실패：%v", err)
+			log.Printf("[traffic] WAL 잘라내기 실패:%v", err)
 		}
 	})
 }
@@ -1936,7 +1936,7 @@ func (t *Traffic) query(host, contains, bodyContains string, page, limit int) ([
 			if !t.fts {
 				return nil, fmt.Errorf("현재 인스턴스는 전문 색인이 비활성화되어 본문 검색 불가")
 			}
-			return nil, fmt.Errorf("본문 검색 키워드는 최소 %d 자 필요(현재 %d 자）", minTrigram, utf8.RuneCountInString(b))
+			return nil, fmt.Errorf("본문 검색 키워드는 최소 %d 자 필요(현재 %d 자)", minTrigram, utf8.RuneCountInString(b))
 		}
 		q += ` AND ` + cond
 		args = append(args, arg)
@@ -1971,7 +1971,7 @@ func normalizeSearchHost(raw string) (host, port string, err error) {
 	if strings.Contains(raw, "://") {
 		u, parseErr := url.Parse(raw)
 		if parseErr != nil || u.Host == "" {
-			return "", "", fmt.Errorf("파싱 불가 host：%q", raw)
+			return "", "", fmt.Errorf("파싱 불가 host:%q", raw)
 		}
 		host, port = u.Hostname(), u.Port()
 	} else if h, p, splitErr := net.SplitHostPort(raw); splitErr == nil {
@@ -1983,12 +1983,12 @@ func normalizeSearchHost(raw string) (host, port string, err error) {
 	}
 	host = strings.Trim(strings.TrimSpace(host), "[]")
 	if host == "" {
-		return "", "", fmt.Errorf("파싱 불가 host：%q", raw)
+		return "", "", fmt.Errorf("파싱 불가 host:%q", raw)
 	}
 	if port != "" {
 		p, parseErr := strconv.Atoi(port)
 		if parseErr != nil || p < 1 || p > 65535 {
-			return "", "", fmt.Errorf("포트 무효：%q", port)
+			return "", "", fmt.Errorf("포트 무효:%q", port)
 		}
 		port = strconv.Itoa(p)
 	}
@@ -2009,7 +2009,7 @@ func (t *Traffic) Tools() []actool.CoreTool {
 		Schema: map[string]any{
 			"type": "object",
 			"properties": map[string]any{
-				"host":          map[string]any{"type": "string", "description": "호스트로 필터링(필수; 예: '107.172.96.177'、'107.172.96.177:8082' 또는 'http://107.172.96.177:8082/path')"},
+				"host":          map[string]any{"type": "string", "description": "호스트로 필터링(필수; 예: '107.172.96.177','107.172.96.177:8082' 또는 'http://107.172.96.177:8082/path')"},
 				"contains":      map[string]any{"type": "string", "description": "URL 부분 문자열 필터(선택, 예: 'api' / 'login')"},
 				"body_contains": map[string]any{"type": "string", "description": "본문 전문 검색(선택, 최소 3자), 요청/응답의 헤더와 본문을 매칭, 예: 'password' / 'root:x:0' / '내부망 테스트'"},
 				"limit":         map[string]any{"type": "integer", "description": "페이지당 건수, 기본 3, 최대 10"},
@@ -2028,16 +2028,16 @@ func (t *Traffic) Tools() []actool.CoreTool {
 			}
 			_ = json.Unmarshal(in, &a)
 			if strings.TrimSpace(a.Host) == "" {
-				return actool.Errorf("host 는 필수 매개변수입니다: 베어 호스트、호스트:포트 또는 전체 URL 을 지정하여 전체 DB 스캔을 피하세요。"), nil
+				return actool.Errorf("host 는 필수 매개변수입니다: 베어 호스트, 호스트:포트 또는 전체 URL 을 지정하여 전체 DB 스캔을 피하세요."), nil
 			}
 			rows, err := t.query(a.Host, a.Contains, a.BodyContains, a.Page, a.Limit)
 			if err != nil {
 				return actool.Errorf(err.Error()), nil
 			}
 			if len(rows) == 0 {
-				return actool.Text("일치하는 트래픽이 없습니다。"), nil
+				return actool.Text("일치하는 트래픽이 없습니다."), nil
 			}
-			// 최소 색인으로 축약: 위치 지정에 필요한 필드 + 응답 코드/길이만 유지, 응답 내용은 일절 미포함。
+			// 최소 색인으로 축약: 위치 지정에 필요한 필드 + 응답 코드/길이만 유지, 응답 내용은 일절 미포함.
 			type liteRow struct {
 				ID      string `json:"id"`
 				Method  string `json:"method"`
@@ -2056,7 +2056,7 @@ func (t *Traffic) Tools() []actool.CoreTool {
 
 	get := actool.Build(actool.Spec{
 		Name:        "traffic_get",
-		Description: "id 로 수집된 트래픽 한 건의 요청/응답 원문을 가져온다(너무 크면 절단)。traffic_search 와 함께 써서 중복 curl 을 피한다。",
+		Description: "id 로 수집된 트래픽 한 건의 요청/응답 원문을 가져온다(너무 크면 절단). traffic_search 와 함께 써서 중복 curl 을 피한다.",
 		Schema: map[string]any{
 			"type":       "object",
 			"properties": map[string]any{"id": map[string]any{"type": "string", "description": "traffic_search 가 반환한 id"}},
@@ -2077,7 +2077,7 @@ func (t *Traffic) Tools() []actool.CoreTool {
 
 	blob := actool.Build(actool.Spec{
 		Name:        "traffic_blob",
-		Description: "초대형 요청/응답 본문의 원문을 분할해서 읽는다。traffic_get 에서 '…[truncated] @blob sha256:<hash>' 로 표시되는 부분이 여기에 저장되며, 그 hash 를 넘기면 전체 내용을 가져올 수 있다。한 번에 최대 8KB 를 반환하고, offset 으로 이어서 읽는다(반환 결과에 전체 길이가 나온다)。백업 파일、소스 코드 유출、대용량 JSON 내보내기 등 인라인 임계값을 넘는 응답을 훑어보기에 적합하다。",
+		Description: "초대형 요청/응답 본문의 원문을 분할해서 읽는다. traffic_get 에서 '…[truncated] @blob sha256:<hash>' 로 표시되는 부분이 여기에 저장되며, 그 hash 를 넘기면 전체 내용을 가져올 수 있다. 한 번에 최대 8KB 를 반환하고, offset 으로 이어서 읽는다(반환 결과에 전체 길이가 나온다). 백업 파일, 소스 코드 유출, 대용량 JSON 내보내기 등 인라인 임계값을 넘는 응답을 훑어보기에 적합하다.",
 		Schema: map[string]any{
 			"type": "object",
 			"properties": map[string]any{
@@ -2104,7 +2104,7 @@ func (t *Traffic) Tools() []actool.CoreTool {
 				return actool.Errorf(err.Error()), nil
 			}
 			if len(data) == 0 {
-				return actool.Text(fmt.Sprintf("오프셋 %d가 내용 길이를 초과(전체 길이 %d 바이트）。", a.Offset, total)), nil
+				return actool.Text(fmt.Sprintf("오프셋 %d가 내용 길이를 초과(전체 길이 %d 바이트).", a.Offset, total)), nil
 			}
 			head := fmt.Sprintf("[offset=%d 이번=%d 총 길이=%d]\n", a.Offset, len(data), total)
 			if isBinaryBody("", data) {

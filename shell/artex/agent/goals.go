@@ -128,11 +128,11 @@ func DecomposeGoalsWithProvider(ctx context.Context, prov llm.Provider, dataDir,
 		return nil
 	}
 	// 목표 분해는 일회성 호출임: transcript store를 연결하지 않으므로 agentcore가 ctx에 연결하지 않음
-	// session id（그것은 writer가 있을 때만 걸림, agentcore.Prompt 참조). 반면 session-id 헤더 기준으로는
+	// session id(그것은 writer가 있을 때만 걸림, agentcore.Prompt 참조). 반면 session-id 헤더 기준으로는
 	// 프롬프트 캐싱/스티키 라우팅을 하는 게이트웨이(opencode zen 은 x-opencode-session 이 없으면 바로 400
-	// MissingSessionID）읽는 것은 바로 ctx 의 이 값——보충하지 않으면 「대화 정상, 분해 400」。
+	// MissingSessionID)읽는 것은 바로 ctx 의 이 값——보충하지 않으면 「대화 정상, 분해 400」.
 	// 안정적인 id 하나를 명시적으로 부착: 동일 탐색의 분해 요청이 이를 공유(캐시 히트에 유리), 그리고 명명은
-	// planner/worker 충돌하지 않으며 llmrec.parseSession이 올바르게 귀속할 수 있음。
+	// planner/worker 충돌하지 않으며 llmrec.parseSession이 올바르게 귀속할 수 있음.
 	if ts != nil {
 		ctx = transcript.WithSessionID(ctx, fmt.Sprintf("exp%d-goals", ts.ID()))
 	}
@@ -148,7 +148,7 @@ func DecomposeGoalsWithProvider(ctx context.Context, prov llm.Provider, dataDir,
 	withScope := as != nil && taskID > 0
 	sys := goalsSystem(dataDir, withScope)
 	// set_constraints 항상 사용 가능(asset store에 의존 안 함): 본문에 이미 '작업 제약 먼저 추출 후 목표 분해' 단계 포함
-	// (agent 편집 페이지에서 문구를 수정할 수 있음), 여기서는 도구만 연결하면 됨。
+	// (agent 편집 페이지에서 문구를 수정할 수 있음), 여기서는 도구만 연결하면 됨.
 	tools := []actool.CoreTool{tsx.setGoals(), tsx.setConstraints()}
 	if withScope {
 		tools = append(tools, tsx.addTaskScope())
@@ -171,7 +171,7 @@ func DecomposeGoalsWithProvider(ctx context.Context, prov llm.Provider, dataDir,
 		Tools:                  tools,
 		PermissionMode:         acperm.ModeBypass,
 		DisableBackgroundTasks: true,
-		// 3 단계(제약 추출 → 범위 등록 → 목표 분해)에 각각 도구 호출 1회 필요, 마무리 전 누락 방지를 위해 충분한 라운드 부여 set_goals。
+		// 3 단계(제약 추출 → 범위 등록 → 목표 분해)에 각각 도구 호출 1회 필요, 마무리 전 누락 방지를 위해 충분한 라운드 부여 set_goals.
 		MaxTurns:     8,
 		NonStreaming: nonStreaming, // 해당 profile이 비스트리밍을 선택하면 이 경로로 Provider.Complete
 		MaxTokens:    maxTokens,    // 0 = 상한 미전송, 서버 측 기본값으로 결정

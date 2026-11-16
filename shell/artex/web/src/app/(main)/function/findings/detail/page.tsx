@@ -188,7 +188,7 @@ function FindingDetailInner() {
             onOpenDefense={() => setTab("defense")}
           />
         </TabsContent>
-        {/* 개요: 좌측(요약 + 증거) / 우측(상태 영역） */}
+        {/* 개요: 좌측(요약 + 증거) / 우측(상태 영역) */}
         <TabsContent value="overview" className="mt-0">
           <div className="grid gap-4 lg:grid-cols-3">
             {/* 좌측 열 */}

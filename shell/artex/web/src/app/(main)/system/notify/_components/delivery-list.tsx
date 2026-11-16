@@ -15,7 +15,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { api } from "@/lib/api";
 import type { NotificationChannel, NotificationDelivery } from "@/lib/types";
 
-// DeliveryList 전송 기록 표: 채널과 상태로 필터링 가능, 실패 항목은 수동 재전송 가능。
+// DeliveryList 전송 기록 표: 채널과 상태로 필터링 가능, 실패 항목은 수동 재전송 가능.
 export function DeliveryList({ channels }: { channels: NotificationChannel[] }) {
   const t = useTranslations("notifyPage");
   // 전송 상태·심각도 라벨은 전역 공유 `status` 네임스페이스에서 온다(StatusBadge 와 동일 출처).
@@ -149,7 +149,7 @@ export function DeliveryList({ channels }: { channels: NotificationChannel[] }) 
                   <TableCell className="text-muted-foreground text-sm">{d.attempts}</TableCell>
                   <TableCell className="text-muted-foreground max-w-md text-xs break-all">{d.last_error}</TableCell>
                   <TableCell>
-                    {/* 실패/건너뜀만 재전송 진입점 제공: 전달된 것을 재전송하면 중복 푸시 발생。 */}
+                    {/* 실패/건너뜀만 재전송 진입점 제공: 전달된 것을 재전송하면 중복 푸시 발생. */}
                     {(d.state === "failed" || d.state === "skipped") && (
                       <Button size="sm" variant="outline" onClick={() => retry(d.id)}>
                         <RotateCcwIcon /> {t("delivery.resend")}

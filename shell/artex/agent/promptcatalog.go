@@ -1,11 +1,11 @@
 package agent
 
 // 이 파일은 내장 agent의 '기본 프롬프트 본문'(단락 [A]) 열거 가능하고 서버 측에서 멱등 가능하게 변환
-// agent_prompts 테이블에 seed하는 디렉터리 —— toolcatalog.go 의 미러 BuiltinToolSeeds()。
+// agent_prompts 테이블에 seed하는 디렉터리 —— toolcatalog.go 의 미러 BuiltinToolSeeds().
 //
 // 【편집 가능한 본문】만 포함: 단락 [B] trafficTool 와 단락 [C] 중간 산출물 출력 규약은 코드에 고정됨
 // 주입(worker.go 의 workerTrafficBlock/artifactSpec 참조), DB 미저장·편집 불가, 따라서
-// seed에 없음. seed 텍스트는 Go 템플릿 플레이스홀더 사용({{.Goal}} 등), 렌더링 시 런타임 변수로 채움。
+// seed에 없음. seed 텍스트는 Go 템플릿 플레이스홀더 사용({{.Goal}} 등), 렌더링 시 런타임 변수로 채움.
 
 // autoDefaultTmpl is the built-in "Auto" platform-operator agent's prompt. Auto
 // runs via the chat page and drives the platform through tools: task ops

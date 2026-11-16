@@ -249,7 +249,7 @@ const arr = <T>(x: T[] | null | undefined): T[] => x ?? [];
 const tq = (task?: string, sep: "?" | "&" = "?") => (task ? `${sep}task=${encodeURIComponent(task)}` : "");
 
 // findingFilterParams 발견 페이지의 필터 조건을 query string으로 직렬화. 목록 / 그룹 /
-// 자산 트리 / 내보내기가 동일한 것을 공유하므로 필터 항목 추가는 여기만 수정(백엔드도 이것만 파싱)。
+// 자산 트리 / 내보내기가 동일한 것을 공유하므로 필터 항목 추가는 여기만 수정(백엔드도 이것만 파싱).
 function findingFilterParams(q: Omit<FindingQuery, "page" | "pageSize">): URLSearchParams {
   const p = new URLSearchParams();
   if (q.severity && q.severity !== "all") p.set("severity", q.severity);
@@ -270,7 +270,7 @@ function interceptPageQuery(page: number, size: number, filter: InterceptApprova
 }
 
 export const api = {
-  // 백엔드 애플리케이션 버전(release 시 ldflags로 주입, 기본값 "dev"）。
+  // 백엔드 애플리케이션 버전(release 시 ldflags로 주입, 기본값 "dev").
   health: () => get<{ ok: boolean; service: string; version: string }>("/health"),
 
   // ---- auth ----
@@ -342,7 +342,7 @@ export const api = {
   deleteTaskCategory: (id: number) => del<{ deleted: number }>(`/task-categories/${id}`),
   updateTaskCategory: (taskId: string, categoryId?: number) =>
     patch<Task>(`/tasks/${taskId}/category`, { category_id: categoryId ?? null }),
-  // categoryId 생략/undefined = 분류에서 제거(백엔드가 받음 null）
+  // categoryId 생략/undefined = 분류에서 제거(백엔드가 받음 null)
   updateTasksCategory: (taskIds: string[], categoryId?: number) =>
     post<{ items: BatchCategoryItem[]; category: TaskCategory | null }>("/tasks/category/batch", {
       task_ids: taskIds,
@@ -400,7 +400,7 @@ export const api = {
     intentId: string,
     action: "pause" | "resume" | "cancel",
     reason?: string,
-    // cancel 전용: soft(기본, 소프트 삭제, 의도를 deleted로 설정 + 삭제 사유 기록)| hard(실제 삭제, 독점 하위 항목 연쇄 제거)。
+    // cancel 전용: soft(기본, 소프트 삭제, 의도를 deleted로 설정 + 삭제 사유 기록)| hard(실제 삭제, 독점 하위 항목 연쇄 제거).
     mode?: "soft" | "hard",
   ) =>
     post<{
@@ -416,15 +416,15 @@ export const api = {
       request_id: string;
     }>(`/tasks/${taskId}/intents/${intentId}/messages`, { message, request_id: requestId }),
   taskLLMResolution: (id: string) => get<TaskLLMResolutions>(`/tasks/${id}/llm/resolution`),
-  // 성공하지 못한 의도(blocked/exhausted/stopped) 한 건 재실행: open으로 되돌리면 worker가 다시 할당받아 처음부터 재실행。
+  // 성공하지 못한 의도(blocked/exhausted/stopped) 한 건 재실행: open으로 되돌리면 worker가 다시 할당받아 처음부터 재실행.
   rerunIntent: (taskId: string, intentId: string) =>
     post<{ id: string; reopened: number }>(`/tasks/${taskId}/intents/${intentId}/rerun`),
-  // 본 작업의 모든 blocked 의도를 일괄 재실행(한 번의 네트워크/LLM 끊김으로 여러 개가 blocked 된 경우 한 번에 전부 재시도）。
+  // 본 작업의 모든 blocked 의도를 일괄 재실행(한 번의 네트워크/LLM 끊김으로 여러 개가 blocked 된 경우 한 번에 전부 재시도).
   rerunBlocked: (taskId: string) => post<{ id: string; reopened: number }>(`/tasks/${taskId}/intents/rerun-blocked`),
   setActive: (id: string) => post<{ active: string }>("/active", { id }),
   // ---- stats ----
   stats: (task?: string) => get<Stats>(`/stats${tq(task)}`),
-  // 자산 테스트 커버리지(대략, 참고용): 범위 내 자산이 fact에 닿은 비율 + 유형별 총수/테스트됨。
+  // 자산 테스트 커버리지(대략, 참고용): 범위 내 자산이 fact에 닿은 비율 + 유형별 총수/테스트됨.
   taskCoverage: (id: string) =>
     get<{
       enabled: boolean; // 자산 커버리지 기능 활성화 여부; false일 때 나머지 필드는 영값
@@ -434,40 +434,40 @@ export const api = {
       pct: number | null;
       by_type: { type: string; total: number; tested: number }[];
     }>(`/tasks/${id}/coverage`),
-  // 자산 커버리지 맵: 범위 내 전체 자산 + 연결용 루트 도메인/회사 노드, 포함 tested/in_scope。
+  // 자산 커버리지 맵: 범위 내 전체 자산 + 연결용 루트 도메인/회사 노드, 포함 tested/in_scope.
   taskCoverageGraph: (id: string) => get<CoverageGraphData>(`/tasks/${id}/coverage-graph`),
-  // 전역 llm_usage 집계(대시보드 신버전 token 뷰): profile 별 총량 + 일별 버킷화。
+  // 전역 llm_usage 집계(대시보드 신버전 token 뷰): profile 별 총량 + 일별 버킷화.
   usageStats: (days = 365) => get<UsageStats>(`/tokens/usage?days=${days}`),
-  // ---- 목표 관리(개요）----
-  // 이 작업의 모든 목표（text/vulnclass/state）。
+  // ---- 목표 관리(개요)----
+  // 이 작업의 모든 목표(text/vulnclass/state).
   taskGoals: (id: string) =>
     get<{ goals: TaskGoal[] | null }>(`/tasks/${id}/goals`).then((response) => ({ goals: arr(response.goals) })),
-  // 수동으로 목표 추가: 그래프에 기록하고 planner에 알림, 작업 재활성화。
+  // 수동으로 목표 추가: 그래프에 기록하고 planner에 알림, 작업 재활성화.
   addGoal: (id: string, text: string, vulnclass?: string) =>
     post<TaskGoal>(`/tasks/${id}/goals`, { text, vulnclass: vulnclass ?? "" }),
-  // 목표 텍스트(및 vulnclass) 수동 수정: planner에 'old에서 new로 변경' 통지, 태스크 부활。
+  // 목표 텍스트(및 vulnclass) 수동 수정: planner에 'old에서 new로 변경' 통지, 태스크 부활.
   updateGoal: (id: string, goalId: string, text: string, vulnclass?: string) =>
     patch<TaskGoal>(`/tasks/${id}/goals/${goalId}`, { text, vulnclass: vulnclass ?? "" }),
-  // 수동으로 목표 삭제(하드 삭제): planner에 알리며, 삭제 시 작업을 되살리지 않음。
+  // 수동으로 목표 삭제(하드 삭제): planner에 알리며, 삭제 시 작업을 되살리지 않음.
   deleteGoal: (id: string, goalId: string) => del<{ ok: boolean }>(`/tasks/${id}/goals/${goalId}`),
 
-  // ---- 작업 제약 관리(개요）----
-  // 이 태스크의 전체 작업 제약（allow/deny）。
+  // ---- 작업 제약 관리(개요)----
+  // 이 태스크의 전체 작업 제약(allow/deny).
   taskConstraints: (id: string) =>
     get<{ constraints: TaskConstraint[] | null }>(`/tasks/${id}/constraints`).then((response) => ({
       constraints: arr(response.constraints),
     })),
-  // 제약 추가(planner 에 알리지 않음, 다음 계획 라운드에서 자연히 읽힘）。
+  // 제약 추가(planner 에 알리지 않음, 다음 계획 라운드에서 자연히 읽힘).
   addConstraint: (id: string, text: string, kind: TaskConstraint["kind"]) =>
     post<TaskConstraint>(`/tasks/${id}/constraints`, { text, kind }),
-  // 제약 수정(텍스트 + allow/deny）。
+  // 제약 수정(텍스트 + allow/deny).
   updateConstraint: (id: string, constraintId: string, text: string, kind: TaskConstraint["kind"]) =>
     patch<TaskConstraint>(`/tasks/${id}/constraints/${constraintId}`, { text, kind }),
-  // 삭제 제약。
+  // 삭제 제약.
   deleteConstraint: (id: string, constraintId: string) =>
     del<{ ok: boolean }>(`/tasks/${id}/constraints/${constraintId}`),
 
-  // ---- 작업 수준 자산 차단/허용 규칙(개요）----
+  // ---- 작업 수준 자산 차단/허용 규칙(개요)----
   taskInterceptRules: (id: string) =>
     get<{ rules: AssetInterceptRule[] | null }>(`/tasks/${id}/intercept-rules`).then((r) => arr(r.rules)),
   createTaskInterceptRule: (id: string, rule: AssetInterceptRuleInput) =>
@@ -479,14 +479,14 @@ export const api = {
   toggleTaskInterceptRule: (id: string, ruleId: number, enabled: boolean) =>
     post<{ ok: boolean; enabled: boolean }>(`/tasks/${id}/intercept-rules/${ruleId}/toggle`, { enabled }),
 
-  // 본 태스크의 테스트 범위 목록(출처 태스크에서 상속한 범위 포함)）。
+  // 본 태스크의 테스트 범위 목록(출처 태스크에서 상속한 범위 포함)).
   taskScope: (id: string) => get<{ scope: TaskScopeRow[] }>(`/tasks/${id}/scope`),
-  // 테스트 범위를 수동으로 하나 추가（kind=company/root_domain/subdomain/ip/cidr）。
+  // 테스트 범위를 수동으로 하나 추가(kind=company/root_domain/subdomain/ip/cidr).
   addTaskScope: (id: string, kind: string, value: string, reason?: string) =>
     post<TaskScopeRow>(`/tasks/${id}/scope`, { kind, value, reason }),
-  // 본 작업의 테스트 범위 한 건 삭제。
+  // 본 작업의 테스트 범위 한 건 삭제.
   deleteTaskScope: (id: string, scopeId: number) => del<{ ok: boolean }>(`/tasks/${id}/scope/${scopeId}`),
-  // 특정 자산이 이 태스크에서 연결한 의도 / 사실 / 발견(커버리지 맵 노드 드로어용）。
+  // 특정 자산이 이 태스크에서 연결한 의도 / 사실 / 발견(커버리지 맵 노드 드로어용).
   taskAssetRefs: (id: string, assetId: number) => get<CoverageAssetRefs>(`/tasks/${id}/asset-refs?asset_id=${assetId}`),
 
   // ---- workspace file manager (workDir) ----
@@ -610,12 +610,12 @@ export const api = {
     return get<FindingGroupsPage>(`/exploration/findings/groups?${p.toString()}`);
   },
   // findingAssetTree 「자산별」 뷰의 좌측 트리 가져오기: 발견이 있는 자산과 그 조상만 포함,
-  // 노드에 서브트리 집계 카운트 포함. 페이징 안 함——트리는 내비게이션 구조로 한 번에 전부 가져옴。
+  // 노드에 서브트리 집계 카운트 포함. 페이징 안 함——트리는 내비게이션 구조로 한 번에 전부 가져옴.
   findingAssetTree: (q: Omit<FindingQuery, "page" | "pageSize">) =>
     get<FindingAssetTree>(`/exploration/findings/asset-tree?${findingFilterParams(q).toString()}`),
   findingStats: () => get<FindingStats>("/exploration/findings/stats"),
-  // exportFindings 발견 페이지 내보내기 트리거 및 파일 다운로드。scope=selected 일 때 ids 전달(finding_id 목록);
-  // scope=filtered 일 때 현재 필터 전달(FindingQuery의 필터 필드 그대로 사용);scope=all 필터 무시。
+  // exportFindings 발견 페이지 내보내기 트리거 및 파일 다운로드. scope=selected 일 때 ids 전달(finding_id 목록);
+  // scope=filtered 일 때 현재 필터 전달(FindingQuery의 필터 필드 그대로 사용);scope=all 필터 무시.
   exportFindings: async (opts: {
     format: "md-single" | "md-zip" | "csv" | "json";
     scope: "filtered" | "all" | "selected";
@@ -634,7 +634,7 @@ export const api = {
     });
     if (!r.ok) throw new Error(`export: ${r.status}`);
     const blob = await r.blob();
-    // 파일명은 백엔드 Content-Disposition 을 우선 사용, 없으면 기본 이름 사용。
+    // 파일명은 백엔드 Content-Disposition 을 우선 사용, 없으면 기본 이름 사용.
     const disp = r.headers.get("Content-Disposition") ?? "";
     const m = disp.match(/filename="?([^"]+)"?/);
     const filename = m?.[1] ?? `findings-export`;

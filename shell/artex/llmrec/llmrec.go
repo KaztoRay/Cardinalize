@@ -45,7 +45,7 @@ type Recorder struct {
 	prof  string // LLM profile name (from llm_profiles)
 	// thinkingType / reasoningEffort 설정 레벨 사고 파라미터(사고 스위치 / 사고 강도). 그것들은
 	// norma 의 buildBody() 에서 provider 설정으로부터 실제 HTTP body 를 주입, ~에는 나타나지 않음
-	// CompletionRequest 에 있으므로 Recorder 는 여기서 별도로 하나 지녀야 하며, 직렬화 시 레코딩에 기록。
+	// CompletionRequest 에 있으므로 Recorder 는 여기서 별도로 하나 지녀야 하며, 직렬화 시 레코딩에 기록.
 	thinkingType    string
 	reasoningEffort string
 	enabled         func() bool // reports whether recording is currently on; nil = always record
@@ -331,7 +331,7 @@ func (r *Recorder) serializeRequest(req llm.CompletionRequest) string {
 	}
 	// 이번 호출이 실제 발송한 사고 파라미터 기록. type은 '유효 값' 채택: 매 요청 오버라이드 req.Thinking
 	// 설정 수준 thinkingType보다 우선(norma buildBody의 판정과 일치, 예 compaction 요약은
-	// 강제 disabled); effort는 요청별 오버라이드 없이 설정 값을 바로 취함. 둘 다 비어 있으면 thinking 필드를 쓰지 않음。
+	// 강제 disabled); effort는 요청별 오버라이드 없이 설정 값을 바로 취함. 둘 다 비어 있으면 thinking 필드를 쓰지 않음.
 	effType := r.thinkingType
 	if req.Thinking != "" {
 		effType = req.Thinking

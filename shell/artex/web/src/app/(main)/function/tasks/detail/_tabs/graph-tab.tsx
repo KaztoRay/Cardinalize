@@ -11,7 +11,7 @@ export function GraphTab({ taskId }: { taskId: string }) {
   const [nodes, setNodes] = React.useState<TaskNode[]>([]);
   const [edges, setEdges] = React.useState<Edge[]>([]);
   // 직전 그래프 데이터의 서명: 폴링이 동일 데이터를 받으면 setState를 건너뛰어 전체 그래프의 불필요한 재구성 방지(드래그 중
-  // 20s 폴링에 끊겨 버벅이지 않도록). 렌더링에 영향을 주는 필드만 취함。
+  // 20s 폴링에 끊겨 버벅이지 않도록). 렌더링에 영향을 주는 필드만 취함.
   const sigRef = React.useRef("");
 
   React.useEffect(() => {

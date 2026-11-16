@@ -20,8 +20,8 @@ import { Progress } from "@/components/ui/progress";
 import { api, sseUrl } from "@/lib/api";
 import type { UpdateCheck, UpdateProgress } from "@/lib/types";
 
-/** 새 버전 가동 대기 최대 시간. 1회 업그레이드는 프로세스 기동을 3회 거침(스테이징 → 교체 → 신버전），
- *  매번 초 단위이며, 3분이면 느린 디스크와 Docker 컨테이너 재구성을 충분히 커버。 */
+/** 새 버전 가동 대기 최대 시간. 1회 업그레이드는 프로세스 기동을 3회 거침(스테이징 → 교체 → 신버전),
+ *  매번 초 단위이며, 3분이면 느린 디스크와 Docker 컨테이너 재구성을 충분히 커버. */
 const RESTART_TIMEOUT_MS = 180_000;
 
 function humanSize(n?: number): string {
@@ -46,12 +46,12 @@ export function UpdateCard() {
   const [info, setInfo] = React.useState<UpdateCheck | null>(null);
   const [checking, setChecking] = React.useState(true);
   const [progress, setProgress] = React.useState<UpdateProgress | null>(null);
-  // progress와 분리: 스테이징 완료 후 프로세스가 사라지면 SSE가 끊기므로 이때 폴링으로 전환 /api/health。
+  // progress와 분리: 스테이징 완료 후 프로세스가 사라지면 SSE가 끊기므로 이때 폴링으로 전환 /api/health.
   const [restarting, setRestarting] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
 
-  // quiet 동시에 백엔드 캐시 우회 여부를 결정: 페이지 진입 시 자동 확인은 캐시 사용(상단 바에서 방금 조회함），
-  // 사용자가 '업데이트 확인'을 수동으로 누르면 강제로 소스에서 가져옴, 그렇지 않으면 방금 릴리스된 버전은 캐시 만료 후에야 보임。
+  // quiet 동시에 백엔드 캐시 우회 여부를 결정: 페이지 진입 시 자동 확인은 캐시 사용(상단 바에서 방금 조회함),
+  // 사용자가 '업데이트 확인'을 수동으로 누르면 강제로 소스에서 가져옴, 그렇지 않으면 방금 릴리스된 버전은 캐시 만료 후에야 보임.
   const check = React.useCallback(
     (quiet = false) => {
       setChecking(true);
@@ -77,10 +77,10 @@ export function UpdateCard() {
     check(true);
   }, [check]);
 
-  // 버전 번호가 바뀔 때까지 /api/health 폴링。
+  // 버전 번호가 바뀔 때까지 /api/health 폴링.
   //
-  // 판정 기준은 반드시"버전이 바뀜"~이 아니라"연결됨"：교체 과정에서 구버전이 잠깐 다시 한 번 기동됨
-  // （그 한 번은 artex.new로 교체하고 바로 종료만 담당), 연결성만 보면 성공으로 오판。
+  // 판정 기준은 반드시"버전이 바뀜"~이 아니라"연결됨": 교체 과정에서 구버전이 잠깐 다시 한 번 기동됨
+  // (그 한 번은 artex.new로 교체하고 바로 종료만 담당), 연결성만 보면 성공으로 오판.
   const waitForNewVersion = React.useCallback(
     async (fromVersion: string) => {
       setRestarting(true);
@@ -99,7 +99,7 @@ export function UpdateCard() {
             }
           }
         } catch {
-          // 재시작 윈도우 내에서 연결되지 않는 것은 예상된 동작, 계속 폴링。
+          // 재시작 윈도우 내에서 연결되지 않는 것은 예상된 동작, 계속 폴링.
         }
       }
       setRestarting(false);
@@ -108,7 +108,7 @@ export function UpdateCard() {
     [t],
   );
 
-  // 업데이트 진행률 구독. SSE는 Next의 /api 재작성을 거치지 않음(그 계층이 버퍼링하여 이벤트가 전달되지 않음）。
+  // 업데이트 진행률 구독. SSE는 Next의 /api 재작성을 거치지 않음(그 계층이 버퍼링하여 이벤트가 전달되지 않음).
   const openStream = React.useCallback(
     (fromVersion: string) => {
       const es = new EventSource(sseUrl("/api/update/stream"));
@@ -132,8 +132,8 @@ export function UpdateCard() {
         }
       };
       es.onerror = () => {
-        // 프로세스 종료 시 SSE 는 반드시 끊어짐. 이미 재시작 대기에 진입했다면 정상 현상，
-        // /api/health 폴링에 넘겨 계속 판정하면 됨。
+        // 프로세스 종료 시 SSE 는 반드시 끊어짐. 이미 재시작 대기에 진입했다면 정상 현상,
+        // /api/health 폴링에 넘겨 계속 판정하면 됨.
         es.close();
       };
       return es;
@@ -182,12 +182,12 @@ export function UpdateCard() {
   const phase = progress?.phase;
   const showProgress = busy || restarting;
   // 다운로드 단계에서만 실제 퍼센트를 얻음(Content-Length 기준). 검증/압축 해제/재시작 대기는 모두
-  // 소요 시간을 알 수 없는 단계, 진행 바를 채우고 펄스 애니메이션으로 표시"작업 중이지만 얼마나 더 걸릴지 불확실"。
+  // 소요 시간을 알 수 없는 단계, 진행 바를 채우고 펄스 애니메이션으로 표시"작업 중이지만 얼마나 더 걸릴지 불확실".
   const downloading = !restarting && phase === "downloading";
   const pct = downloading ? Math.max(progress?.percent ?? 0, 0) : 100;
 
   return (
-    // 설정 페이지는 다중 컬럼 매스너리 레이아웃, 카드가 행 간격을 담당하며 컬럼 간 분리 금지(page.tsx 주석 참조)）。
+    // 설정 페이지는 다중 컬럼 매스너리 레이아웃, 카드가 행 간격을 담당하며 컬럼 간 분리 금지(page.tsx 주석 참조)).
     <Card className="mb-4 break-inside-avoid md:mb-6">
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-base">

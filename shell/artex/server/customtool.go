@@ -22,10 +22,10 @@ import (
 	actool "github.com/Autumn-27/norma/tool"
 )
 
-// 본 파일은 커스텀 도구 실행기를 구현(docs/커스텀 도구 설계.md)。system=false 의 tools 행을 다음 기준
-// kind 분배: command(명령 렌더링→Bash의 하위 run 재사용), script(한정) Python;임시 파일 쓰기、
-// stdin=파라미터 JSON + env TOOL_*、설정된 인터프리터 사용), http(네이티브 요청 + 프록시 설정 가능). 이 도구들은
-// 트래픽/오케스트레이션 도구처럼 seed 가 불필요함(원래 tools 테이블에 있음), hostTools 를 통해 주입되고 바인딩 기준으로 필터링。
+// 본 파일은 커스텀 도구 실행기를 구현(docs/커스텀 도구 설계.md). system=false 의 tools 행을 다음 기준
+// kind 분배: command(명령 렌더링→Bash의 하위 run 재사용), script(한정) Python;임시 파일 쓰기,
+// stdin=파라미터 JSON + env TOOL_*, 설정된 인터프리터 사용), http(네이티브 요청 + 프록시 설정 가능). 이 도구들은
+// 트래픽/오케스트레이션 도구처럼 seed 가 불필요함(원래 tools 테이블에 있음), hostTools 를 통해 주입되고 바인딩 기준으로 필터링.
 
 // ---------- 커스텀 도구 CRUD ----------
 
@@ -350,7 +350,7 @@ func (s *Server) runCommandTool(ctx context.Context, execRaw json.RawMessage, pa
 	}
 	cmd := renderTemplate(spec.Command, params, shellQuote)
 	// Bash 도 쓰는 하위 run 재사용(Bash CoreTool.Call 경유): 안전 floor/타임아웃 자동 상속/
-	// env/출력 오버플로 대리. 도구와 Bash는 동급, 기반을 공유, Bash라는 도구를 거치지 않고 모델이 호출하게 함。
+	// env/출력 오버플로 대리. 도구와 Bash는 동급, 기반을 공유, Bash라는 도구를 거치지 않고 모델이 호출하게 함.
 	bashIn, _ := json.Marshal(map[string]any{"command": cmd})
 	if spec.TimeoutMs > 0 {
 		var cancel context.CancelFunc

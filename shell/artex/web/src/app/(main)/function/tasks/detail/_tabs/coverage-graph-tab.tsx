@@ -15,7 +15,7 @@ import { api } from "@/lib/api";
 import type { CoverageAssetRef, CoverageAssetRefs, CoverageGraphEdge, CoverageGraphNode } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-// 각 부모 노드 아래 동일 타입 자식 노드의 기본 표시 개수; 초과분은 접음，"더 보기"매번 이만큼씩 더 가져옴。
+// 각 부모 노드 아래 동일 타입 자식 노드의 기본 표시 개수; 초과분은 접음,"더 보기"매번 이만큼씩 더 가져옴.
 const FOLD_LIMIT = 20;
 const FOLD_STEP = 20;
 
@@ -36,8 +36,8 @@ const kindMeta: Record<Kind, KindMeta> = {
 };
 
 // G6 노드 아이콘은 플랫폼 공통 lucide 아이콘 사용: lucide의 SVG path(v1.22)를 흰색 스트로크로 렌더링
-// data URI，노드 iconSrc로 사용(흰색이 단색/회색 배경 모두에서 선명함). 직접 인라인 작성하여 회피 react-dom/server
-// React19/Next 클라이언트 번들링 문제。
+// data URI, 노드 iconSrc로 사용(흰색이 단색/회색 배경 모두에서 선명함). 직접 인라인 작성하여 회피 react-dom/server
+// React19/Next 클라이언트 번들링 문제.
 function svgUri(inner: string, filled = false): string {
   const attrs = filled
     ? 'fill="#fff" stroke="none"'
@@ -76,7 +76,7 @@ const FOLD_ICON = svgUri(
 );
 
 // ---------------------------------------------------------------------------
-// Folding: full graph → currently-visible node/edge set (위에서 아래로 연쇄 접기)。
+// Folding: full graph → currently-visible node/edge set (위에서 아래로 연쇄 접기).
 // ---------------------------------------------------------------------------
 type FoldNode = {
   fold: true;
@@ -164,7 +164,7 @@ function computeVisible(
 }
 
 // ---------------------------------------------------------------------------
-// G6 데이터 매핑. 커스텀 필드는 노드 최상위에 둠(G6 v5 공식 force 예제 관례: style/layout 콜백이 직접 읽음 d.<field>）。
+// G6 데이터 매핑. 커스텀 필드는 노드 최상위에 둠(G6 v5 공식 force 예제 관례: style/layout 콜백이 직접 읽음 d.<field>).
 // ---------------------------------------------------------------------------
 type G6NodeDatum = {
   id: string;
@@ -180,8 +180,8 @@ function trunc(s: string, n = 26): string {
   return s.length > n ? `${s.slice(0, n - 1)}…` : s;
 }
 
-// 그래프 노드 텍스트: 서비스는 전체 URL 표시 안 하고 포트만 표시·제목·상태 코드; 엔드포인트는 표시만 path。
-// 나머지 타입은 백엔드가 준 값을 그대로 사용 label。
+// 그래프 노드 텍스트: 서비스는 전체 URL 표시 안 하고 포트만 표시·제목·상태 코드; 엔드포인트는 표시만 path.
+// 나머지 타입은 백엔드가 준 값을 그대로 사용 label.
 function graphLabel(n: CoverageGraphNode): string {
   if (n.kind === "service") {
     const parts: string[] = [];
@@ -230,11 +230,11 @@ function toG6Nodes(
   });
 }
 
-// G6 의 타입은 커스텀 필드를 data 아래에 두지만, 공식 force 예시(및 런타임)는 최상위로 읽음 d.<field>。
-// 콜백 매개변수는 unknown 으로 G6 시그니처를 충족하고, 내부에서는 nd() 로 우리의 최상위 구조로 강제 변환。
+// G6 의 타입은 커스텀 필드를 data 아래에 두지만, 공식 force 예시(및 런타임)는 최상위로 읽음 d.<field>.
+// 콜백 매개변수는 unknown 으로 G6 시그니처를 충족하고, 내부에서는 nd() 로 우리의 최상위 구조로 강제 변환.
 const nd = (d: unknown) => d as G6NodeDatum;
 
-// 테스트 완료=단색 강조; 범위 내 미테스트=회색; 범위 밖/접힘=더 연한 회색 + 점선 테두리。
+// 테스트 완료=단색 강조; 범위 내 미테스트=회색; 범위 밖/접힘=더 연한 회색 + 점선 테두리.
 function nodeFill(d: G6NodeDatum): string {
   if (d.fold) return "#f1f5f9";
   if (!d.inScope) return "#e2e8f0";
@@ -248,7 +248,7 @@ function nodeStroke(d: G6NodeDatum): string {
 }
 
 // ---------------------------------------------------------------------------
-// 드로어: 자산 노드는 상세 보기; 접힌 노드는 숨김 목록 보기 + "더 보기"。
+// 드로어: 자산 노드는 상세 보기; 접힌 노드는 숨김 목록 보기 + "더 보기".
 // ---------------------------------------------------------------------------
 function DetailRow({ label, children }: { label: string; children: React.ReactNode }) {
   if (children === undefined || children === null || children === "") return null;
@@ -478,7 +478,7 @@ function GraphInner({ taskId, coverageEnabled = true }: { taskId: string; covera
 
   const containerRef = React.useRef<HTMLDivElement>(null);
   const graphRef = React.useRef<G6Graph | null>(null);
-  // click 최신값이 필요한 처리 key→RenderNode 매핑(G6 이벤트 콜백 클로저 밖에서 읽음 ref）。
+  // click 최신값이 필요한 처리 key→RenderNode 매핑(G6 이벤트 콜백 클로저 밖에서 읽음 ref).
   const renderMapRef = React.useRef<Map<string, RenderNode>>(new Map());
   const gDataRef = React.useRef<{ nodes: G6NodeDatum[]; edges: { source: string; target: string }[] }>({
     nodes: [],
@@ -491,7 +491,7 @@ function GraphInner({ taskId, coverageEnabled = true }: { taskId: string; covera
       .taskCoverageGraph(taskId)
       .then((g) => {
         // 자산 커버리지 기능 끔(B1): 그래프는 여전히 출력(범위 내 자산/company 연관은 계속 표시), 다만 평탄화
-        // tested 상태——테스트 진행률 미표시, 테스트 완료 강조 안 함。
+        // tested 상태——테스트 진행률 미표시, 테스트 완료 강조 안 함.
         const nodes = coverageEnabled ? (g.nodes ?? []) : (g.nodes ?? []).map((n) => ({ ...n, tested: false }));
         setData({ nodes, edges: g.edges ?? [] });
       })
@@ -513,7 +513,7 @@ function GraphInner({ taskId, coverageEnabled = true }: { taskId: string; covera
     [data, expanded],
   );
 
-  // 구조 서명: 보이는 노드/간선 집합이 변할 때만 그래프 재구성 + 레이아웃 재실행하여 불필요한 흔들림 방지。
+  // 구조 서명: 보이는 노드/간선 집합이 변할 때만 그래프 재구성 + 레이아웃 재실행하여 불필요한 흔들림 방지.
   const sig = React.useMemo(
     () =>
       `${renderNodes
@@ -523,7 +523,7 @@ function GraphInner({ taskId, coverageEnabled = true }: { taskId: string; covera
     [renderNodes, renderEdges],
   );
 
-  // gDataRef + renderMapRef 유지(이벤트 및 그래프 데이터 적용 시 읽기용)）。
+  // gDataRef + renderMapRef 유지(이벤트 및 그래프 데이터 적용 시 읽기용)).
   gDataRef.current = {
     nodes: toG6Nodes(renderNodes, kindLabel, moreLabel),
     edges: renderEdges.map((e) => ({ source: e.src, target: e.dst })),
@@ -538,13 +538,13 @@ function GraphInner({ taskId, coverageEnabled = true }: { taskId: string; covera
     graph.setData(gDataRef.current);
     // render() d3-force 레이아웃을 비동기로 실행;컴포넌트가 레이아웃 적용 전에 언마운트/파괴되면 g6가 이미 비워진
     // context 에서 transform 접근 시 에러 발생(runtime/layout transformDataAfterLayout 참조). 이는 순수
-    // teardown 경쟁 상태, 삼켜도 기능엔 영향 없음;실제 렌더링 오류(그래프 미파기)는 여전히 로그 기록。
+    // teardown 경쟁 상태, 삼켜도 기능엔 영향 없음;실제 렌더링 오류(그래프 미파기)는 여전히 로그 기록.
     void graph.render().catch((err) => {
       if (!graph.destroyed) console.error("[coverage-graph] render:", err);
     });
   }, []);
 
-  // 그래프 생성(1회). 동적 import로 SSR/정적 내보내기 시의 window 의존 회피。
+  // 그래프 생성(1회). 동적 import로 SSR/정적 내보내기 시의 window 의존 회피.
   React.useEffect(() => {
     let destroyed = false;
     let graph: G6Graph | null = null;
@@ -584,7 +584,7 @@ function GraphInner({ taskId, coverageEnabled = true }: { taskId: string; covera
           collide: { radius: (d: unknown) => (nd(d).size ? nd(d).size : 20) + 8 },
           link: {
             distance: (edge: unknown) => {
-              // 최상위(회사/루트 도메인)는 자식 노드에서 좀 더 멀리, 리프는 좀 더 가까이. edge.source는 id이거나 이미 해석된 노드일 수 있음。
+              // 최상위(회사/루트 도메인)는 자식 노드에서 좀 더 멀리, 리프는 좀 더 가까이. edge.source는 id이거나 이미 해석된 노드일 수 있음.
               const s = (edge as { source: string | { id?: string } }).source;
               const srcId = typeof s === "string" ? s : (s?.id ?? "");
               const src = renderMapRef.current.get(srcId);
@@ -611,7 +611,7 @@ function GraphInner({ taskId, coverageEnabled = true }: { taskId: string; covera
     })();
     return () => {
       destroyed = true;
-      // 레이아웃 먼저 중지 후 파기: 최대한 단축"레이아웃 계산 중, context가 비워짐"의 경쟁 상태 구간。
+      // 레이아웃 먼저 중지 후 파기: 최대한 단축"레이아웃 계산 중, context가 비워짐"의 경쟁 상태 구간.
       try {
         graph?.stopLayout();
       } catch {
@@ -622,7 +622,7 @@ function GraphInner({ taskId, coverageEnabled = true }: { taskId: string; covera
     };
   }, [applyData]);
 
-  // 가시 집합 변화 → 데이터 재주입 + 레이아웃. sig 는 재배치 트리거로만 사용(applyData 가 읽음 gDataRef）。
+  // 가시 집합 변화 → 데이터 재주입 + 레이아웃. sig 는 재배치 트리거로만 사용(applyData 가 읽음 gDataRef).
   // biome-ignore lint/correctness/useExhaustiveDependencies: sig 의도적인 재정렬 트리거 의존성
   React.useEffect(() => {
     applyData();
@@ -652,7 +652,7 @@ function GraphInner({ taskId, coverageEnabled = true }: { taskId: string; covera
     <div className="relative h-full w-full">
       <div ref={containerRef} className="h-full w-full" />
 
-      {/* 범례 + 통계 + 새로고침(오버레이） */}
+      {/* 범례 + 통계 + 새로고침(오버레이) */}
       <div className="bg-card/95 pointer-events-auto absolute top-3 left-3 flex max-w-[340px] flex-col gap-2.5 rounded-lg border p-3 text-xs shadow-sm backdrop-blur">
         <div className="flex items-center justify-between gap-3">
           {total > 0 ? (

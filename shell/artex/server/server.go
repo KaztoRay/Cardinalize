@@ -234,8 +234,8 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 		provByProfile:  map[int64]*provEntry{}, llmHealth: newLLMHealthRegistry(m.pg),
 		taskAgents: map[string]*taskAgentBundle{}, archiveWake: make(chan struct{}, 1)}
 	s.initSideQuestions()
-	// 서킷 브레이커 임계값/쿨다운은 실패 경로의 핫 파라미터, 시작 시 전역 재시도 정책을 Registry에 한 번 푸시；
-	// 이후 정책을 저장할 때마다 한 번씩 더 푸시（saveLLMRetryPolicy）。
+	// 서킷 브레이커 임계값/쿨다운은 실패 경로의 핫 파라미터, 시작 시 전역 재시도 정책을 Registry에 한 번 푸시;
+	// 이후 정책을 저장할 때마다 한 번씩 더 푸시(saveLLMRetryPolicy).
 	s.applyRetryPolicy()
 	// Every task uses a stable task router. An empty explicit chain is resolved by
 	// that router through Agent bindings and then the global provider, so adding a
@@ -321,7 +321,7 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 		s.seedPythonInterpreter()     // 커스텀 스크립트 도구: 부팅 시 python 인터프리터를 감지하여 DB에 저장(빈 경우에만)
 		go newScheduler(s).Run(s.ctx) // P3 트리거 스케줄링(정시/finding/목표 이벤트), 커스텀만 agent
 		// 취약점 IM 푸시 전송 엔진. Scheduler와 병렬이나 독립적임: 푸시의 실시간성 요구가(3s)
-		// 트리거의 비즈니스 리듬과 다르며, 둘의 실패는 서로 영향 없음——푸시 지연이 agent 트리거에 영향을 주면 안 됨。
+		// 트리거의 비즈니스 리듬과 다르며, 둘의 실패는 서로 영향 없음——푸시 지연이 agent 트리거에 영향을 주면 안 됨.
 		// 통합 테스트는 stepRealtime·stepDigest 를 직접 호출해 분배를 결정론적으로
 		// 검증하므로, 이 환경 변수로 백그라운드 루프만 끌 수 있다(미설정이 기본).
 		if os.Getenv(notifyBackgroundDisabledEnv) == "" {
@@ -376,7 +376,7 @@ func (s *Server) restoreTaskRuntimes() {
 			s.engine.Pause(t.ID, agent.AbortPausedOnReload)
 		}
 		// 작업 단위 타임아웃: 비종료 상태이며 timeout 이 있는 각 작업에 deadline 코디네이터 기동, 독립적임 planner/worker
-		// loop——비활성 작업도 재시작 후 마감 도달 시 마무리될 수 있음(deadline이 지났으면 즉시 마무리 시퀀스 진행)。
+		// loop——비활성 작업도 재시작 후 마감 도달 시 마무리될 수 있음(deadline이 지났으면 즉시 마무리 시퀀스 진행).
 		if !isTerminalStatus(lifecycle.Status) {
 			s.engine.startDeadlineCoordinator(s.ctx, t)
 		}
@@ -470,7 +470,7 @@ func (s *Server) saveLLMConfig(cfg agent.Config) error {
 	var id int64
 	// 이 legacy 엔드포인트의 요청 본문에는 폴링/송수신/출력 상한 파라미터가 없으므로 DB에 이미 저장된 값을 그대로 반환 —
 	// 그렇지 않으면 저장할 때마다 profile의 priority, pool_exclude, streaming 및 출력 상한을
-	// (max_tokens / max_tokens_field)조용히 제로 값으로 리셋。
+	// (max_tokens / max_tokens_field)조용히 제로 값으로 리셋.
 	var priority int
 	var poolExclude bool
 	streaming := true // 구 DB/신규 생성 기본 스트리밍
@@ -580,9 +580,9 @@ func (s *Server) applyLLM(cfg agent.Config) error {
 	s.cfgMu.Lock()
 	s.llmDirect = prov
 	s.cfgMu.Unlock()
-	// LLM 폴링(기본 꺼짐): 활성 설정을 페일오버 체인에 포함, 현재 설정이 사용 불가일 때 자동으로 다음으로 전환。
+	// LLM 폴링(기본 꺼짐): 활성 설정을 페일오버 체인에 포함, 현재 설정이 사용 불가일 때 자동으로 다음으로 전환.
 	// 「전역 활성 설정을 사용하는」 이 경로에만 영향——agent 바인딩 / 작업 pin 은 providerForProfile,
-	// 기본적으로 여전히 해당 설정을 독점(poolForBinding 참조). 끄거나 대안이 없으면 원래 provider 반환, 동작 불변。
+	// 기본적으로 여전히 해당 설정을 독점(poolForBinding 참조). 끄거나 대안이 없으면 원래 provider 반환, 동작 불변.
 	if act, err := s.m.pg.ActiveProfile(); err == nil && act != nil {
 		prov = s.poolForActive(act.ID, prov, cfg)
 	}
@@ -598,7 +598,7 @@ func (s *Server) applyLLM(cfg agent.Config) error {
 	// own via agentsForTask (task-routed), so nothing is constructed for it here.
 	s.cfgMu.Lock()
 	// chat agent serves MANY custom agents by key → it holds the GLOBAL opts
-	// (backend/key) and gates Enabled per-conversation-agent at Chat time. 대화는 항상 활성 설정 사용。
+	// (backend/key) and gates Enabled per-conversation-agent at Chat time. 대화는 항상 활성 설정 사용.
 	s.chatAgent = agent.NewChatAgent(prov, cfg.Model, s.m.dir, tx, win) // chat page runner
 	s.chatAgent.SetProxy(s.m.ProxyAddr(), s.m.ProxyCACert())
 	s.chatAgent.SetWebSearch(s.m.WebSearchOpts())
@@ -805,7 +805,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/logs/stream", s.streamLogs)
 
 	// 페이지 원클릭 업데이트. 기본 JWT 인증 경유(auth.go는 다음만 허용) /api/auth/* 및
-	// /api/health），따라서 프로그램 자체를 변경하는 이 몇 개의 인터페이스는 본질적으로 로그인이 필요함。
+	// /api/health), 따라서 프로그램 자체를 변경하는 이 몇 개의 인터페이스는 본질적으로 로그인이 필요함.
 	mux.HandleFunc("GET /api/update/check", s.updateCheck)
 	mux.HandleFunc("POST /api/update/apply", s.updateApply)
 	mux.HandleFunc("POST /api/update/rollback", s.updateRollback)
@@ -851,7 +851,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("DELETE /api/tasks/{id}/assets/{assetID}", s.detachTaskAsset)
 	mux.HandleFunc("GET /api/tasks/{id}/intent-assets", s.taskIntentAssets)
 
-	// 워크스페이스 파일 관리자(대상 workDir）
+	// 워크스페이스 파일 관리자(대상 workDir)
 	mux.HandleFunc("GET /api/workspace/list", s.wsList)
 	mux.HandleFunc("GET /api/workspace/read", s.wsRead)
 	mux.HandleFunc("POST /api/workspace/write", s.wsWrite)
@@ -929,7 +929,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/exploration/tokens", s.tokenStats)
 	mux.HandleFunc("GET /api/tokens/daily", s.tokenDailyStats)
 	mux.HandleFunc("GET /api/tokens/conversations", s.conversationTokens)
-	mux.HandleFunc("GET /api/tokens/usage", s.pgUsageStats) // 전역 llm_usage 집계(대시보드 신규 뷰)）
+	mux.HandleFunc("GET /api/tokens/usage", s.pgUsageStats) // 전역 llm_usage 집계(대시보드 신규 뷰))
 
 	mux.HandleFunc("GET /api/audit", s.getAudit)
 	mux.HandleFunc("POST /api/gc", s.gc)
@@ -950,7 +950,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/settings", s.getSettings)
 	mux.HandleFunc("PUT /api/settings", s.putSettings)
 	// 취약점 IM 푸시. 채널은 '다중 인스턴스 + 각자 필터 규칙' 리소스이므로 독립된 그룹으로 분리
-	// REST 인터페이스이며, 평면적인 /api/settings 키-값에 끼워 넣는 것이 아님。
+	// REST 인터페이스이며, 평면적인 /api/settings 키-값에 끼워 넣는 것이 아님.
 	mux.HandleFunc("GET /api/notify/meta", s.notifyMeta)
 	mux.HandleFunc("GET /api/notify/channels", s.notifyListChannels)
 	mux.HandleFunc("POST /api/notify/channels", s.notifyCreateChannel)
@@ -1003,7 +1003,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/agents/{key}/prompt/preview", s.pgPreviewPrompt)
 	mux.HandleFunc("GET /api/agents/{key}/visibility", s.pgGetAgentVisibility)
 	mux.HandleFunc("PUT /api/agents/{key}/visibility", s.pgSetAgentVisibility)
-	// 내장 도구 목록(설명/파라미터 기본값 수정 가능, agent 별 바인딩; key 와 handler 는 코드 계층）
+	// 내장 도구 목록(설명/파라미터 기본값 수정 가능, agent 별 바인딩; key 와 handler 는 코드 계층)
 	mux.HandleFunc("GET /api/tools", s.pgListTools)
 	mux.HandleFunc("PUT /api/tools/{key}", s.pgUpdateTool)
 	mux.HandleFunc("POST /api/tools/custom", s.pgCreateCustomTool)
@@ -1038,10 +1038,10 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/skills/{name}/files/{file...}", s.fsReadFile)
 	mux.HandleFunc("PUT /api/skills/{name}/files/{file...}", s.fsWriteFile)
 	mux.HandleFunc("DELETE /api/skills/{name}/files/{file...}", s.fsDeletePath)
-	// MCP 리소스 측 가시성(더 구체적인 skill 라우팅이 우선 매칭됨）
+	// MCP 리소스 측 가시성(더 구체적인 skill 라우팅이 우선 매칭됨)
 	mux.HandleFunc("GET /api/visibility/{kind}/{id}", s.pgResourceVisibility)
 	mux.HandleFunc("POST /api/visibility/toggle", s.pgToggleVisibility)
-	// Skill 가시성(이름 기준, 더 구체적이며 위의 와일드카드 라우트보다 우선）
+	// Skill 가시성(이름 기준, 더 구체적이며 위의 와일드카드 라우트보다 우선)
 	mux.HandleFunc("GET /api/visibility/skill/{name}", s.pgSkillVisibility)
 	mux.HandleFunc("POST /api/visibility/skill/toggle", s.pgToggleSkillVisibility)
 	// LLM 다수 profile
@@ -1096,7 +1096,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("DELETE /api/intercept/rules/{id}", s.interceptDeleteRule)
 	mux.HandleFunc("POST /api/intercept/rules/{id}/toggle", s.interceptToggleRule)
 
-	// 자산 차단 규칙 관리(전역 블랙리스트: 도메인/IP/URL/CIDR）
+	// 자산 차단 규칙 관리(전역 블랙리스트: 도메인/IP/URL/CIDR)
 	mux.HandleFunc("GET /api/asset-intercept/rules", s.assetInterceptListRules)
 	mux.HandleFunc("POST /api/asset-intercept/rules", s.assetInterceptCreateRule)
 	mux.HandleFunc("PUT /api/asset-intercept/rules/{id}", s.assetInterceptUpdateRule)
@@ -1286,7 +1286,7 @@ func (s *Server) setActive(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// resume the engine for the opened task (idempotent — no-op if already running).
-	// 대기 중인 작업: 활성·조회 가능으로만 설정하고 엔진은 시작하지 않음(동시 실행 상한 유지, reconcile이 보충)。
+	// 대기 중인 작업: 활성·조회 가능으로만 설정하고 엔진은 시작하지 않음(동시 실행 상한 유지, reconcile이 보충).
 	if t, ok := s.m.Task(req.ID); ok && !t.lifecycleSnapshot().Queued {
 		s.engine.Run(s.ctx, t)
 	}
@@ -1362,8 +1362,8 @@ func (s *Server) controlIntent(w http.ResponseWriter, r *http.Request) {
 }
 
 // rerunIntent 성공하지 못한 의도(blocked/exhausted/stopped) 한 건 재실행: 그것을 ...로 되돌림 open,worker
-// 다시 수령하여 처음부터 재실행(그래프에 이미 기록된 fact/finding/asset 은 유지);작업이 이미 종료 상태/일시정지면 덤으로 되살림。
-// 「오류 난 work 에서 계속 실행 클릭」에 사용」——네트워크/LLM 변동으로 blocked된 후 원클릭 재시도 가능。
+// 다시 수령하여 처음부터 재실행(그래프에 이미 기록된 fact/finding/asset 은 유지);작업이 이미 종료 상태/일시정지면 덤으로 되살림.
+// 「오류 난 work 에서 계속 실행 클릭」에 사용」——네트워크/LLM 변동으로 blocked된 후 원클릭 재시도 가능.
 func restoreRerunIntent(t *Task, before *db.Node) error {
 	if t == nil || before == nil {
 		return fmt.Errorf("missing intent rollback snapshot")
@@ -1417,7 +1417,7 @@ func (s *Server) rerunIntent(w http.ResponseWriter, r *http.Request) {
 }
 
 // rerunBlocked 본 태스크의 모든 blocked 의도 일괄 재실행(네트워크/LLM 단절로 여러 건이 blocked된 경우에 적합)
-// 한 번에 전부 재시도), open으로 되돌리고 작업 되살림;재개한 건수 반환。
+// 한 번에 전부 재시도), open으로 되돌리고 작업 되살림;재개한 건수 반환.
 func (s *Server) rerunBlocked(w http.ResponseWriter, r *http.Request) {
 	t, ok := s.m.Task(r.PathValue("id"))
 	if !ok {
@@ -1598,17 +1598,17 @@ func (s *Server) testLLM(w http.ResponseWriter, r *http.Request) {
 		cfg.CyberAccessProgram = *req.CyberAccessProgram
 	}
 	// 마찬가지로 송수신 모드도 해당 profile의 선택을 따름: 둘 중 한 채널만 지원하는 엔드포인트는 반드시 여기서
-	// 노출됨, 세션에 들어가서야 발견하는 것이 아니라"테스트를 통과한 설정이 아예 동작하지 않음"。
+	// 노출됨, 세션에 들어가서야 발견하는 것이 아니라"테스트를 통과한 설정이 아예 동작하지 않음".
 	if req.Streaming != nil {
 		cfg.Stream = *req.Streaming
 	}
-	// 커스텀 세션 헤더명은 이 설정을 따름: 비어 있지 않으면 테스트 요청에도 이 헤더를 보냄(값은 일회성 랜덤 session id，
+	// 커스텀 세션 헤더명은 이 설정을 따름: 비어 있지 않으면 테스트 요청에도 이 헤더를 보냄(값은 일회성 랜덤 session id,
 	// TestConnection 참조). opencode zen 등 x-opencode-session 을 강제하는 엔드포인트는 그것이 없으면
-	// 바로 400, 테스트 경로에도 반드시 동반해야 함, 아니면"대화 통과, 테스트 400"。
+	// 바로 400, 테스트 경로에도 반드시 동반해야 함, 아니면"대화 통과, 테스트 400".
 	cfg.SessionHeaderKey = req.SessionHeaderKey
-	// API Key 파싱 우선순위: 폼 입력 > 지정 profile에 저장된 key > 전역 설정의 key。
-	// 저장된 profile의 key는 브라우저로 되돌려 보내지 않으므로, 저장된 설정을 테스트할 때 폼이 비어 있어 DB에서 가져와야 함。
-	// 세션 헤더명도 동일: 폼에 없으면 저장된 profile 값으로 폴백。
+	// API Key 파싱 우선순위: 폼 입력 > 지정 profile에 저장된 key > 전역 설정의 key.
+	// 저장된 profile의 key는 브라우저로 되돌려 보내지 않으므로, 저장된 설정을 테스트할 때 폼이 비어 있어 DB에서 가져와야 함.
+	// 세션 헤더명도 동일: 폼에 없으면 저장된 profile 값으로 폴백.
 	if !cfg.IsRemoteOllama() && req.ProfileID != nil && (cfg.APIKey == "" || cfg.SessionHeaderKey == "" || req.CyberAccessProgram == nil || cfg.InvokeSchema == "" || cfg.PromptStyle == "") {
 		if p, err := s.m.pg.ProfileByID(*req.ProfileID); err == nil && p != nil {
 			if cfg.APIKey == "" && !cfg.IsOllama() && p.Format == cfg.Provider() {
@@ -1648,14 +1648,14 @@ func (s *Server) testLLM(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	// 재시도 파라미터는 연결 테스트에 【포함하지 않음】: 테스트는 30s 타임아웃(Ollama 는 90s)이 있어, 설정된 재시도 횟수/긴 간격을 더하면
-	// 원래 쓸 수 있는 엔드포인트를 ~로 테스트되게 만들 뿐"타임아웃 실패"。테스트가 보는 것은"이 엔드포인트가 통하는지 여부",재시도 리듬
-	// 는 실행된 이후의 일。
+	// 원래 쓸 수 있는 엔드포인트를 ~로 테스트되게 만들 뿐"타임아웃 실패". 테스트가 보는 것은"이 엔드포인트가 통하는지 여부",재시도 리듬
+	// 는 실행된 이후의 일.
 	lat, reply, err := agent.TestConnection(r.Context(), cfg)
 	if err != nil {
 		writeJSON(w, 200, map[string]any{"ok": false, "error": err.Error()})
 		return
 	}
-	// 모델의 실제 응답을 되돌려 ...하게 함"테스트 통과"근거 확인 가능: 실제로 응답한 것이 보임, 단지 ~가 아님 HTTP 200。
+	// 모델의 실제 응답을 되돌려 ...하게 함"테스트 통과"근거 확인 가능: 실제로 응답한 것이 보임, 단지 ~가 아님 HTTP 200.
 	writeJSON(w, 200, map[string]any{
 		"ok": true, "latency_ms": lat.Milliseconds(), "model": cfg.Model, "reply": truncateReply(reply),
 	})
@@ -1693,9 +1693,9 @@ type createTaskReq struct {
 	CompanyIDs           []int64  `json:"company_ids,omitempty"`       // 기업 범위를 연결하고 현재 기업 자산을 연결하여 스냅샷;자산을 복제하거나 의도를 강제 생성하지 않음
 	TimeoutSeconds       int      `json:"timeout_seconds"`             // 작업 단위 타임아웃(초);0/생략=시간 제한 없음
 	PlanHeartbeatSeconds int      `json:"plan_heartbeat_seconds"`      // planner 하트비트 트리거 간격(초);0/생략=기본값600(10min);하한=기본값=600,다음보다 낮으면 자동으로 올림600
-	SeedFirstIntent      *bool    `json:"seed_first_intent,omitempty"` // 생성 시 시드 의도 한 건을 바로 내려줌(내용=설명+목표), worker가 첫 라운드 planner를 기다리지 않고 바로 실행하게 함;생략/null=기본값은 꺼짐, 표준 방식인 먼저 계획 후 실행을 따름. 명시적으로 true를 전달해야 켜짐(CTF는 종종 work 하나로 해결되어 실행 전 planner 라운드를 생략할 수 있음)。
-	CoverageEnabled      *bool    `json:"coverage_enabled,omitempty"`  // 자산 커버리지 기능;생략/null=기본 켬(true)。false=커버리지 계산/표시/자동 범위 누적 끄기 + add_task_scope/list_untested_assets 숨김. company 연관은 영향 없음。
-	// InterceptRules 태스크 레벨 자산 차단/허용 규칙(생성 시 입력, task_intercept_rules 에 저장, 전역 테이블에는 안 들어감)。
+	SeedFirstIntent      *bool    `json:"seed_first_intent,omitempty"` // 생성 시 시드 의도 한 건을 바로 내려줌(내용=설명+목표), worker가 첫 라운드 planner를 기다리지 않고 바로 실행하게 함;생략/null=기본값은 꺼짐, 표준 방식인 먼저 계획 후 실행을 따름. 명시적으로 true를 전달해야 켜짐(CTF는 종종 work 하나로 해결되어 실행 전 planner 라운드를 생략할 수 있음).
+	CoverageEnabled      *bool    `json:"coverage_enabled,omitempty"`  // 자산 커버리지 기능;생략/null=기본 켬(true). false=커버리지 계산/표시/자동 범위 누적 끄기 + add_task_scope/list_untested_assets 숨김. company 연관은 영향 없음.
+	// InterceptRules 태스크 레벨 자산 차단/허용 규칙(생성 시 입력, task_intercept_rules 에 저장, 전역 테이블에는 안 들어감).
 	InterceptRules []taskInterceptRuleReq `json:"intercept_rules,omitempty"`
 }
 
@@ -1768,8 +1768,8 @@ func (s *Server) createTask(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	log.Printf("[task] 새 작업 생성 #%s «%s» 목표: %s", t.ID, req.Description, req.Goal)
-	// 공유 생성 후 흐름(seed + 시드 의도 + 백그라운드 목표 분해 + engine.Run), spawn_task 와 동일 구간 재사용。
-	// launchTask 내부 비동기, 블로킹 안 함 UI —— 목표 분해가 백그라운드에서 가시적으로 진행됨。
+	// 공유 생성 후 흐름(seed + 시드 의도 + 백그라운드 목표 분해 + engine.Run), spawn_task 와 동일 구간 재사용.
+	// launchTask 내부 비동기, 블로킹 안 함 UI —— 목표 분해가 백그라운드에서 가시적으로 진행됨.
 	s.launchTask(t, req.Description+" "+req.Goal, req.SeedFirstIntent != nil && *req.SeedFirstIntent)
 	writeJSON(w, 201, taskDTO(t, s.resolvedTaskStatus(t)))
 }
@@ -1795,7 +1795,7 @@ func (s *Server) updateTaskLLMProfiles(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// 어떤 라이프사이클 상태(종료 상태 포함)에서도 체인 변경 가능: 작업 종료 후에도 메인 Agent 대화는 여전히 이 체인을 사용,
-	// 모델 사용 불가 시 체인을 바꾸지 않으면 완료된 태스크의 인터랙션까지 함께 잠기는 것과 같음。
+	// 모델 사용 불가 시 체인을 바꾸지 않으면 완료된 태스크의 인터랙션까지 함께 잠기는 것과 같음.
 	before := t.llmStateSnapshot()
 	var req struct {
 		LLMProfileIDs      []int64 `json:"llm_profile_ids"`
@@ -1907,7 +1907,7 @@ func (s *Server) llmHost() string {
 func (s *Server) seed(t *Task, text string) {
 	scheme, host, port, ok := parseTarget(text)
 	if !ok {
-		log.Printf("[seed] task %s: %q 에서 대상 host/IP를 파싱하지 못함, 사이트를 생성하지 않음(수동으로 설정하십시오 scope）", t.ID, text)
+		log.Printf("[seed] task %s: %q 에서 대상 host/IP를 파싱하지 못함, 사이트를 생성하지 않음(수동으로 설정하십시오 scope)", t.ID, text)
 		return
 	}
 	// P0-1 guard: never treat the configured LLM gateway as a target.
@@ -1944,7 +1944,7 @@ func (s *Server) seed(t *Task, text string) {
 	log.Printf("[seed] task %s: 대상 사이트 %s", t.ID, u)
 	// 여기서 Notify 안 함: 첫 라운드 트리거 여부는 일괄로 engine.Run 의 HasActiveIntent 가 결정(시드 의도 작업
 	// 첫 라운드 건너뜀). seed 는 Run 보다 먼저 실행, 여기서 Notify 하면 채널에 버퍼링되어 plannerLoop 기동 시
-	// 소비하여 Run의 게이팅을 우회 → 시드 작업이 여전히 첫 라운드를 오작동 트리거함。
+	// 소비하여 Run의 게이팅을 우회 → 시드 작업이 여전히 첫 라운드를 오작동 트리거함.
 }
 
 // seedFirstIntent writes ONE open intent (summary = 설명+목표) into the task's
@@ -1953,7 +1953,7 @@ func (s *Server) seed(t *Task, text string) {
 // origin fact (RelDerivedFrom) so it still traces back to a fact node. Best-effort —
 // a failure just falls back to the normal planner-driven flow.
 func (s *Server) seedFirstIntent(t *Task) {
-	summary := fmt.Sprintf("작업 목표 완료: %s(작업：%s）", t.Goal, t.Description)
+	summary := fmt.Sprintf("작업 목표 완료: %s(작업:%s)", t.Goal, t.Description)
 	id, err := t.Store.AddIntent(map[string]any{"summary": summary}, 8, nil, "seed")
 	if err != nil {
 		log.Printf("[seed] task %s: 시드 의도 하달 실패: %v", t.ID, err)
@@ -1989,7 +1989,7 @@ func (s *Server) taskCoverage(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 503, errAssetStoreDisabled)
 		return
 	}
-	// 자산 커버리지 기능 끔 → 단락 반환 {enabled:false}，프런트엔드가 이에 따라 커버리지 카드/진행률 숨김。
+	// 자산 커버리지 기능 끔 → 단락 반환 {enabled:false}, 프런트엔드가 이에 따라 커버리지 카드/진행률 숨김.
 	if !t.CoverageEnabled {
 		writeJSON(w, 200, &db.Coverage{Enabled: false, ByType: []db.CoverageByType{}})
 		return
@@ -2027,7 +2027,7 @@ func (s *Server) taskCoverageGraph(w http.ResponseWriter, r *http.Request) {
 }
 
 // taskAssetRefs returns the intents / facts / findings in this task anchored to a
-// given asset id — powers the coverage-graph node drawer's「연관 의도 / 연관 사실」。
+// given asset id — powers the coverage-graph node drawer's「연관 의도 / 연관 사실」.
 func (s *Server) taskAssetRefs(w http.ResponseWriter, r *http.Request) {
 	t, ok := s.m.Task(r.PathValue("id"))
 	if !ok {
@@ -2151,13 +2151,13 @@ func (s *Server) frontier(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) findings(w http.ResponseWriter, r *http.Request) {
-	// task 파라미터 없음 → 전역 '발견' 페이지: 독립 findings 테이블에서 읽음(작업 삭제 후에도 finding은 보존됨）。
-	// task 파라미터 포함 → 해당 작업만(작업 개요/발견 Tab 용), exploration_nodes 에서 읽음(작업이 있으면 노드도 있음）。
+	// task 파라미터 없음 → 전역 '발견' 페이지: 독립 findings 테이블에서 읽음(작업 삭제 후에도 finding은 보존됨).
+	// task 파라미터 포함 → 해당 작업만(작업 개요/발견 Tab 용), exploration_nodes 에서 읽음(작업이 있으면 노드도 있음).
 	q := r.URL.Query()
 	taskParam := q.Get("task")
 	if taskParam == "" {
-		// 포함 page/limit → 서버 측 페이징 {items,total,...}；미포함 → 순수 배열(대시보드 요약용)，
-		// intents 엔드포인트의 호환 정책과 일치). 필터/정렬은 일괄적으로 ~로 내려보냄 SQL。
+		// 포함 page/limit → 서버 측 페이징 {items,total,...}; 미포함 → 순수 배열(대시보드 요약용),
+		// intents 엔드포인트의 호환 정책과 일치). 필터/정렬은 일괄적으로 ~로 내려보냄 SQL.
 		if q.Get("page") == "" && q.Get("limit") == "" {
 			fs, _ := s.m.pg.ListFindings(500)
 			assets := s.resolveFindingAssets(fs)
@@ -2331,13 +2331,13 @@ func (s *Server) getFinding(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, dto)
 }
 
-// findingsExport 발견 페이지의 취약점 내보내기。
+// findingsExport 발견 페이지의 취약점 내보내기.
 //
-//	scope   = filtered（페이지 필터를 그대로 사용）| all（전체）| selected（체크된 ids）
-//	format  = md-single（하나로 통합 .md）| md-zip（취약점 하나당 .md 하나, 패키징 zip）
+//	scope   = filtered(페이지 필터를 그대로 사용)| all(전체)| selected(체크된 ids)
+//	format  = md-single(하나로 통합 .md)| md-zip(취약점 하나당 .md 하나, 패키징 zip)
 //	          | csv | json
-//	ids     = 쉼표로 구분된 finding id（scope=selected 시 필수）
-//	필터 파라미터 severity/status/vulnclass/task_id/q/sort는 목록 인터페이스와 일치（scope=filtered 사용）。
+//	ids     = 쉼표로 구분된 finding id(scope=selected 시 필수)
+//	필터 파라미터 severity/status/vulnclass/task_id/q/sort는 목록 인터페이스와 일치(scope=filtered 사용).
 func (s *Server) findingsExport(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	scope := q.Get("scope")
@@ -2364,7 +2364,7 @@ func (s *Server) findingsExport(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	case "all":
-		// 비어 있음 filter = 어떤 조건도 추가하지 않음。
+		// 비어 있음 filter = 어떤 조건도 추가하지 않음.
 	case "filtered", "":
 		filter = findingFilterFromQuery(q)
 	default:
@@ -2520,9 +2520,9 @@ func (s *Server) patchFinding(w http.ResponseWriter, r *http.Request) {
 			writeErr(w, 400, "bad status: "+*body.Status)
 			return
 		}
-		// 알림 포함 버전 사용: 상태 업데이트와 「상태 변경 푸시 이벤트」를 동일 트랜잭션에서 DB 저장，
-		// 상태는 바뀌었는데 푸시 이벤트가 유실되는 구간 방지. 이벤트 등록 실패는 상태 갱신에 영향 없음，
-		// 따라서 로그만 기록, 호출자에게 오류 보고 안 함。
+		// 알림 포함 버전 사용: 상태 업데이트와 「상태 변경 푸시 이벤트」를 동일 트랜잭션에서 DB 저장,
+		// 상태는 바뀌었는데 푸시 이벤트가 유실되는 구간 방지. 이벤트 등록 실패는 상태 갱신에 영향 없음,
+		// 따라서 로그만 기록, 호출자에게 오류 보고 안 함.
 		from, found, notified, err := s.m.pg.SetFindingStatusWithNotify(r.Context(), id, *body.Status)
 		if err != nil {
 			writeErr(w, 500, err.Error())
@@ -2533,7 +2533,7 @@ func (s *Server) patchFinding(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if !notified && from != *body.Status {
-			log.Printf("[notify] 상태 변경 이벤트 미등록 finding=%d %s→%s（상태가 업데이트됨）", id, from, *body.Status)
+			log.Printf("[notify] 상태 변경 이벤트 미등록 finding=%d %s→%s(상태가 업데이트됨)", id, from, *body.Status)
 		}
 	}
 	if body.Severity != nil {
@@ -3511,7 +3511,7 @@ func (s *Server) getTrafficBlob(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Length", strconv.FormatInt(size, 10))
 	w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", hash+".bin"))
 	if _, err := io.Copy(w, f); err != nil {
-		log.Printf("[traffic] blob %s 다운로드 중단：%v", hash, err)
+		log.Printf("[traffic] blob %s 다운로드 중단:%v", hash, err)
 	}
 }
 
@@ -3544,31 +3544,31 @@ func (s *Server) settingsPayload() map[string]any {
 		"task_concurrency_enabled": concOn,                      // 작업 동시성 상한 스위치(기본 꺼짐)
 		"task_concurrency_limit":   concLimit,                   // 동시 실행 작업 상한(활성화 후 기본값5)
 		// LLM 폴링(페일오버). 기본 꺼짐; 활성화 시 현재 설정 불가 시 전역 활성 설정의 agent로 전환
-		// 자동으로 다음 설정으로 전환. bind_fallback은 폴링이 켜져 있을 때만 의미가 있음(기본값 꺼짐)。
+		// 자동으로 다음 설정으로 전환. bind_fallback은 폴링이 켜져 있을 때만 의미가 있음(기본값 꺼짐).
 		"llm_pool_enabled":       s.m.LLMPoolEnabled(),
 		"llm_pool_bind_fallback": s.m.LLMPoolBindFallback(),
-		// 작업 제약 주입 범위(기본 모두 켬): 본 작업의 allow/deny 제약을 해당 agent의 시스템 프롬프트에 붙임。
+		// 작업 제약 주입 범위(기본 모두 켬): 본 작업의 allow/deny 제약을 해당 agent의 시스템 프롬프트에 붙임.
 		"constraints_inject_planner": s.constraintInjectPlanner(),
 		"constraints_inject_worker":  s.constraintInjectWorker(),
 		// 실험 기능: noa 모델 기반 컨텍스트 압축(기본 꺼짐). 활성화 시 플랫폼에 연결된 네 종류 agent 를 noa
-		// 컨텍스트 압축을 맡아 내장 기능 대체 compaction;run 당 한 번 읽음, 이후 기동되는 run 에 적용。
+		// 컨텍스트 압축을 맡아 내장 기능 대체 compaction;run 당 한 번 읽음, 이후 기동되는 run 에 적용.
 		"noa_compaction": s.m.NoaCompactionEnabled(),
-		// 취약점 IM 푸시의 전역 항목. 채널 자체는 독립 리소스, 다음 경유 /api/notify/* 관리；
-		// 여기에는 '모든 채널에 적용'되는 세 항목만 둠。
+		// 취약점 IM 푸시의 전역 항목. 채널 자체는 독립 리소스, 다음 경유 /api/notify/* 관리;
+		// 여기에는 '모든 채널에 적용'되는 세 항목만 둠.
 		"notify_enabled":             s.m.pg.GetBool(settingNotifyEnabled, true),
 		"notify_public_base_url":     notifyPublicBaseURL(s.m.pg),
 		"notify_digest_interval_min": notifyDigestIntervalMin(s.m.pg),
 	}
 }
 
-// notifyPublicBaseURL 푸시 역링크용 외부 주소 읽기。
+// notifyPublicBaseURL 푸시 역링크용 외부 주소 읽기.
 func notifyPublicBaseURL(pg *db.DB) string {
 	v, _, _ := pg.GetSetting(settingNotifyPublicBaseURL)
 	return v
 }
 
-// notifyDigestIntervalMin 요약 주기 읽기(분), 비정상이거나 미설정 시 기본값으로 폴백。
-// 빈 문자열이 아닌 기본값을 되돌려 줘야 UI 가 현재 적용 값을 입력창에 채울 수 있음。
+// notifyDigestIntervalMin 요약 주기 읽기(분), 비정상이거나 미설정 시 기본값으로 폴백.
+// 빈 문자열이 아닌 기본값을 되돌려 줘야 UI 가 현재 적용 값을 입력창에 채울 수 있음.
 func notifyDigestIntervalMin(pg *db.DB) int {
 	v, ok, _ := pg.GetSetting(settingNotifyDigestMinutes)
 	if !ok {
@@ -3609,24 +3609,24 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 		WebSearchBackend *string `json:"web_search_backend"`
 		BraveKey         *string `json:"brave_search_api_key"`
 		TavilyKey        *string `json:"tavily_search_api_key"`
-		WebSearchProxy   *string `json:"web_search_proxy"`   // 독립 아웃바운드 프록시(http/https/socks5)；null=변경 안 함，""=비우기
-		GlobalProxy      *string `json:"global_proxy"`       // 전역 아웃바운드 프록시(http/https/socks5)；null=변경 안 함，""=비우기(직접 연결))
+		WebSearchProxy   *string `json:"web_search_proxy"`   // 독립 아웃바운드 프록시(http/https/socks5); null=변경 안 함,""=비우기
+		GlobalProxy      *string `json:"global_proxy"`       // 전역 아웃바운드 프록시(http/https/socks5); null=변경 안 함,""=비우기(직접 연결))
 		PythonInterp     *string `json:"python_interpreter"` // 커스텀 스크립트 도구의 python 인터프리터 경로
-		Workers          *int    `json:"workers"`            // 동시 작업 agent 수(>0)；이후 시작되는 태스크에 적용됨
-		// 작업 동시 실행 상한: 동시에 '실행 중'인 작업 수 상한. 끄기=제한 없음;활성화 시 신규 태스크가 상한을 초과하면 대기열에 넣고, 빈 자리가 생기면 자동 시작。
+		Workers          *int    `json:"workers"`            // 동시 작업 agent 수(>0); 이후 시작되는 태스크에 적용됨
+		// 작업 동시 실행 상한: 동시에 '실행 중'인 작업 수 상한. 끄기=제한 없음;활성화 시 신규 태스크가 상한을 초과하면 대기열에 넣고, 빈 자리가 생기면 자동 시작.
 		ConcurrencyEnabled *bool `json:"task_concurrency_enabled"`
 		ConcurrencyLimit   *int  `json:"task_concurrency_limit"`
 		// LLM 폴링(페일오버) 스위치 + 「바인딩 설정 실패 시에도 폴링 체인으로 폴백」 스위치. 둘 다 필요
-		// provider 체인을 재구축해야 적용, 아래를 따름 changed → applyLLM 경로。
+		// provider 체인을 재구축해야 적용, 아래를 따름 changed → applyLLM 경로.
 		LLMPoolEnabled      *bool `json:"llm_pool_enabled"`
 		LLMPoolBindFallback *bool `json:"llm_pool_bind_fallback"`
-		// 작업 제약 주입 범위 스위치(기본 모두 켜짐);즉시 적용(planner/worker가 매 라운드 읽음), 재구성 불필요 agent。
+		// 작업 제약 주입 범위 스위치(기본 모두 켜짐);즉시 적용(planner/worker가 매 라운드 읽음), 재구성 불필요 agent.
 		ConstraintsInjectPlanner *bool `json:"constraints_inject_planner"`
 		ConstraintsInjectWorker  *bool `json:"constraints_inject_worker"`
-		// 실험 기능: noa 컨텍스트 압축 스위치(기본값 꺼짐);run마다 읽으며, 이후 시작되는 run에 적용됨, 재구축 불필요 agent。
+		// 실험 기능: noa 컨텍스트 압축 스위치(기본값 꺼짐);run마다 읽으며, 이후 시작되는 run에 적용됨, 재구축 불필요 agent.
 		NoaCompaction *bool `json:"noa_compaction"`
-		// 취약점 IM 푸시의 전역 항목. 셋 다 전달 엔진이 라운드마다 한 번 읽으며, 변경 즉시 적용，
-		// agent 재구성이나 재시작 불필요。
+		// 취약점 IM 푸시의 전역 항목. 셋 다 전달 엔진이 라운드마다 한 번 읽으며, 변경 즉시 적용,
+		// agent 재구성이나 재시작 불필요.
 		NotifyEnabled    *bool   `json:"notify_enabled"`
 		NotifyBaseURL    *string `json:"notify_public_base_url"`
 		NotifyDigestMins *int    `json:"notify_digest_interval_min"`
@@ -3648,13 +3648,13 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if req.NoaCompaction != nil {
-		// run 당 읽는 파서, 전환이 이후 기동되는 run 에 즉시 적용, applyLLM 재구축 불필요。
+		// run 당 읽는 파서, 전환이 이후 기동되는 run 에 즉시 적용, applyLLM 재구축 불필요.
 		if err := s.m.SetNoaCompaction(*req.NoaCompaction); err != nil {
 			writeErr(w, 500, err.Error())
 			return
 		}
 	}
-	// 푸시 전역 항목: 전송 엔진이 매 라운드 다시 읽음, 그래서 즉시 적용되고 재시작 불필요。
+	// 푸시 전역 항목: 전송 엔진이 매 라운드 다시 읽음, 그래서 즉시 적용되고 재시작 불필요.
 	if req.NotifyEnabled != nil {
 		if err := s.m.pg.SetBool(settingNotifyEnabled, *req.NotifyEnabled); err != nil {
 			writeErr(w, 500, err.Error())
@@ -3663,7 +3663,7 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	if req.NotifyBaseURL != nil {
 		// 끝의 슬래시를 일괄 제거: 백링크 조합에는 다음을 사용 fmt.Sprintf("%s/function/..."),
-		// 말미 슬래시를 남기면 산출됨 "//function/..." 이런 이중 슬래시 경로。
+		// 말미 슬래시를 남기면 산출됨 "//function/..." 이런 이중 슬래시 경로.
 		base := trimTrailingSlash(strings.TrimSpace(*req.NotifyBaseURL))
 		if base != "" && !strings.HasPrefix(base, "http://") && !strings.HasPrefix(base, "https://") {
 			writeErr(w, 400, errNotifyBaseURLScheme)
@@ -3675,7 +3675,7 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if req.NotifyDigestMins != nil {
-		// 하한 1분: 더 짧은 주기는 실시간 푸시와 같으므로, 그럴 땐 채널을 realtime 모드로 바꿔야 함。
+		// 하한 1분: 더 짧은 주기는 실시간 푸시와 같으므로, 그럴 땐 채널을 realtime 모드로 바꿔야 함.
 		if *req.NotifyDigestMins < 1 || *req.NotifyDigestMins > 24*60 {
 			writeErr(w, 400, errNotifyDigestRange)
 			return
@@ -3692,7 +3692,7 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if req.ConcurrencyEnabled != nil || req.ConcurrencyLimit != nil {
-		// 부분 PUT: 주지 않은 필드는 현재 값으로 폴백, 하나만 바꾸면서 다른 하나가 리셋되는 것을 방지。
+		// 부분 PUT: 주지 않은 필드는 현재 값으로 폴백, 하나만 바꾸면서 다른 하나가 리셋되는 것을 방지.
 		curOn, curLimit := s.m.ConcurrencyLimit()
 		if curLimit == 0 {
 			curLimit = defaultConcurrencyLimit
@@ -3708,7 +3708,7 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 			writeErr(w, 400, err.Error())
 			return
 		}
-		// 즉시 한 번 조율: 끌 때 대기열 전부 통과, 상한 올릴 때 빈자리 채워 기동, 다음 것을 기다릴 필요 없음 tick。
+		// 즉시 한 번 조율: 끌 때 대기열 전부 통과, 상한 올릴 때 빈자리 채워 기동, 다음 것을 기다릴 필요 없음 tick.
 		go s.reconcileConcurrency()
 	}
 	if req.PythonInterp != nil {
@@ -3718,7 +3718,7 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if req.LLMRecord != nil {
-		// 레코더가 호출마다 이 플래그를 읽음, 전환 즉시 적용, applyLLM 재구축 불필요。
+		// 레코더가 호출마다 이 플래그를 읽음, 전환 즉시 적용, applyLLM 재구축 불필요.
 		if err := s.m.SetLLMRecordEnabled(*req.LLMRecord); err != nil {
 			writeErr(w, 500, err.Error())
 			return
@@ -3833,12 +3833,12 @@ func (s *Server) testWebSearch(w http.ResponseWriter, r *http.Request) {
 	wall := 30 * time.Second
 	// deepseek 의 자격 증명은 폼에 없음, 현재 활성 LLM 설정에서 가져옴; 동시에 매 검색마다 한 번 실행
 	// 모델 추론, 30s의 공통 상한은 다소 빡빡하여 개별적으로 완화. 여기서는 설정 사용 가능 여부를 미리 판단하지 않음——이것을 테스트
-	// 원래 사용자가 직접 확인하기 위한 수단이며, 실제로 동작하지 않을 때 아래의 오류가 사전 예측보다 더 많은 정보를 제공함。
+	// 원래 사용자가 직접 확인하기 위한 수단이며, 실제로 동작하지 않을 때 아래의 오류가 사전 예측보다 더 많은 정보를 제공함.
 	probeQuery := "test"
 	if strings.TrimSpace(backend) == deepSeekWebSearchBackend {
 		cfg.DeepSeekBaseURL, cfg.DeepSeekAPIKey, cfg.DeepSeekModel = s.m.deepSeekSearchCreds()
 		wall = 120 * time.Second
-		// 검색어는 DeepSeek 측 모델이 자체 결정，"test" 너무 막연하면 검색을 건너뛰고 바로 답하게 됨。
+		// 검색어는 DeepSeek 측 모델이 자체 결정,"test" 너무 막연하면 검색을 건너뛰고 바로 답하게 됨.
 		probeQuery = "DeepSeek company official website"
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), wall)
@@ -3907,7 +3907,7 @@ func (s *Server) chat(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// 주의: 작업 일시정지(paused)는 메인 Agent 대화를 막지 않음. 메인 Agent 오케스트레이션 세션은 ~와 독립 planner/
-	// worker 의 일시정지, 일시정지 중에도 대화 계속 가능(일시정지는 진행 중인 해당 라운드만 종료, 참조 control())。
+	// worker 의 일시정지, 일시정지 중에도 대화 계속 가능(일시정지는 진행 중인 해당 라운드만 종료, 참조 control()).
 	var req struct {
 		Message     string           `json:"message"`
 		Attachments []chatAttachment `json:"attachments,omitempty"` // 방식1로 업로드한 파일(경로는 작업 작업 디렉터리 기준 상대)
@@ -3984,8 +3984,8 @@ func (s *Server) chat(w http.ResponseWriter, r *http.Request) {
 			}
 			maTaskID, _ := strconv.ParseInt(t.ID, 10, 64)
 			resume := func() { s.reviveTask(t) } // set_goals 목표 추가 → 작업을 ...로 되돌림 running
-			// 업로드 첨부의 【절대 경로】 목록을 agent 에 보내는 메시지에 조합, agent 는 이를 근거로 Read/Bash 로 파일을 엶。
-			// taskDir = agent 의 작업 디렉터리(CWD), chatUpload 저장, ensureRunDir 과 일치。
+			// 업로드 첨부의 【절대 경로】 목록을 agent 에 보내는 메시지에 조합, agent 는 이를 근거로 Read/Bash 로 파일을 엶.
+			// taskDir = agent 의 작업 디렉터리(CWD), chatUpload 저장, ensureRunDir 과 일치.
 			taskDir := filepath.Join(s.m.dir, "tasks", t.ID)
 			agentMsg := composeAgentMessage(agentMessage, req.Attachments, taskDir)
 			s.engine.BeginLLMCall(t.ID)
@@ -4098,7 +4098,7 @@ func (s *Server) getReport(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 404, "no active task")
 		return
 	}
-	findings, _ := t.Store.ListByKind(db.KindFinding, 1000) // 순수 취약점(사실은 독립된 KindFact로 보고서에 들어가지 않음）
+	findings, _ := t.Store.ListByKind(db.KindFinding, 1000) // 순수 취약점(사실은 독립된 KindFact로 보고서에 들어가지 않음)
 	counts := map[string]int{}
 	for _, ty := range []string{"root_domain", "ip", "subdomain", "app", "service", "endpoint"} {
 		ns, _ := s.m.Assets().QueryByType(ty, 100000, 0)

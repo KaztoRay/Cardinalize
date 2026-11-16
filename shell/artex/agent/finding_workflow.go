@@ -116,7 +116,7 @@ func (t *ToolSet) findingRefsFromHint(hintID int64, explicit []db.TrafficRef) ([
 		return nil, err
 	}
 	if n == nil || n.Kind != db.KindHint {
-		return nil, fmt.Errorf("evidence_hint_id=%d 반드시 이 태스크의 힌트 노드여야 함(상속된 힌트는 바인딩에 직접 사용 불가）", hintID)
+		return nil, fmt.Errorf("evidence_hint_id=%d 반드시 이 태스크의 힌트 노드여야 함(상속된 힌트는 바인딩에 직접 사용 불가)", hintID)
 	}
 	var payload struct {
 		Refs []db.TrafficRef `json:"traffic_refs"`

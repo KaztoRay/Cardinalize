@@ -13,7 +13,7 @@ import (
 )
 
 // 플랫폼 조작 도구(내장 Auto agent 용): skill, 커스텀 도구, MCP 생성/변경. 모두 host 도구,
-// seed tools 테이블에 등록, 기본 auto 바인딩, hostTools 를 통해 주입. 기존 db/파일시스템 로직 재사용。
+// seed tools 테이블에 등록, 기본 auto 바인딩, hostTools 를 통해 주입. 기존 db/파일시스템 로직 재사용.
 
 func (s *Server) platformTools() []actool.CoreTool {
 	return []actool.CoreTool{

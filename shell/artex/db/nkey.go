@@ -11,7 +11,7 @@ import (
 )
 
 // 자연 키 정규화(nkey): 기존 graph/id.go 에서 이식, StableID 해시 제거(PG는 BIGSERIAL 기본 키 사용 +
-// UNIQUE(type, nkey) 중복 제거). 자식 자산의 nkey는 부모 자산의 int64 id를 내장하여 계층을 키에 인코딩。
+// UNIQUE(type, nkey) 중복 제거). 자식 자산의 nkey는 부모 자산의 int64 id를 내장하여 계층을 키에 인코딩.
 
 func DomainKey(fqdn string) string {
 	return strings.TrimSuffix(strings.ToLower(strings.TrimSpace(fqdn)), ".")
@@ -56,9 +56,9 @@ func ParameterKey(endpointID int64, location, name string) string {
 	return itoa(endpointID) + "|" + strings.ToLower(location) + "|" + name
 }
 
-// NormalizeParamName 파라미터명 정규화(endpoint.params 요소의 「동일 참조」 판정）。
-// 규칙: lower + trim, 동의어 병합 안 함(userId/user_id/uid 를 다르게 간주). 쓰기와 조회가 이 구현을 공유，
-// '파라미터명으로 동일 회사 인터페이스 조회'의 재현 가능성 보장。
+// NormalizeParamName 파라미터명 정규화(endpoint.params 요소의 「동일 참조」 판정).
+// 규칙: lower + trim, 동의어 병합 안 함(userId/user_id/uid 를 다르게 간주). 쓰기와 조회가 이 구현을 공유,
+// '파라미터명으로 동일 회사 인터페이스 조회'의 재현 가능성 보장.
 func NormalizeParamName(name string) string {
 	return strings.ToLower(strings.TrimSpace(name))
 }

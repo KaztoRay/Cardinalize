@@ -271,7 +271,7 @@ function SkillsOverview({
           )}
         </div>
 
-        {/* 미사용(정리 가능 / 노출 필요） */}
+        {/* 미사용(정리 가능 / 노출 필요) */}
         <div className="space-y-2">
           <Label className="text-xs text-muted-foreground">
             {t("unusedSkills")}
@@ -343,7 +343,7 @@ export default function SkillsPage() {
   const [deleting, setDeleting] = React.useState(false);
 
   // 호출 통계: 리스트 페이지의 횟수/최근 호출은 api.skills() 와 함께 반환됨; 특정 skill 선택 시 그것의 추가 데이터를 가져옴
-  // 최근 호출 상세。missing = 지정됐으나 존재하지 않는 skill(쓰려 하나 없음）。
+  // 최근 호출 상세. missing = 지정됐으나 존재하지 않는 skill(쓰려 하나 없음).
   const [usageCalls, setUsageCalls] = React.useState<SkillCall[]>([]);
   const [usageLoading, setUsageLoading] = React.useState(false);
   const [missing, setMissing] = React.useState<MissingSkill[]>([]);
@@ -830,7 +830,7 @@ export default function SkillsPage() {
           <h1 className="text-sm font-semibold leading-tight">{t("title")}</h1>
           <p className="text-muted-foreground text-xs">{t("subtitle")}</p>
         </div>
-        {/* 결손 목록: agent가 지정 호출하지만 라이브러리에 없는 것 skill —— 무엇을 보충할지의 직접적 근거。 */}
+        {/* 결손 목록: agent가 지정 호출하지만 라이브러리에 없는 것 skill —— 무엇을 보충할지의 직접적 근거. */}
         {missing.length > 0 && (
           <Popover>
             <PopoverTrigger asChild>
@@ -1031,9 +1031,9 @@ export default function SkillsPage() {
                 </div>
               </div>
 
-              {/* 좌우 분할: 설정(MCP/가시성)은 왼쪽이 주, 호출 통계는 오른쪽이 보조。
-                  lg 아래가 안 들어가면 flex-row-reverse 로 단일 열로 폴백——통계가 DOM 순서상 앞에 있어서，
-                  좁은 화면에서는 자연스럽게 설정 위쪽으로 배치(개편 전의 상하 순서와 일치）。 */}
+              {/* 좌우 분할: 설정(MCP/가시성)은 왼쪽이 주, 호출 통계는 오른쪽이 보조.
+                  lg 아래가 안 들어가면 flex-row-reverse 로 단일 열로 폴백——통계가 DOM 순서상 앞에 있어서,
+                  좁은 화면에서는 자연스럽게 설정 위쪽으로 배치(개편 전의 상하 순서와 일치). */}
               <div className="flex flex-col gap-6 lg:flex-row-reverse lg:items-start">
                 {/* ── 우측: 호출 통계 ── */}
                 <div className="space-y-2 lg:w-80 lg:shrink-0">

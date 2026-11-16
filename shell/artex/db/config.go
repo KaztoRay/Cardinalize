@@ -554,7 +554,7 @@ type Agent struct {
 	InteractiveShell bool   `json:"interactive_shell"` // 대화형 shell 활성화 여부(영속 PTY 세션 도구군)
 	WrapupPrompt     string `json:"wrapup_prompt"`     // 마무리 프롬프트(타임아웃/스텝 소진 시의 settlement 프롬프트);비어 있음=코드 내장 기본값 사용
 	WrapupMaxTurns   int    `json:"wrapup_max_turns"`  // 마무리 단계 자체의 라운드 수 예산;0=코드 내장 기본값 사용(기준 agent)
-	// 작업 수준 타임아웃 마무리 문구(per-run과는 별개의 두 세트;worker/planner 전용);비어 있음/0=코드 내장 기본값 사용。
+	// 작업 수준 타임아웃 마무리 문구(per-run과는 별개의 두 세트;worker/planner 전용);비어 있음/0=코드 내장 기본값 사용.
 	TaskTimeoutWrapupPrompt   string `json:"task_timeout_wrapup_prompt"`
 	TaskTimeoutWrapupMaxTurns int    `json:"task_timeout_wrapup_max_turns"`
 	// P3 트리거 후 처리 정책(커스텀 agent 에서만 의미 있음):
@@ -783,8 +783,8 @@ func (d *DB) SetAgentRunSeconds(key string, runSecs int) error {
 }
 
 // SetAgentTriggerBehavior stores an agent's P3 trigger post-processing정책:
-// runMode(serial|parallel) / mergeMode(by_task|all|none) / maxParallel(parallel 사용,0=제한 없음)。
-// 열거값은 화이트리스트 검증, 불법 값은 기본값으로 폴백, 더러운 데이터가 스케줄링 pump 를 흐트러뜨리는 것 방지。
+// runMode(serial|parallel) / mergeMode(by_task|all|none) / maxParallel(parallel 사용,0=제한 없음).
+// 열거값은 화이트리스트 검증, 불법 값은 기본값으로 폴백, 더러운 데이터가 스케줄링 pump 를 흐트러뜨리는 것 방지.
 func (d *DB) SetAgentTriggerBehavior(key, runMode, mergeMode string, maxParallel int) error {
 	switch runMode {
 	case "serial", "parallel":

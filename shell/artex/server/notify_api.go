@@ -12,8 +12,8 @@ import (
 	"github.com/Autumn-27/artex/notify"
 )
 
-// 이 파일은 푸시 기능의 HTTP 인터페이스. 모든 라우트는 requireAuth 뒤에 걸림(참조 Handler()），
-// 다른 관리 API와 일치。
+// 이 파일은 푸시 기능의 HTTP 인터페이스. 모든 라우트는 requireAuth 뒤에 걸림(참조 Handler()),
+// 다른 관리 API와 일치.
 
 // notify_api.go 가 HTTP 응답으로 돌려주는 사용자 노출 오류 문구다. 한국어 UI 에서 알림
 // 설정 요청이 실패하면 이 문구가 그대로 토스트로 뜨므로 한국어로 둔다. 식별자(id)·JSON
@@ -42,11 +42,11 @@ const (
 	notifyTestSummary = "ARTEX 알림 채널 테스트 메시지입니다. 이 메시지를 받으셨다면 채널 설정이 정상입니다."
 )
 
-// notifyChannelDTO 채널의 대외 표현。
+// notifyChannelDTO 채널의 대외 표현.
 //
-// Config 임**마스킹 후**의 구성: 자격 증명 필드가 notify.MaskedPrefix 로 시작하는 값으로 치환됨。
+// Config 임**마스킹 후**의 구성: 자격 증명 필드가 notify.MaskedPrefix 로 시작하는 값으로 치환됨.
 // 프런트엔드가 마스크 값을 그대로 제출하면 '이 필드는 안 바뀜'을 의미, 서버는 이에 따라 DB의 원래 값을 유지
-// （참조 notify.MergeConfig）。
+// (참조 notify.MergeConfig).
 type notifyChannelDTO struct {
 	ID         int64          `json:"id"`
 	Name       string         `json:"name"`
@@ -58,12 +58,12 @@ type notifyChannelDTO struct {
 	RatePerMin int            `json:"rate_per_min"`
 	CreatedAt  time.Time      `json:"created_at"`
 	UpdatedAt  time.Time      `json:"updated_at"`
-	// SecretKeys 어느 필드가 자격 증명인지 프론트엔드에 알려 이에 따라 비밀번호 입력창과 '비워두면 변경 안 함' 안내를 렌더링。
-	// 채널이 스스로 선언(notify.Channel.SecretKeys), 프런트엔드는 채널 지식을 하드코딩하지 않음。
+	// SecretKeys 어느 필드가 자격 증명인지 프론트엔드에 알려 이에 따라 비밀번호 입력창과 '비워두면 변경 안 함' 안내를 렌더링.
+	// 채널이 스스로 선언(notify.Channel.SecretKeys), 프런트엔드는 채널 지식을 하드코딩하지 않음.
 	SecretKeys []string `json:"secret_keys"`
 }
 
-// notifyDeliveryDTO 전송 이력의 대외 표현。
+// notifyDeliveryDTO 전송 이력의 대외 표현.
 type notifyDeliveryDTO struct {
 	ID          int64      `json:"id"`
 	FindingID   int64      `json:"finding_id,string"`
@@ -78,7 +78,7 @@ type notifyDeliveryDTO struct {
 	CreatedAt   time.Time  `json:"created_at"`
 	SentAt      *time.Time `json:"sent_at,omitempty"`
 	NextAttempt time.Time  `json:"next_attempt_at"`
-	// 메시지 제목 요약, 이력 목록을 펼치지 않아도 이 항목이 무엇을 푸시했는지 알 수 있게 함。
+	// 메시지 제목 요약, 이력 목록을 펼치지 않아도 이 항목이 무엇을 푸시했는지 알 수 있게 함.
 	Title    string `json:"title"`
 	Severity string `json:"severity"`
 }
@@ -136,8 +136,8 @@ func toNotifyDeliveryDTO(dl *db.NotificationDelivery) notifyDeliveryDTO {
 	return dto
 }
 
-// notifyMeta 알림 페이지에 필요한 정적 메타데이터와 전역 설정을 반환, 한 번의 요청으로 전부 가져옴，
-// 프론트엔드가 드롭다운 하나 렌더링하려고 요청을 세 번 보내는 것 방지。
+// notifyMeta 알림 페이지에 필요한 정적 메타데이터와 전역 설정을 반환, 한 번의 요청으로 전부 가져옴,
+// 프론트엔드가 드롭다운 하나 렌더링하려고 요청을 세 번 보내는 것 방지.
 func (s *Server) notifyMeta(w http.ResponseWriter, r *http.Request) {
 	pg := s.pg(w)
 	if pg == nil {
@@ -188,10 +188,10 @@ func (s *Server) notifyListChannels(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"channels": out})
 }
 
-// notifyChannelRequest 채널 생성/갱신 요청 본문。
+// notifyChannelRequest 채널 생성/갱신 요청 본문.
 //
-// 모든 비즈니스 필드에 포인터 사용, '전달 안 함'과 '제로값 전달'을 구분하기 위함: PATCH 의미상，
-// 전달되지 않은 필드는 반드시 DB의 원래 값을 유지。
+// 모든 비즈니스 필드에 포인터 사용, '전달 안 함'과 '제로값 전달'을 구분하기 위함: PATCH 의미상,
+// 전달되지 않은 필드는 반드시 DB의 원래 값을 유지.
 type notifyChannelRequest struct {
 	Name       *string        `json:"name"`
 	Kind       *string        `json:"kind"`
@@ -244,22 +244,22 @@ func (s *Server) notifyCreateChannel(w http.ResponseWriter, r *http.Request) {
 		ch.Mode = *req.Mode
 	}
 	if req.RatePerMin != nil {
-		// 명시적으로 값을 주면 그대로 사용——0 포함, 이는 「속도 제한 없음」을 의미하며 유효한 설정임。
+		// 명시적으로 값을 주면 그대로 사용——0 포함, 이는 「속도 제한 없음」을 의미하며 유효한 설정임.
 		if *req.RatePerMin < 0 {
 			writeErr(w, 400, notifyErrRateNegative)
 			return
 		}
 		ch.RatePerMin = *req.RatePerMin
 	}
-	// '필드 기본값'일 때만 채널 기본값을 적용. 기본값은 db 계층이 아니라 여기서 결정해야 함：
+	// '필드 기본값'일 때만 채널 기본값을 적용. 기본값은 db 계층이 아니라 여기서 결정해야 함:
 	// 요청 본문만이 「이 필드를 안 보냄」과 「명시적으로 0 을 보냄」을 구분할 수 있으며, 둘의 의미는 완전히 다름
-	// （전자=기본값 사용, 후자는=레이트 리밋 없음). db 레이어는 0도 미지정으로 간주하여 레이트 리밋 없음 설정에 도달 불가하게 만듦。
+	// (전자=기본값 사용, 후자는=레이트 리밋 없음). db 레이어는 0도 미지정으로 간주하여 레이트 리밋 없음 설정에 도달 불가하게 만듦.
 	if req.RatePerMin == nil {
 		ch.RatePerMin = channel.DefaultRatePerMin()
 	}
 	if req.Filter != nil {
-		// 쓰기 시 값이 제한된 필터 필드(예 min_severity)를 검증. 자세히는 notify.Filter.Validate：
-		// 임계값 오타는 필터를 조용히 무효화하여 전부 푸시로 만듦, 입구에서 반드시 차단해야 함。
+		// 쓰기 시 값이 제한된 필터 필드(예 min_severity)를 검증. 자세히는 notify.Filter.Validate:
+		// 임계값 오타는 필터를 조용히 무효화하여 전부 푸시로 만듦, 입구에서 반드시 차단해야 함.
 		if err := req.Filter.Validate(); err != nil {
 			writeErr(w, 400, err.Error())
 			return
@@ -299,7 +299,7 @@ func (s *Server) notifyUpdateChannel(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// kind 수정 허용, 단 유형 변경은 자격 증명 필드 세트 전체 교체를 의미하므로 기존 설정과 병합할 수 없음。
+	// kind 수정 허용, 단 유형 변경은 자격 증명 필드 세트 전체 교체를 의미하므로 기존 설정과 병합할 수 없음.
 	kind := current.Kind
 	if req.Kind != nil {
 		if !notify.ValidKind(*req.Kind) {
@@ -320,7 +320,7 @@ func (s *Server) notifyUpdateChannel(w http.ResponseWriter, r *http.Request) {
 		stored = map[string]any{}
 	}
 	// 맨 MergeConfig 대신 PrepareConfigUpdate 사용: 대상 주소 변경 시 조작자가 반드시
-	// 자격 증명 필드를 다시 표명해야 함, 그렇지 않으면 「주소만 변경, 자격 증명 유지」가 DB 의 실제 자격 증명을 새 주소로 보냄。
+	// 자격 증명 필드를 다시 표명해야 함, 그렇지 않으면 「주소만 변경, 자격 증명 유지」가 DB 의 실제 자격 증명을 새 주소로 보냄.
 	merged, err := notify.PrepareConfigUpdate(kind, stored, req.Config)
 	if err != nil {
 		writeErr(w, 400, err.Error())
@@ -374,13 +374,13 @@ func (s *Server) notifyUpdateChannel(w http.ResponseWriter, r *http.Request) {
 		ch.Filter = raw
 	}
 
-	// SaveNotificationChannel 이 아닌 SetNotificationChannelEnabled 경로 사용，
+	// SaveNotificationChannel 이 아닌 SetNotificationChannelEnabled 경로 사용,
 	// 「비활성화」가 동시에 미발송 대기 전달을 skipped 로 표시하게 하여, 재활성화 시 수신 방지용
-	// 이미 오래된 적체 메시지 한 배치。
+	// 이미 오래된 적체 메시지 한 배치.
 	enabledChanged := ch.Enabled != nil && current.Enabled != nil && *ch.Enabled != *current.Enabled
 	if enabledChanged {
-		// 먼저 설정 업데이트를 DB에 기록(이때 enabled는 구 값 사용, 건너뛰기 로직이 조기 트리거되지 않도록），
-		// 그 다음 스위치를 별도로 토글. 두 단계 사이에 동시성 윈도가 없음: 본 인터페이스가 이 두 필드를 변경하는 유일한 입구。
+		// 먼저 설정 업데이트를 DB에 기록(이때 enabled는 구 값 사용, 건너뛰기 로직이 조기 트리거되지 않도록),
+		// 그 다음 스위치를 별도로 토글. 두 단계 사이에 동시성 윈도가 없음: 본 인터페이스가 이 두 필드를 변경하는 유일한 입구.
 		prev := ch.Enabled
 		ch.Enabled = current.Enabled
 		if _, err := pg.SaveNotificationChannel(r.Context(), ch); err != nil {
@@ -418,11 +418,11 @@ func (s *Server) notifyDeleteChannel(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"ok": true})
 }
 
-// notifyTestChannel 현재 저장된 설정으로 테스트 메시지를 한 건 전송。
+// notifyTestChannel 현재 저장된 설정으로 테스트 메시지를 한 건 전송.
 //
 // 전달 큐를 거치지 않고 채널 Send를 직접 호출: 테스트의 목적은 사용자에게 '이 설정이 ...되는지'를 즉시 알리는 것
-// 내보냄」, 큐를 사용하면 결과가 전달 이력에 숨겨져, 사용자가 다시 뒤져봐야 성공 여부를 앎。
-// 따라서 이 API 는**동기화**의, 타임아웃 상한은 notify 패키지의 HTTP 클라이언트가 결정(15초）。
+// 내보냄」, 큐를 사용하면 결과가 전달 이력에 숨겨져, 사용자가 다시 뒤져봐야 성공 여부를 앎.
+// 따라서 이 API 는**동기화**의, 타임아웃 상한은 notify 패키지의 HTTP 클라이언트가 결정(15초).
 func (s *Server) notifyTestChannel(w http.ResponseWriter, r *http.Request) {
 	pg := s.pg(w)
 	if pg == nil {
@@ -454,9 +454,9 @@ func (s *Server) notifyTestChannel(w http.ResponseWriter, r *http.Request) {
 	msg := notifyTestMessage(s.notifierBaseURL(pg))
 	start := time.Now()
 	// 테스트 메시지는 한 건뿐이라 전달 건수는 여기서 불필요(채널 길이 상한은 단건 메시지 기준으로는
-	// 절단으로 폴백 처리, 분할과는 무관）。
+	// 절단으로 폴백 처리, 분할과는 무관).
 	if _, err := channel.Send(r.Context(), cfg, msg); err != nil {
-		// 채널이 반환한 원본 오류를 그대로 사용자에게 전달——이것이 그들이 설정을 디버깅하는 유일한 단서。
+		// 채널이 반환한 원본 오류를 그대로 사용자에게 전달——이것이 그들이 설정을 디버깅하는 유일한 단서.
 		writeErr(w, 502, err.Error())
 		return
 	}
@@ -466,8 +466,8 @@ func (s *Server) notifyTestChannel(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// notifyTestMessage 테스트 메시지를 구성. 한눈에 테스트임을 알 수 있는 내용을 의도적으로 사용：
-// 받는 사람이 이를 실제 취약점으로 오판하면 안 됨。
+// notifyTestMessage 테스트 메시지를 구성. 한눈에 테스트임을 알 수 있는 내용을 의도적으로 사용:
+// 받는 사람이 이를 실제 취약점으로 오판하면 안 됨.
 func notifyTestMessage(baseURL string) notify.Message {
 	return notify.Message{
 		Items: []notify.Item{{
@@ -483,7 +483,7 @@ func notifyTestMessage(baseURL string) notify.Message {
 	}
 }
 
-// notifierBaseURL 되읽기 체인용 외부 주소。
+// notifierBaseURL 되읽기 체인용 외부 주소.
 func (s *Server) notifierBaseURL(pg *db.DB) string {
 	v, _, _ := pg.GetSetting(settingNotifyPublicBaseURL)
 	return trimTrailingSlash(v)
@@ -532,7 +532,7 @@ func (s *Server) notifyRetryDelivery(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"ok": true})
 }
 
-// notifyChannelLookupErr '채널 존재하지 않음'을 404로 변환, 나머지 에러 500。
+// notifyChannelLookupErr '채널 존재하지 않음'을 404로 변환, 나머지 에러 500.
 func notifyChannelLookupErr(w http.ResponseWriter, err error) {
 	if errors.Is(err, db.ErrNotificationChannelNotFound) {
 		writeErr(w, 404, notifyErrChannelNotFound)

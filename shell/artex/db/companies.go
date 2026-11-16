@@ -53,7 +53,7 @@ var (
 
 const (
 	// 기업 범위는 규칙 건수를 제한하지 않음: IP / 도메인을 하나씩 입력하는 범위는 걸핏하면 수천 건이라, 상한을 두면 사용자를 ...하게 몰아붙일 뿐
-	// 여러 기업으로 분할. 요청 본문 크기(server 측 maxCompanyMutationBodyBytes)는 여전히 폴백。
+	// 여러 기업으로 분할. 요청 본문 크기(server 측 maxCompanyMutationBodyBytes)는 여전히 폴백.
 	//
 	// Raw and normalized textual scope payloads are bounded by Unicode rune
 	// count so multi-byte input is treated consistently by the API and DB layer.
@@ -69,7 +69,7 @@ func (e *CompanyScopeValidationError) Error() string { return e.Message }
 
 // ValidateCompanyScopeInputBounds applies request-wide limits before parsing.
 // Store methods call it again so non-HTTP callers cannot bypass the limits.
-// 단건 규칙의 길이만 제약, 건수는 제한 안 함。
+// 단건 규칙의 길이만 제약, 건수는 제한 안 함.
 func ValidateCompanyScopeInputBounds(inputs []ScopeInput) error {
 	for i, input := range inputs {
 		if utf8.RuneCountInString(input.Value) > MaxCompanyScopeRawRunes {
@@ -633,7 +633,7 @@ LIMIT $1`, malformedIPAssetsSampled)
 	}
 	warning := fmt.Sprintf(
 		"자산 %d 건의 ip 필드가 올바른 IP 가 아니어서 IP/CIDR 범위 매칭을 건너뛰었습니다(이 자산은 네트워크 대역 규칙으로 기업에 귀속되지 않습니다): %s",
-		total, strings.Join(samples, "、"),
+		total, strings.Join(samples, ","),
 	)
 	if total > len(samples) {
 		warning += fmt.Sprintf(" 외 %d건", total)

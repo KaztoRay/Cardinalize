@@ -15,13 +15,13 @@ import (
 	"time"
 )
 
-// sumsAsset release.yml이 생성하는 체크섬 목록으로, Release의 모든 것을 커버 zip。
+// sumsAsset release.yml이 생성하는 체크섬 목록으로, Release의 모든 것을 커버 zip.
 const sumsAsset = "SHA256SUMS"
 
-// maxBinarySize 압축 해제된 바이너리 크기를 제한, 비정상 zip이 디스크를 가득 채우는 것을 방지。
+// maxBinarySize 압축 해제된 바이너리 크기를 제한, 비정상 zip이 디스크를 가득 채우는 것을 방지.
 const maxBinarySize = 512 << 20 // 512 MiB
 
-// Phase 업그레이드 과정의 단계, SSE 이벤트의 phase 필드로 바로 사용。
+// Phase 업그레이드 과정의 단계, SSE 이벤트의 phase 필드로 바로 사용.
 type Phase string
 
 const (
@@ -33,17 +33,17 @@ const (
 	PhaseFailed   Phase = "failed"
 )
 
-// Progress 호출자가 제공, 진행률을 프론트엔드에 전달하는 용도. pct 는 다운로드 단계에서만 의미 있음（0-100），
-// 나머지 단계는 전달 -1。
+// Progress 호출자가 제공, 진행률을 프론트엔드에 전달하는 용도. pct 는 다운로드 단계에서만 의미 있음(0-100),
+// 나머지 단계는 전달 -1.
 type Progress func(ph Phase, pct int, msg string)
 
-// Stage 지정한 Release의 현재 플랫폼 릴리스 패키지 다운로드, 검증 후 새 바이너리를 다음으로 임시 저장 artex.new。
+// Stage 지정한 Release의 현재 플랫폼 릴리스 패키지 다운로드, 검증 후 새 바이너리를 다음으로 임시 저장 artex.new.
 //
 // 순수 바이너리가 아닌 전체 zip을 사용하며 이유는 두 가지: 기존 Release의 SHA256SUMS가 원래부터
 // zip만 커버, zip 경로는 CI 수정이 불필요하고 이미 배포된 과거 버전과도 호환; zip 안에는 추가로 다음 포함
-// skills/，향후 내장 skill 동기화를 위한 여지를 남김. 대가는 skills 몇백 KB를 추가로 다운로드하는 것뿐 KB。
+// skills/, 향후 내장 skill 동기화를 위한 여지를 남김. 대가는 skills 몇백 KB를 추가로 다운로드하는 것뿐 KB.
 //
-// 함수 반환은 곧 임시 저장 완료를 의미, 호출 측은 이후 정상 종료하고 ExitRestart로 종료。
+// 함수 반환은 곧 임시 저장 완료를 의미, 호출 측은 이후 정상 종료하고 ExitRestart로 종료.
 func Stage(ctx context.Context, c *http.Client, rel *Release, currentVersion string, prog Progress) error {
 	if prog == nil {
 		prog = func(Phase, int, string) {}
@@ -73,7 +73,7 @@ func Stage(ctx context.Context, c *http.Client, rel *Release, currentVersion str
 	}
 
 	// 임시 파일은 모두 대상 디렉터리에 두어, 최종 rename 이 동일 파일 시스템 내의 원자적 작업임을 보장
-	// （장치 간 rename 은 실패함, /tmp 는 흔히 별도 마운트 지점）。
+	// (장치 간 rename 은 실패함, /tmp 는 흔히 별도 마운트 지점).
 	zipPath := p.New + ".zip.part"
 	binPath := p.New + ".part"
 	defer func() {
@@ -100,8 +100,8 @@ func Stage(ctx context.Context, c *http.Client, rel *Release, currentVersion str
 		return fmt.Errorf("새 버전이 현재 시스템에서 실행되지 않습니다: %w", err)
 	}
 
-	// 스테이징 파일 자체의 sha256 을 별도 보관: 다음 기동 시 교체 전에 한 번 더 검증，
-	// 임시 저장 후 재시작 전까지 파일이 변경되거나 손상되는 것을 방지。
+	// 스테이징 파일 자체의 sha256 을 별도 보관: 다음 기동 시 교체 전에 한 번 더 검증,
+	// 임시 저장 후 재시작 전까지 파일이 변경되거나 손상되는 것을 방지.
 	binSum, err := fileSHA256(binPath)
 	if err != nil {
 		return fmt.Errorf("새 바이너리 체크섬 계산 실패: %w", err)
@@ -119,7 +119,7 @@ func Stage(ctx context.Context, c *http.Client, rel *Release, currentVersion str
 		To:       strings.TrimPrefix(rel.TagName, "v"),
 		StagedAt: time.Now().Unix(),
 	}); err != nil {
-		// 플래그는 자동 롤백 능력에만 영향을 주며, 임시 저장 파일 자체는 이미 준비되어 이로 인해 업그레이드가 중단되지 않음。
+		// 플래그는 자동 롤백 능력에만 영향을 주며, 임시 저장 파일 자체는 이미 준비되어 이로 인해 업그레이드가 중단되지 않음.
 		prog(PhaseStaged, -1, "경고: 업데이트 표시 파일 기록에 실패해 이번 업데이트는 자동 롤백 보호를 받지 못합니다")
 	}
 
@@ -127,7 +127,7 @@ func Stage(ctx context.Context, c *http.Client, rel *Release, currentVersion str
 	return nil
 }
 
-// fetchSums SHA256SUMS를 다운로드·파싱하여 파일명 반환 → 16진수 다이제스트。
+// fetchSums SHA256SUMS를 다운로드·파싱하여 파일명 반환 → 16진수 다이제스트.
 func fetchSums(ctx context.Context, c *http.Client, rel *Release) (map[string]string, error) {
 	asset, ok := rel.FindAsset(sumsAsset)
 	if !ok {
@@ -150,16 +150,16 @@ func fetchSums(ctx context.Context, c *http.Client, rel *Release) (map[string]st
 	return out, nil
 }
 
-// parseSums sha256sum 스타일의 목록을 파싱하여 파일명을 반환 → 16진수 다이제스트。
+// parseSums sha256sum 스타일의 목록을 파싱하여 파일명을 반환 → 16진수 다이제스트.
 //
 // 첫 필드가 64비트 16진수여야만 수록. ...만으로"정확히 두 필드"판단만으로는 부족함——
-// 두 단어로 된 어느 설명 줄이든 유효 항목으로 간주되어 쓰레기 값을 요약 테이블에 넣음，
-// 진짜 자산이 오히려 잘못된 요약에 매칭될 수 있음。
+// 두 단어로 된 어느 설명 줄이든 유효 항목으로 간주되어 쓰레기 값을 요약 테이블에 넣음,
+// 진짜 자산이 오히려 잘못된 요약에 매칭될 수 있음.
 func parseSums(raw string) map[string]string {
 	out := map[string]string{}
 	for line := range strings.Lines(raw) {
-		// 형식은 "<sha256>  <filename>"（sha256sum 더블 스페이스 사용; shasum의 바이너리
-		// 모드는 파일명에 ~를 추가 * 접두사）。
+		// 형식은 "<sha256>  <filename>"(sha256sum 더블 스페이스 사용; shasum의 바이너리
+		// 모드는 파일명에 ~를 추가 * 접두사).
 		fields := strings.Fields(strings.TrimSpace(line))
 		if len(fields) != 2 || !isHexSHA256(fields[0]) {
 			continue
@@ -187,7 +187,7 @@ func isHexSHA256(s string) bool {
 	return true
 }
 
-// download 자산을 dst에 기록하면서 SHA256을 계산하고 Content-Length 기준으로 진행률을 보고。
+// download 자산을 dst에 기록하면서 SHA256을 계산하고 Content-Length 기준으로 진행률을 보고.
 func download(ctx context.Context, c *http.Client, a Asset, dst string, prog Progress) (string, error) {
 	body, err := get(ctx, c, a.URL)
 	if err != nil {
@@ -215,7 +215,7 @@ func download(ctx context.Context, c *http.Client, a Asset, dst string, prog Pro
 	return hex.EncodeToString(h.Sum(nil)), nil
 }
 
-// get 화이트리스트 제약을 받는 GET 을 시작하고 응답 본문 반환。
+// get 화이트리스트 제약을 받는 GET 을 시작하고 응답 본문 반환.
 func get(ctx context.Context, c *http.Client, rawURL string) (io.ReadCloser, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
 	if err != nil {
@@ -236,10 +236,10 @@ func get(ctx context.Context, c *http.Client, rawURL string) (io.ReadCloser, err
 	return resp.Body, nil
 }
 
-// extractBinary 릴리스 패키지에서 artex 실행 파일 추출。
+// extractBinary 릴리스 패키지에서 artex 실행 파일 추출.
 //
-// 패키지 내부 구조는 artex-<버전>-<os>-<arch>/artex，하지만 여기서는 다음 기준**베이스 이름**매칭이지 전체 조합이 아님
-// 경로: 버전 번호가 패키지명에 한 번 나타나는데, 한 글자만 틀려도 업그레이드 전체가 실패하므로 베이스명으로 찾는 편이 변경에 더 강함。
+// 패키지 내부 구조는 artex-<버전>-<os>-<arch>/artex, 하지만 여기서는 다음 기준**베이스 이름**매칭이지 전체 조합이 아님
+// 경로: 버전 번호가 패키지명에 한 번 나타나는데, 한 글자만 틀려도 업그레이드 전체가 실패하므로 베이스명으로 찾는 편이 변경에 더 강함.
 func extractBinary(zipPath, dst string) error {
 	want := "artex"
 	if runtime.GOOS == "windows" {
@@ -283,7 +283,7 @@ func extractBinary(zipPath, dst string) error {
 }
 
 // checkWritable 디렉터리 쓰기 가능 여부를 사전 확인. 이 단계가 없으면 비 root 실행 또는 바이너리가 시스템 ...에 놓일 때
-// 디렉터리일 때, 수십 MB 다운로드 완료 후 교체 순간에야 실패함。
+// 디렉터리일 때, 수십 MB 다운로드 완료 후 교체 순간에야 실패함.
 func checkWritable(dir string) error {
 	probe, err := os.CreateTemp(dir, ".artex-update-probe-*")
 	if err != nil {
@@ -295,7 +295,7 @@ func checkWritable(dir string) error {
 	return nil
 }
 
-// progressWriter 쓴 바이트를 집계하고 보고 빈도 제한, 32KiB 청크마다 한 건씩 보내는 것 방지 SSE。
+// progressWriter 쓴 바이트를 집계하고 보고 빈도 제한, 32KiB 청크마다 한 건씩 보내는 것 방지 SSE.
 type progressWriter struct {
 	total   int64
 	written int64

@@ -429,9 +429,9 @@ func (s *Server) pgSaveAgentConfig(w http.ResponseWriter, r *http.Request) {
 		RunSeconds       *int  `json:"run_seconds"`
 		WebSearch        *bool `json:"web_search"`
 		InteractiveShell *bool `json:"interactive_shell"`
-		// llm_profile_id 3상태: 필드 기본값=변경 안 함;명시적 null=바인딩 해제(작업/전역을 따름);숫자=해당 을 바인딩 profile。
+		// llm_profile_id 3상태: 필드 기본값=변경 안 함;명시적 null=바인딩 해제(작업/전역을 따름);숫자=해당 을 바인딩 profile.
 		LLMProfileID json.RawMessage `json:"llm_profile_id"`
-		// P3 트리거 후 처리 정책(셋이 함께 선택, 하나라도 제공하면 전체 기록;미제공 시 변경 안 함)。
+		// P3 트리거 후 처리 정책(셋이 함께 선택, 하나라도 제공하면 전체 기록;미제공 시 변경 안 함).
 		TriggerRunMode     *string `json:"trigger_run_mode"`
 		TriggerMergeMode   *string `json:"trigger_merge_mode"`
 		TriggerMaxParallel *int    `json:"trigger_max_parallel"`
@@ -492,7 +492,7 @@ func (s *Server) pgSaveAgentConfig(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	// P3 트리거 정책: 세 가지를 한 세트로 기록(SetAgentTriggerBehavior가 세 컬럼 한 번에 기록), 누락 필드는 다음 사용
-	// 현재 저장된 값을 되채워, 하나만 전달하여 다른 두 개를 기본값으로 덮어쓰는 것을 방지。
+	// 현재 저장된 값을 되채워, 하나만 전달하여 다른 두 개를 기본값으로 덮어쓰는 것을 방지.
 	if req.TriggerRunMode != nil || req.TriggerMergeMode != nil || req.TriggerMaxParallel != nil {
 		runMode, mergeMode, maxPar := a.TriggerRunMode, a.TriggerMergeMode, a.TriggerMaxParallel
 		if req.TriggerRunMode != nil {
@@ -551,7 +551,7 @@ func (s *Server) pgGetAgent(w http.ResponseWriter, r *http.Request) {
 	if sk == nil {
 		sk = []string{}
 	}
-	// 선택적 LLM 설정 목록(id/name/model/기본값 여부), 프런트 렌더링용 "기본 모델" 드롭다운;현재 바인딩 참조 agent.llm_profile_id。
+	// 선택적 LLM 설정 목록(id/name/model/기본값 여부), 프런트 렌더링용 "기본 모델" 드롭다운;현재 바인딩 참조 agent.llm_profile_id.
 	profs, _ := pg.ListProfiles()
 	llmProfiles := make([]map[string]any, 0, len(profs))
 	for _, p := range profs {
@@ -1878,7 +1878,7 @@ func (s *Server) pgSaveProfile(w http.ResponseWriter, r *http.Request) {
 	p.Streaming = body.Streaming == nil || *body.Streaming
 	// 출력 상한: 음수는 무의미, 0 으로 처리(= 해당 필드 전송 안 함). 필드명 스위치는 오직 Chat Completions
 	// 쓸모 있음——anthropic openai-responses와 각각 필드명을 고정함, 저장하면 이후 독자를 오도할 뿐,
-	// 따라서 openai 형식이 아니면 일괄 비움. 알 수 없는 값도 마찬가지로 비워 DB CHECK 오류를 사용자에게 떠넘기지 않도록。
+	// 따라서 openai 형식이 아니면 일괄 비움. 알 수 없는 값도 마찬가지로 비워 DB CHECK 오류를 사용자에게 떠넘기지 않도록.
 	if p.MaxTokens < 0 {
 		p.MaxTokens = 0
 	}
@@ -1934,8 +1934,8 @@ func (s *Server) pgSaveProfile(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"id": id})
 }
 
-// pgGetLLMRetryPolicy 전역 재시도 정책 반환(5계층 각각의 횟수+간격). 미설정 시 → 전부 0，
-// 프런트가 0을 '기본값'으로 표시」。
+// pgGetLLMRetryPolicy 전역 재시도 정책 반환(5계층 각각의 횟수+간격). 미설정 시 → 전부 0,
+// 프런트가 0을 '기본값'으로 표시」.
 func (s *Server) pgGetLLMRetryPolicy(w http.ResponseWriter, r *http.Request) {
 	pg := s.pg(w)
 	if pg == nil {
@@ -1946,7 +1946,7 @@ func (s *Server) pgGetLLMRetryPolicy(w http.ResponseWriter, r *http.Request) {
 
 // pgSaveLLMRetryPolicy 전역 재시도 정책 저장. 세 개의 「엔드포인트를 따르는」 계층(연결 수립/빈 응답/동일
 // provider 안전 윈도우)는 provider 의 빌드 파라미터 또는 호출 파라미터, 변경 후 반드시 캐시의 provider
-// 재구축; 서킷 브레이커 파라미터는 프로세스 단위로 바로 푸시 Registry。
+// 재구축; 서킷 브레이커 파라미터는 프로세스 단위로 바로 푸시 Registry.
 func (s *Server) pgSaveLLMRetryPolicy(w http.ResponseWriter, r *http.Request) {
 	pg := s.pg(w)
 	if pg == nil {

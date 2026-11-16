@@ -123,7 +123,7 @@ func (g *Guard) applyIntercept(ctx context.Context, ev hook.Event) hook.Result {
 	}
 	switch dec.Action {
 	case "deny":
-		// 관측: deny 적중은 승인을 막지 않고 denied 한 건을 바로 기록(이력/작업 차단 페이지에서 확인 가능）。
+		// 관측: deny 적중은 승인을 막지 않고 denied 한 건을 바로 기록(이력/작업 차단 페이지에서 확인 가능).
 		g.interceptor.Log(ctx, intercept.ConvIDFromContext(ctx), dec, ev.ToolName, ev.Input, "denied")
 		return g.block(ev.ToolName, systemBlockMessage(dec.Message), "")
 	case "allow":

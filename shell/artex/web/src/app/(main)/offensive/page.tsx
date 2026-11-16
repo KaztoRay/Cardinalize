@@ -331,14 +331,14 @@ export default function OffensivePage() {
   // tasks whose llm_profile_id is null/undefined used the active default profile
   const defaultProfileId = activeProfile ? Number(activeProfile.id) : null;
 
-  // 데이터 소스 스위치: 구버전 = activity（task.tokens + 세션), 신규 버전 = llm_usage 계량 원장。
+  // 데이터 소스 스위치: 구버전 = activity(task.tokens + 세션), 신규 버전 = llm_usage 계량 원장.
   const [tokenVersion, setTokenVersion] = React.useState<"old" | "new">("old");
   // selected profile tab: "all" = 전체; number = specific profile id
   const [tokenTab, setTokenTab] = React.useState<number | null | "all">("all");
   // day range for the daily bar chart
   const [tokenDays, setTokenDays] = React.useState<7 | 30 | 90 | 180 | 365>(30);
 
-  // profile 이름 → id，llm_usage의 profile_name을 기존 profile 열에 매핑하는 데 사용。
+  // profile 이름 → id, llm_usage의 profile_name을 기존 profile 열에 매핑하는 데 사용.
   const profileIdByName = React.useMemo(() => {
     const m = new Map<string, number>();
     for (const p of llmProfiles) m.set(p.name, Number(p.id));
@@ -347,7 +347,7 @@ export default function OffensivePage() {
 
   type Bucket = { input: number; output: number; cacheRead: number; cacheWrite: number; taskCount: number };
 
-  // 구버전: profile 별 버킷팅(activity 의 task.tokens + 세션 사용량）。
+  // 구버전: profile 별 버킷팅(activity 의 task.tokens + 세션 사용량).
   const tokenByProfileOld = React.useMemo<Map<number | null, Bucket>>(() => {
     const m = new Map<number | null, Bucket>();
     const fold = (key: number | null, inp: number, out: number, cr: number, cw: number, addTask: boolean) => {
@@ -383,11 +383,11 @@ export default function OffensivePage() {
     return m;
   }, [tasks, convTokens, defaultProfileId]);
 
-  // 신버전: profile 별 버킷화(llm_usage 전역 집계 기반, 호출마다 정확）。
+  // 신버전: profile 별 버킷화(llm_usage 전역 집계 기반, 호출마다 정확).
   const tokenByProfileNew = React.useMemo<Map<number | null, Bucket>>(() => {
     const m = new Map<number | null, Bucket>();
     for (const p of usageStats?.by_profile ?? []) {
-      // 기존 profile 과 매칭 안 됨(개명/삭제/빈 이름）→ 기본 버킷에 떨어짐, 여전히 '전체'에 집계됨」。
+      // 기존 profile 과 매칭 안 됨(개명/삭제/빈 이름)→ 기본 버킷에 떨어짐, 여전히 '전체'에 집계됨」.
       const key = profileIdByName.get(p.profile_name) ?? defaultProfileId;
       const prev = m.get(key) ?? { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, taskCount: 0 };
       m.set(key, {
@@ -425,7 +425,7 @@ export default function OffensivePage() {
       : { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, taskCount: 0 };
   }, [tokenTab, tokenByProfile]);
 
-  // 구버전 일별: 작업/세션 총량을 생성 날짜 기준으로 버킷화(근사치, 실제 일일 소비 아님）。
+  // 구버전 일별: 작업/세션 총량을 생성 날짜 기준으로 버킷화(근사치, 실제 일일 소비 아님).
   const dailyTokenDataOld = React.useMemo(() => {
     const now = new Date();
     now.setDate(now.getDate() - tokenDays);
@@ -452,7 +452,7 @@ export default function OffensivePage() {
     return [...m.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([date, v]) => ({ date: date.slice(5), ...v }));
   }, [tasks, convTokens, tokenDays, tokenTab, defaultProfileId]);
 
-  // 신규 일별: llm_usage 기반 실제 일별 소비(ts는 실제 호출 시각)）。
+  // 신규 일별: llm_usage 기반 실제 일별 소비(ts는 실제 호출 시각)).
   const dailyTokenDataNew = React.useMemo(() => {
     const now = new Date();
     now.setDate(now.getDate() - tokenDays);
@@ -619,7 +619,7 @@ export default function OffensivePage() {
           <div className="flex items-center gap-1.5 text-xs font-semibold">
             <ZapIcon className="size-3.5 text-muted-foreground" />
             {t("tokenConsumption")}
-            {/* 데이터 소스 스위치: 구버전=activity 통계(이력 작업 포함), 신버전=llm_usage 계측 원장(더 정확, 활성화 이후만 포함)） */}
+            {/* 데이터 소스 스위치: 구버전=activity 통계(이력 작업 포함), 신버전=llm_usage 계측 원장(더 정확, 활성화 이후만 포함)) */}
             <div className="ml-1 flex gap-0.5 rounded-md border bg-muted/30 p-0.5">
               {(
                 [
@@ -715,7 +715,7 @@ export default function OffensivePage() {
             {/* Per-type bars */}
             <div className="space-y-3">
               {(() => {
-                // input 캐시 포함됨; 겹치지 않는 세 부분으로 분할: 미스 입력 + 캐시 히트 + 출력 = 총량。
+                // input 캐시 포함됨; 겹치지 않는 세 부분으로 분할: 미스 입력 + 캐시 히트 + 출력 = 총량.
                 const total = displayedTokens.input + displayedTokens.output;
                 return [
                   {
@@ -758,7 +758,7 @@ export default function OffensivePage() {
 
             {/* Cache hit rate */}
             {(() => {
-              // input 캐시 포함됨 → 적중률 = 캐시 적중 / 총 입력。
+              // input 캐시 포함됨 → 적중률 = 캐시 적중 / 총 입력.
               const denominator = displayedTokens.input;
               const hitPct = denominator > 0 ? Math.round((displayedTokens.cacheRead / denominator) * 100) : 0;
               return (

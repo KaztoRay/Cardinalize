@@ -88,9 +88,9 @@ func (c *Compactor) OnPlannerRound(ctx context.Context, ts *db.ExplorationStore)
 		defer cancel()
 		// 압축은 베어 provider 호출(compress 안에서 prov.Complete 직접), 거치지 않음 agentcore
 		// 의 세션 루프, 그래서 ctx에 session id 없음; session-id 헤더로 프롬프트 캐싱/스티키 처리
-		// 라우팅 게이트웨이(opencode zen은 x-opencode-session이 없으면 바로 400)는 이 헤더를 받지 못함。
-		// 여기에 탐색 기준으로 안정적인 id 하나 보완: 동일 탐색의 모든 압축 요청이 그것을 공유, 헤더에 실을 수도 있음，
-		// 또한 llmrec이 이번 호출의 token을 해당 탐색으로 귀속시킬 수 있게 함(이전에는 기록되지 않았음）。
+		// 라우팅 게이트웨이(opencode zen은 x-opencode-session이 없으면 바로 400)는 이 헤더를 받지 못함.
+		// 여기에 탐색 기준으로 안정적인 id 하나 보완: 동일 탐색의 모든 압축 요청이 그것을 공유, 헤더에 실을 수도 있음,
+		// 또한 llmrec이 이번 호출의 token을 해당 탐색으로 귀속시킬 수 있게 함(이전에는 기록되지 않았음).
 		bg = transcript.WithSessionID(bg, fmt.Sprintf("exp%d-compactor", ts.ID()))
 		if needMajor {
 			c.major(bg, ts)

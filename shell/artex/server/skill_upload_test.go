@@ -81,7 +81,7 @@ func buildZip(t *testing.T, files ...zipFile) []byte {
 	var buf bytes.Buffer
 	zw := zip.NewWriter(&buf)
 	zw.RegisterCompressor(zipMethodZstd, zstd.ZipCompressor())
-	// Deflate64 는 순수 Go 인코더가 없다；여기서는 그대로 기록하는데, 단지 항목에 method 9 표시를 달기 위함이다 ——
+	// Deflate64 는 순수 Go 인코더가 없다; 여기서는 그대로 기록하는데, 단지 항목에 method 9 표시를 달기 위함이다 ——
 	// 단언하는 것은 「방식이 지원되지 않을 때 어떤 안내를 주는가」이며, 실제로 압축을 풀지는 않는다.
 	zw.RegisterCompressor(zipMethodDeflate64, func(w io.Writer) (io.WriteCloser, error) {
 		return nopWriteCloser{w}, nil

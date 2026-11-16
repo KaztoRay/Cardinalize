@@ -36,7 +36,7 @@ func TestParseVerdictRejectsIncompleteOrAmbiguousReplies(t *testing.T) {
 		// looks like; completing it would invent a verdict.
 		"```json\n" + valid[:len(valid)-1],
 		"```json\n" + valid + "\n```\n또한 이후 수동 재검토를 권장합니다.",
-		"나의 판정은：\n" + valid,
+		"나의 판정은:\n" + valid,
 	} {
 		if got := ParseVerdict(reply); got.Action != "" {
 			t.Errorf("accepted incomplete/ambiguous verdict: %q => %+v", reply, got)

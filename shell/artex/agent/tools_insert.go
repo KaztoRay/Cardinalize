@@ -13,8 +13,8 @@ import (
 	actool "github.com/Autumn-27/norma/tool"
 )
 
-// assetInterceptCandidates 삽입 대기 중인 자산 입력 항목의 도메인/IP/URL 후보 문자열 추출, 자산 차단 매칭에 사용。
-// URL 의 host를 분리하여 분류해 'URL만 있는' 서비스/엔드포인트 자산도 도메인/IP 규칙에 적중되게 함。
+// assetInterceptCandidates 삽입 대기 중인 자산 입력 항목의 도메인/IP/URL 후보 문자열 추출, 자산 차단 매칭에 사용.
+// URL 의 host를 분리하여 분류해 'URL만 있는' 서비스/엔드포인트 자산도 도메인/IP 규칙에 적중되게 함.
 func assetInterceptCandidates(item assetInputItem) (domains, ips, urls []string) {
 	add := func(dst *[]string, s string) {
 		if s = strings.TrimSpace(s); s != "" {
@@ -42,7 +42,7 @@ func assetInterceptCandidates(item assetInputItem) (domains, ips, urls []string)
 	return domains, ips, urls
 }
 
-// assetInputLabel 삽입 예정 자산의 짧은 식별자 하나 반환, 차단 설명 메시지에 사용。
+// assetInputLabel 삽입 예정 자산의 짧은 식별자 하나 반환, 차단 설명 메시지에 사용.
 func assetInputLabel(item assetInputItem) string {
 	typ := strings.TrimSpace(item.Type)
 	var target string
@@ -127,7 +127,7 @@ func (t *ToolSet) insertAssets() actool.CoreTool {
 			"auth/technologies/params는 추가 병합(append)이며 기존 값을 덮어쓰지 않는다.\n"+
 			"반환: {results:[{index,id,type}], errors:[{index,error}]}",
 		obj(map[string]any{
-			// task_id 모델에 노출하지 않음: worker가 어느 task에 귀속되는지는 프로그램이 SetTaskID로 권위 있게 할당(참조) handler)。
+			// task_id 모델에 노출하지 않음: worker가 어느 task에 귀속되는지는 프로그램이 SetTaskID로 권위 있게 할당(참조) handler).
 			"assets": map[string]any{
 				"type":        "array",
 				"description": "자산 배열, 각 요소는 자산 레코드 한 건에 대응",
@@ -187,7 +187,7 @@ func (t *ToolSet) insertAssets() actool.CoreTool {
 						"description": "발견한 인증 정보 목록, 각 항목은 type/username/password 등 필드 포함(선택, 추가만 하고 덮어쓰지 않음)",
 						"items":       map[string]any{"type": "object"},
 					},
-					// service (other，비(non-) HTTP)
+					// service (other, 비(non-) HTTP)
 					"service_name": str("서비스 이름, 예: ssh/mysql/redis(service가 비 HTTP일 때 필수)"),
 					"port":         intp("포트 번호(service가 비 HTTP일 때 필수)"),
 					// endpoint
@@ -211,7 +211,7 @@ func (t *ToolSet) insertAssets() actool.CoreTool {
 				return actool.Errorf("invalid input: " + err.Error()), nil
 			}
 			// task_id 프로그램이 권위 있게 할당(worker: SetTaskID), 모델 입력은 허용 안 함——모델의 누락 전달/오전달 방지
-			// 자산이 작업에 귀속되지 않거나 잘못 귀속되게 함. 작업 컨텍스트가 없는 호출 측(auto/pentest/chat)의 t.taskID=0。
+			// 자산이 작업에 귀속되지 않거나 잘못 귀속되게 함. 작업 컨텍스트가 없는 호출 측(auto/pentest/chat)의 t.taskID=0.
 			taskID := t.taskID
 
 			type result struct {
@@ -227,8 +227,8 @@ func (t *ToolSet) insertAssets() actool.CoreTool {
 			var results []result
 			var errs []errEntry
 
-			// 자산 게이트 규칙을 일괄 로드; 읽기 실패 시 판정 건너뜀(삽입을 막지 않음）。
-			// 차단 규칙 = 전역 ∪ 작업 수준 block; 허용 규칙 = 작업 단위 allow。
+			// 자산 게이트 규칙을 일괄 로드; 읽기 실패 시 판정 건너뜀(삽입을 막지 않음).
+			// 차단 규칙 = 전역 ∪ 작업 수준 block; 허용 규칙 = 작업 단위 allow.
 			blockRules, _ := t.as.ListAssetInterceptRules()
 			var allowRules []db.AssetInterceptRule
 			if t.taskID > 0 {
@@ -239,7 +239,7 @@ func (t *ToolSet) insertAssets() actool.CoreTool {
 			}
 
 			for i, item := range a.Assets {
-				// 자산 게이트: 먼저 차단 후 허용, 거부된 자산은 삽입 금지(Upsert 및 후속 부작용 건너뜀）。
+				// 자산 게이트: 먼저 차단 후 허용, 거부된 자산은 삽입 금지(Upsert 및 후속 부작용 건너뜀).
 				domains, ips, urls := assetInterceptCandidates(item)
 				if d := db.EvaluateAssetGate(blockRules, allowRules, domains, ips, urls); !d.Allowed {
 					errs = append(errs, errEntry{
@@ -352,10 +352,10 @@ func (t *ToolSet) insertAssets() actool.CoreTool {
 					}
 					_ = t.as.SetTaskAssetSource(taskID, id, "agent", summary, sourceNodeID)
 				}
-				// 테스트 범위에 자동 포함(source='auto')：worker 최상위에 명시적으로 삽입된 이 항목에 대해서만, 그것의 ~에 따라
-				// 유형에 보수적 범위 추가; side-effect로 파생된 자산은 여기를 거치지 않으므로 범위를 함부로 넓히지 않음。taskID=0 시 동작 없음。
-				// 커버리지 스위치와 무관: task_scope 는 작업의 범위 경계(list/조회의 필터 기준)，
-				// 커버리지 스위치는 이를 분모로 지표 계산에 쓸지만 결정, 범위 자체의 누적 여부는 결정하지 않음。
+				// 테스트 범위에 자동 포함(source='auto'): worker 최상위에 명시적으로 삽입된 이 항목에 대해서만, 그것의 ~에 따라
+				// 유형에 보수적 범위 추가; side-effect로 파생된 자산은 여기를 거치지 않으므로 범위를 함부로 넓히지 않음. taskID=0 시 동작 없음.
+				// 커버리지 스위치와 무관: task_scope 는 작업의 범위 경계(list/조회의 필터 기준),
+				// 커버리지 스위치는 이를 분모로 지표 계산에 쓸지만 결정, 범위 자체의 누적 여부는 결정하지 않음.
 				{
 					svcIP := item.ServiceIP
 					if svcIP == "" {
@@ -647,20 +647,20 @@ func splitLines(s string) []string {
 // WorkerTools returns the tool set for a work agent.
 func (t *ToolSet) WorkerTools() []actool.CoreTool {
 	return []actool.CoreTool{
-		// list_findings 유지: 취약점 보고 전에 이 작업에서 이미 확인된 취약점을 먼저 조회하여 동일 취약점의 중복 보고 방지。
+		// list_findings 유지: 취약점 보고 전에 이 작업에서 이미 확인된 취약점을 먼저 조회하여 동일 취약점의 중복 보고 방지.
 		t.listFindings(),
 		t.addFinding(), t.recordFact(),
-		// asset management (handlers guard nil store internally)。
-		// add_company_scope worker에게 주지 않음: 기업 자산 범위 정의는 플래닝/메인/Auto의 책무, worker는 탐색만 수행。
+		// asset management (handlers guard nil store internally).
+		// add_company_scope worker에게 주지 않음: 기업 자산 범위 정의는 플래닝/메인/Auto의 책무, worker는 탐색만 수행.
 		t.insertAssets(), t.listAssets(),
-		// work 간 회고: worker도 다른 work의 관찰을 재사용하여 중복 작업을 피할 수 있음。
-		// search_all_worker_traces：intent_id를 미리 알 필요 없이 키워드로 전역에서 적중 단계를 건져 올림；
-		// get_worker_trace：특정 work 를 고정한 후 단계 나열/현장 검색/전체 내용 취득。
+		// work 간 회고: worker도 다른 work의 관찰을 재사용하여 중복 작업을 피할 수 있음.
+		// search_all_worker_traces: intent_id를 미리 알 필요 없이 키워드로 전역에서 적중 단계를 건져 올림;
+		// get_worker_trace: 특정 work 를 고정한 후 단계 나열/현장 검색/전체 내용 취득.
 		t.searchAllWorkerTraces(), t.getWorkerTrace(),
-		// node_detail：worker intent_id/노드 id 를 얻은 후 해당 노드 전체 상세 조회 가능(위의 재조회와 함께）。
+		// node_detail: worker intent_id/노드 id 를 얻은 후 해당 노드 전체 상세 조회 가능(위의 재조회와 함께).
 		t.nodeDetail(),
-		// 아래 도구는 여전히 worker 에게 【주지 않음】, planner/main 전용(컨텍스트 읽기, work 간 회고는 계획 책무，
-		// worker 단일 의도의 실행과 기록만 수행）：list_facts / list_companies / list_worker_traces。
+		// 아래 도구는 여전히 worker 에게 【주지 않음】, planner/main 전용(컨텍스트 읽기, work 간 회고는 계획 책무,
+		// worker 단일 의도의 실행과 기록만 수행): list_facts / list_companies / list_worker_traces.
 	}
 }
 
@@ -670,17 +670,17 @@ func (t *ToolSet) MainAgentTools() []actool.CoreTool {
 		t.graphOverview(), t.listFindings(), t.listFacts(), t.nodeDetail(),
 		t.expandDigest(), // cold-digest §6.1
 		t.getWorkerOutput(), t.getWorkerTrace(), t.searchAllWorkerTraces(), t.addHint(), t.addIntent(),
-		// steer_work：사람이 실행 중인 의도(work)에 실시간으로 교정 지시를 주입할 수 있음(중단하지 않고 진행을 잃지 않음）。
+		// steer_work: 사람이 실행 중인 의도(work)에 실시간으로 교정 지시를 주입할 수 있음(중단하지 않고 진행을 잃지 않음).
 		t.steerWorkTool(),
-		// set_goals：사람이 런타임에 본 태스크에 새 최종 목표를 추가 가능(플래너가 이를 근거로 달성 여부 재판정)）。
+		// set_goals: 사람이 런타임에 본 태스크에 새 최종 목표를 추가 가능(플래너가 이를 근거로 달성 여부 재판정)).
 		t.setGoals(),
-		// set_constraints：사람이 런타임에 본 작업에 작업 제약(allow/deny)을 보완/변경하여 planner/worker의 탐색 경계를 제약할 수 있음。
+		// set_constraints: 사람이 런타임에 본 작업에 작업 제약(allow/deny)을 보완/변경하여 planner/worker의 탐색 경계를 제약할 수 있음.
 		t.setConstraints(),
 		// asset management (handlers guard nil store internally)
 		t.insertAssets(), t.addCompanyScope(), t.listAssets(),
 		t.addFinding(), t.recordFact(),
 		t.addTaskScope(),
-		// list_untested_assets：필요 시 본 작업 범위 내 미테스트 자산(유형+페이지) 조회, 보완 테스트 여부는 자체 판단。
+		// list_untested_assets: 필요 시 본 작업 범위 내 미테스트 자산(유형+페이지) 조회, 보완 테스트 여부는 자체 판단.
 		t.listUntestedAssets(),
 	}
 }

@@ -42,7 +42,7 @@ type chatAttachment struct {
 	Path string `json:"path"`
 	Size int64  `json:"size"`
 	// Abs 디스크 저장 절대 경로(m.dir 은 이미 절대). 작업 생성 전 스테이징(scope=staging)시 프런트엔드가 이것으로 다음을 처리해야 함
-	// 프롬프트를 설명에 기록;task/session composeAgentMessage 경유로 백엔드에서 경로 조립, 이 필드에 의존하지 않음。
+	// 프롬프트를 설명에 기록;task/session composeAgentMessage 경유로 백엔드에서 경로 조립, 이 필드에 의존하지 않음.
 	Abs string `json:"abs,omitempty"`
 }
 
@@ -154,9 +154,9 @@ func composeAgentMessage(msg string, atts []chatAttachment, baseDir string) stri
 	// 에이전트에 보내지는 메시지라, 이 문구는 "업로드된 파일을 Read/Bash 로 열라"고 모델에 지시하는
 	// 에이전트 입력(두뇌)이다. 전사는 userActivityWithAttachments 가 첨부 JSON 으로 따로
 	// 렌더하므로 이 헤더 문자열 자체는 표시 경로에 노출되지 않는다(두뇌 전용).
-	b.WriteString("\n\n【사용자가 업로드한 첨부】(절대 경로, 필요 시 Read/Bash 로 확인)：")
+	b.WriteString("\n\n【사용자가 업로드한 첨부】(절대 경로, 필요 시 Read/Bash 로 확인):")
 	for _, a := range atts {
-		fmt.Fprintf(&b, "\n- %s（%s）", filepath.Join(baseDir, a.Path), humanBytes(a.Size))
+		fmt.Fprintf(&b, "\n- %s(%s)", filepath.Join(baseDir, a.Path), humanBytes(a.Size))
 	}
 	return b.String()
 }

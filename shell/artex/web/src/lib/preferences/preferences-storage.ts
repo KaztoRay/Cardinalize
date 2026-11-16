@@ -11,7 +11,7 @@ export async function persistPreference(key: PreferenceKey, value: string) {
     case "none":
       return;
 
-    // 정적 내보내기에는 Node 서버가 없어 server-cookie가 브라우저 cookie로 변환됨(쓰기 의미는 동일）。
+    // 정적 내보내기에는 Node 서버가 없어 server-cookie가 브라우저 cookie로 변환됨(쓰기 의미는 동일).
     case "server-cookie":
     case "client-cookie":
       setClientCookie(key, value);

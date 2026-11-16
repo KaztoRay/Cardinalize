@@ -8,7 +8,7 @@ import { toast } from "sonner";
 import { sseUrl } from "@/lib/api";
 import { isBtwCommand, type SideExchange, type SideHistory, sideAPI } from "@/lib/side-questions";
 
-// crypto.randomUUID 보안 컨텍스트에서만 사용 가능(https/localhost);IP+http로 접근 시 다운그레이드。
+// crypto.randomUUID 보안 컨텍스트에서만 사용 가능(https/localhost);IP+http로 접근 시 다운그레이드.
 function newSideRequestID(): string {
   return (
     globalThis.crypto?.randomUUID?.() ?? `btw-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`

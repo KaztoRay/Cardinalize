@@ -135,8 +135,8 @@ func (c *ChatAgent) Chat(ctx context.Context, agentKey, sessionID, message strin
 		EnableWebFetch:  true, // 기록 프록시 경유로 흔적 남김; 프록시 CA 로드하여 MITM 재서명된 HTTPS 인증서 검증
 		WebFetchProxy:   c.proxyAddr,
 		WebFetchCACert:  c.proxyCACert,
-		// 인터넷 검색(선택). ddgs는 key 불필요; brave-free는 BraveKey 필요; tavily는 필요 TavilyKey。
-		// WebSearchProxy 독립 아웃바운드 프록시(http/https/socks5)이며, 트래픽을 기록하는 MITM 프록시와 무관함; 비우면 직접 연결。
+		// 인터넷 검색(선택). ddgs는 key 불필요; brave-free는 BraveKey 필요; tavily는 필요 TavilyKey.
+		// WebSearchProxy 독립 아웃바운드 프록시(http/https/socks5)이며, 트래픽을 기록하는 MITM 프록시와 무관함; 비우면 직접 연결.
 		EnableWebSearch:       ws.Enabled,
 		WebSearchBackend:      ws.Backend,
 		BraveSearchAPIKey:     ws.BraveKey,
@@ -152,10 +152,10 @@ func (c *ChatAgent) Chat(ctx context.Context, agentKey, sessionID, message strin
 		Compaction:            compactionConfig(c.window),
 		Todos:                 actool.NewTodoStore(),
 		// large tool output spills to cmd-output/ under the session dir.
-		// 잘림 상한은 SDK 기본값 사용(tool.Capture의 30000자)。
+		// 잘림 상한은 SDK 기본값 사용(tool.Capture의 30000자).
 		ToolOutputDir: filepath.Join(sessionWorkDir, "cmd-output"),
 		// 예산 소진(스텝 수)→ SDK 마무리 실행: 요약 한 문장 출력. Prompt와 마무리 라운드 수는 이 agent key 기준으로 백엔드에서 편집 가능
-		// (커스텀 agent 는 각자 하나씩;비움/0 은 범용 기본값 사용: 10 라운드)。
+		// (커스텀 agent 는 각자 하나씩;비움/0 은 범용 기본값 사용: 10 라운드).
 		Settlement:   wrapupSettlement(agentKey, nil),
 		NonStreaming: c.nonStreaming(), // 해당 profile이 비스트리밍을 선택하면 이 경로로 Provider.Complete
 		MaxTokens:    c.maxTokens(),    // 0 = 상한 미전송, 서버 측 기본값으로 결정
@@ -167,7 +167,7 @@ func (c *ChatAgent) Chat(ctx context.Context, agentKey, sessionID, message strin
 		opts.Transcript = c.tx
 		opts.SessionID = sessionID
 	}
-	// 실험 기능: 활성화 시 noa가 컨텍스트 압축을 담당(아카이브는 다음에 집중) <workDir>/noa/<SessionID> 하에서, 영속)。
+	// 실험 기능: 활성화 시 noa가 컨텍스트 압축을 담당(아카이브는 다음에 집중) <workDir>/noa/<SessionID> 하에서, 영속).
 	enableNoa(&opts, c.noaEnabledFn, c.workDir, "chat-"+sessionID, noaWarn("chat-"+sessionID))
 	ctx = attachSideCapture(ctx, &opts)
 	s := agentcore.NewSession(opts)

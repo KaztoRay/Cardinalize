@@ -160,11 +160,11 @@ type TriggerEvent struct {
 	Kind     string
 	IntentID int64
 	Detail   string
-	Summary  string   // Kind=="cancelled" 전용: 삭제 전 캡처한 의도 요약(하드 삭제 후 노드가 이미 없어 재조회 불가）
-	Goals    []string // Kind=="goal" 전용: 이번 set_goals로 추가한 목표 텍스트(1건 또는 여러 건）
+	Summary  string   // Kind=="cancelled" 전용: 삭제 전 캡처한 의도 요약(하드 삭제 후 노드가 이미 없어 재조회 불가)
+	Goals    []string // Kind=="goal" 전용: 이번 set_goals로 추가한 목표 텍스트(1건 또는 여러 건)
 	OldGoal  string   // Kind=="goal_edited" 전용: 수정 전 목표 텍스트
 	NewGoal  string   // Kind=="goal_edited" 전용: 수정된 목표 텍스트
-	Hints    []string // Kind=="hint" 전용: 이번 add_hint로 추가한 힌트 텍스트(1건 또는 여러 건）
+	Hints    []string // Kind=="hint" 전용: 이번 add_hint로 추가한 힌트 텍스트(1건 또는 여러 건)
 }
 
 // renderTriggers spells out the change(s) that fired this round: for a finished
@@ -181,33 +181,33 @@ func renderTriggers(ts *db.ExplorationStore, evs []TriggerEvent) string {
 		switch ev.Kind {
 		case "goal":
 			if len(ev.Goals) == 1 {
-				b.WriteString(fmt.Sprintf("\n- 사용자(메인 agent)가 목표 하나를 추가함：%s —— 새로 달성해야 할 목표, 이에 따라 탐색 방향을 보충하시오(아직 대응 의도가 없으면）。", ev.Goals[0]))
+				b.WriteString(fmt.Sprintf("\n- 사용자(메인 agent)가 목표 하나를 추가함:%s —— 새로 달성해야 할 목표, 이에 따라 탐색 방향을 보충하시오(아직 대응 의도가 없으면).", ev.Goals[0]))
 			} else {
-				b.WriteString(fmt.Sprintf("\n- 사람(메인 agent)이 목표 %d개를 추가함：%s —— 모두 새로 달성할 목표이니, 아직 대응 의도가 없는 목표마다 탐색 방향을 하나씩 보충할 것。", len(ev.Goals), strings.Join(ev.Goals, "；")))
+				b.WriteString(fmt.Sprintf("\n- 사람(메인 agent)이 목표 %d개를 추가함:%s —— 모두 새로 달성할 목표이니, 아직 대응 의도가 없는 목표마다 탐색 방향을 하나씩 보충할 것.", len(ev.Goals), strings.Join(ev.Goals, ";")))
 			}
 		case "hint":
 			if len(ev.Hints) == 1 {
-				b.WriteString(fmt.Sprintf("\n- 사람(메인 agent)이 전략 힌트 하나를 추가함：%s —— 탐색 그래프에 연결되었으니 이에 따라 탐색 방향을 조정/보완하십시오(아직 대응 의도가 없으면）。", ev.Hints[0]))
+				b.WriteString(fmt.Sprintf("\n- 사람(메인 agent)이 전략 힌트 하나를 추가함:%s —— 탐색 그래프에 연결되었으니 이에 따라 탐색 방향을 조정/보완하십시오(아직 대응 의도가 없으면).", ev.Hints[0]))
 			} else {
-				b.WriteString(fmt.Sprintf("\n- 사람(메인 agent)이 전략 힌트 %d건을 추가함：%s —— 모두 탐색 그래프에 연결됨, 이를 근거로 하나씩 탐색 방향을 조정/보완할 것。", len(ev.Hints), strings.Join(ev.Hints, "；")))
+				b.WriteString(fmt.Sprintf("\n- 사람(메인 agent)이 전략 힌트 %d건을 추가함:%s —— 모두 탐색 그래프에 연결됨, 이를 근거로 하나씩 탐색 방향을 조정/보완할 것.", len(ev.Hints), strings.Join(ev.Hints, ";")))
 			}
 		case "goal_deleted":
-			b.WriteString(fmt.Sprintf("\n- 사용자가 해당 목표를 삭제함：%s —— 해당 목표가 제거됨, 이에 따라 남은 목표/방향을 재판단하시오(더 이상 이를 위해 의도를 파견할 필요 없음）。", ev.Detail))
+			b.WriteString(fmt.Sprintf("\n- 사용자가 해당 목표를 삭제함:%s —— 해당 목표가 제거됨, 이에 따라 남은 목표/방향을 재판단하시오(더 이상 이를 위해 의도를 파견할 필요 없음).", ev.Detail))
 		case "goal_edited":
-			b.WriteString(fmt.Sprintf("\n- 사람이 목표를 '%s'에서 다음으로 수정함「%s」—— 새 목표에 따라 탐색 방향을 조정할 것(기존 방향이 더 이상 적용되지 않으면 파견 중지）。", ev.OldGoal, ev.NewGoal))
+			b.WriteString(fmt.Sprintf("\n- 사람이 목표를 '%s'에서 다음으로 수정함「%s」—— 새 목표에 따라 탐색 방향을 조정할 것(기존 방향이 더 이상 적용되지 않으면 파견 중지).", ev.OldGoal, ev.NewGoal))
 		case "finding":
-			b.WriteString(fmt.Sprintf("\n- 의도 #%d（%s）의 worker가 하나를 보고함 finding：%s", ev.IntentID, intentSummary(ts, ev.IntentID), ev.Detail))
+			b.WriteString(fmt.Sprintf("\n- 의도 #%d(%s)의 worker가 하나를 보고함 finding:%s", ev.IntentID, intentSummary(ts, ev.IntentID), ev.Detail))
 		case "cancelled":
-			// 의도 내용은 삭제 시 캡처한 Summary를 우선 사용(실제 삭제 후에는 노드가 존재하지 않아 intentSummary로 조회 불가）。
+			// 의도 내용은 삭제 시 캡처한 Summary를 우선 사용(실제 삭제 후에는 노드가 존재하지 않아 intentSummary로 조회 불가).
 			sm := ev.Summary
 			if sm == "" {
 				sm = intentSummary(ts, ev.IntentID)
 			}
-			b.WriteString(fmt.Sprintf("\n- 의도 #%d 사용자가 삭제함, 의도 내용: %s, 삭제 사유: %s. 해당 의도는 삭제됨(더는 실행 안 함); 이를 근거로 다시 계획하세요。", ev.IntentID, sm, ev.Detail))
+			b.WriteString(fmt.Sprintf("\n- 의도 #%d 사용자가 삭제함, 의도 내용: %s, 삭제 사유: %s. 해당 의도는 삭제됨(더는 실행 안 함); 이를 근거로 다시 계획하세요.", ev.IntentID, sm, ev.Detail))
 		default: // "done"
-			b.WriteString(fmt.Sprintf("\n- 의도 #%d（%s）의 worker 종료, 결론 출력：%s", ev.IntentID, intentSummary(ts, ev.IntentID), workerOutput(ts, ev.IntentID)))
+			b.WriteString(fmt.Sprintf("\n- 의도 #%d(%s)의 worker 종료, 결론 출력:%s", ev.IntentID, intentSummary(ts, ev.IntentID), workerOutput(ts, ev.IntentID)))
 			if fids := factIDsYielded(ts, ev.IntentID); fids != "" {
-				b.WriteString(fmt.Sprintf("；이 의도가 새로 생성한 사실 id：%s ", fids))
+				b.WriteString(fmt.Sprintf("; 이 의도가 새로 생성한 사실 id:%s ", fids))
 			}
 		}
 	}
@@ -215,7 +215,7 @@ func renderTriggers(ts *db.ExplorationStore, evs []TriggerEvent) string {
 	return b.String()
 }
 
-// factIDsYielded lists the fact ids an intent produced this run as "#12、#15", so the
+// factIDsYielded lists the fact ids an intent produced this run as "#12,#15", so the
 // planner can jump straight to the round's incremental facts. Empty (best-effort) when
 // the intent yielded no facts or the lookup fails.
 func factIDsYielded(ts *db.ExplorationStore, id int64) string {
@@ -227,7 +227,7 @@ func factIDsYielded(ts *db.ExplorationStore, id int64) string {
 	for i, fid := range ids {
 		parts[i] = fmt.Sprintf("#%d", fid)
 	}
-	return strings.Join(parts, "、")
+	return strings.Join(parts, ",")
 }
 
 // intentSummary reads an intent node's one-line summary (best-effort, "?" on miss).
@@ -372,8 +372,8 @@ func (p *Planner) Plan(ctx context.Context, taskID int64, as *db.AssetStore, ts 
 	if origin, _ := ts.OriginFactID(); origin > 0 {
 		tsx.SetOwnerNode(origin) // planner-side anchors default to the task root (origin fact)
 	}
-	// 도메인 도구 + 기본 도구 세트（Read/Write/Edit/MultiEdit/LS/Glob/Grep/Bash）
-	// 자산 커버리지 기능이 꺼지면 add_task_scope/list_untested_assets 제외(등록 안 함 prompt）。
+	// 도메인 도구 + 기본 도구 세트(Read/Write/Edit/MultiEdit/LS/Glob/Grep/Bash)
+	// 자산 커버리지 기능이 꺼지면 add_task_scope/list_untested_assets 제외(등록 안 함 prompt).
 	base := tsx.DropCoverageTools(tsx.PlannerTools())
 	if diagnosticGuard == nil {
 		base = append(base, actool.DefaultTools()...)
@@ -391,18 +391,18 @@ func (p *Planner) Plan(ctx context.Context, taskID int64, as *db.AssetStore, ts 
 		tools = permitted
 		def.Deferred, def.GlobalNames, def.Unlock = nil, nil, nil
 	}
-	// 핵심 상황(방금 완료된 의도 + 사전 조회한 전체 그래프)을 【이번 라운드 user 입력】으로 변경 배치(아래 참조 input)，system
+	// 핵심 상황(방금 완료된 의도 + 사전 조회한 전체 그래프)을 【이번 라운드 user 입력】으로 변경 배치(아래 참조 input), system
 	// 정적 계획 본문만 남김. move-out은 system을 매 라운드 안정시켜 캐시에 더 유리; 대가는 단일 라운드가 길어지면 상황이 ...될 수 있음
-	// compaction 에 의해 압축됨(planner 단일 라운드는 보통 짧아 위험 낮음). situational 은 아래에 조합됨 input。
+	// compaction 에 의해 압축됨(planner 단일 라운드는 보통 짧아 위험 낮음). situational 은 아래에 조합됨 input.
 	situational := renderTriggers(ts, triggers) + renderGraphOverview(tsx.graphOverviewData())
 	// 작업 수준 deadline / 종료 모드(ctx 로 주입, taskclock.go 참조). 종료 라운드에서 작업 타임아웃을
 	// planner 마무리 문구를 【이번 라운드 작업 지시】로 이번 라운드 user 입력에 조립(situational 과 함께), 마지막 것만 하게 함
-	// 목표 판정, 새 의도 생성 안 함。
+	// 목표 판정, 새 의도 생성 안 함.
 	tc := taskClockFrom(ctx)
 	if tc.Final {
 		situational += "\n\n【작업 종국 마무리(이번 라운드 특수 지시, 위의 일반 계획 흐름을 덮어씀)】:" + resolveTaskTimeoutWrapup("planner")
 	}
-	// 이 작업의 작업 디렉터리 <workDir>/tasks/<taskID>，먼저 생성。
+	// 이 작업의 작업 디렉터리 <workDir>/tasks/<taskID>, 먼저 생성.
 	taskDir := ensureRunDir(p.workDir, taskID, 0)
 	ctx = intercept.WithReviewContext(ctx, taskDir, intercept.ReviewBackground{})
 	sysBody := plannerSystem(goal, p.workDir, taskDir)
@@ -417,7 +417,7 @@ func (p *Planner) Plan(ctx context.Context, taskID int64, as *db.AssetStore, ts 
 	}
 	system, boundary := deferredSystem(sysBody, def)
 	// planner 자체 벽시계 예산 없음;deadline 이 있을 때 MaxDuration 을 남은 시간으로 클램프, 실행 중인 계획 라운드가
-	// 작업 마감 도달 시 마무리 진입(타임아웃으로 인해→작업 타임아웃 문구, 단계 수로 인해→per-run 문구)。
+	// 작업 마감 도달 시 마무리 진입(타임아웃으로 인해→작업 타임아웃 문구, 단계 수로 인해→per-run 문구).
 	maxDur, clamped := clampMaxDuration(tc.DeadlineUnix, 0)
 	settle := wrapupSettlement("planner", nil)
 	if tc.DeadlineUnix > 0 {
@@ -435,8 +435,8 @@ func (p *Planner) Plan(ctx context.Context, taskID int64, as *db.AssetStore, ts 
 		EnableWebFetch:         diagnosticGuard == nil, // 기록 프록시 경유로 흔적 남김; 프록시 CA 로드하여 MITM 재서명된 HTTPS 인증서 검증
 		WebFetchProxy:          p.proxyAddr,
 		WebFetchCACert:         p.proxyCACert,
-		// 인터넷 검색(선택). ddgs는 key 불필요; brave-free는 BraveKey 필요; tavily는 필요 TavilyKey。
-		// WebSearchProxy 독립 아웃바운드 프록시(http/https/socks5)이며, 트래픽을 기록하는 MITM 프록시와 무관함; 비우면 직접 연결。
+		// 인터넷 검색(선택). ddgs는 key 불필요; brave-free는 BraveKey 필요; tavily는 필요 TavilyKey.
+		// WebSearchProxy 독립 아웃바운드 프록시(http/https/socks5)이며, 트래픽을 기록하는 MITM 프록시와 무관함; 비우면 직접 연결.
 		EnableWebSearch:       diagnosticGuard == nil && p.webSearch.Enabled,
 		WebSearchBackend:      p.webSearch.Backend,
 		BraveSearchAPIKey:     p.webSearch.BraveKey,
@@ -451,11 +451,11 @@ func (p *Planner) Plan(ctx context.Context, taskID int64, as *db.AssetStore, ts 
 		MaxTurns:              p.maxTurns, // 0 = unlimited (configurable in agent management)
 		MaxDuration:           maxDur,     // 0=제한 없음;deadline이 있을 때=deadline까지 남음
 		Compaction:            compactionConfig(p.compactionWindow()),
-		// 깨움 간 공유되는 계획 할 일: 직렬 체인이 여러 라운드 사이에 유지되게 함(session 은 새 것, store 는 아님）。
+		// 깨움 간 공유되는 계획 할 일: 직렬 체인이 여러 라운드 사이에 유지되게 함(session 은 새 것, store 는 아님).
 		Todos: p.todoFor(ts.ID()),
-		// 【이번 라운드】 스텝 예산 적중→ SDK 마무리 실행: 이번 라운드에서 명확히 정리한 결론을 반영(파견할 것은 add_intent、
-		// 증명 가능한 것은 prove_goal, 직렬 체인은 TodoWrite 기록), 플래닝 중지가 아님——planner 이후에도 반복해서 깨워짐。
-		// clamped(태스크 deadline에 압박됨) 시 PromptByReason으로 전환(참조) wrapupSettlementForTask)。
+		// 【이번 라운드】 스텝 예산 적중→ SDK 마무리 실행: 이번 라운드에서 명확히 정리한 결론을 반영(파견할 것은 add_intent,
+		// 증명 가능한 것은 prove_goal, 직렬 체인은 TodoWrite 기록), 플래닝 중지가 아님——planner 이후에도 반복해서 깨워짐.
+		// clamped(태스크 deadline에 압박됨) 시 PromptByReason으로 전환(참조) wrapupSettlementForTask).
 		Settlement:   settle,
 		NonStreaming: p.nonStreaming(), // 해당 profile이 비스트리밍을 선택하면 이 경로로 Provider.Complete
 		MaxTokens:    p.maxTokens(),    // 0 = 상한 미전송, 서버 측 기본값으로 결정
@@ -467,18 +467,18 @@ func (p *Planner) Plan(ctx context.Context, taskID int64, as *db.AssetStore, ts 
 		opts.Transcript = p.tx
 		opts.SessionID = fmt.Sprintf("exp%d-planner", ts.ID())
 	}
-	// 실험 기능: 활성화 시 noa가 컨텍스트 압축을 담당(아카이브는 다음에 집중) <workDir>/noa/<SessionID> 하에서, 영속)。
+	// 실험 기능: 활성화 시 noa가 컨텍스트 압축을 담당(아카이브는 다음에 집중) <workDir>/noa/<SessionID> 하에서, 영속).
 	noaSession := fmt.Sprintf("exp%d-planner", ts.ID())
 	enableNoa(&opts, p.noaEnabledFn, p.workDir, noaSession, noaWarn(noaSession))
 	// 상황(방금 완료된 의도 + 전체 그래프)이 이제 이번 라운드 user 입력에 결합됨(아래 input 참조). user에는 또한
-	// 지시 + 깨우기 간 할 일(todo는 모델 자신의 계획 메모로, 재생성 가능, user에 두면 됨）。
+	// 지시 + 깨우기 간 할 일(todo는 모델 자신의 계획 메모로, 재생성 가능, user에 두면 됨).
 	// 오프닝 멘트는 「이 라운드에 구체적 변경이 있는지」로 두 종류로 나뉨: 변경 있음 → 아래 【실제 변동】 블록을 가리킴; 변동 없음
-	// (하트비트 정기 점검 / hint / 복구 등) → 거짓으로 주장하지 말 것"그래프에 변화가 발생함",대신 실행 중인 의도를 겸사겸사 재검토하도록 프롬프트。
+	// (하트비트 정기 점검 / hint / 복구 등) → 거짓으로 주장하지 말 것"그래프에 변화가 발생함",대신 실행 중인 의도를 겸사겸사 재검토하도록 프롬프트.
 	lead := "방금 구체적 변동이 있었음(아래의 【이번 라운드를 촉발한 실제 변동】 참조), 이에 따라 다음 단계를 계획할 것:"
 	if len(triggers) == 0 {
 		lead = "이번 라운드는 **정기 점검(하트비트 도달)/구체적 변동 신호 없음**에 의한 깨어남이다——그래프에 반드시 새 변동이 있는 것은 아님. 겸사겸사 실행 중인 의도를 재점검할 것: 오랫동안 진전이 없거나 빗나간 것은 steer_work 로 교정, 방향이 통째로 틀린 것은 kill_work 로 손절; 그 뒤 목표를 판정하고 방향을 보충할지 결정할 것:"
-		// 하트비트/무변동 깨어남 시, 전체 그래프에 open 또는 running 의도가 하나도 없으면 → 탐색이 멈춤(실행 중인 worker 없음、
-		// 대기 중인 방향도 없음). planner에 명확히 알리고 이번 라운드에 새 방향을 보충하도록 강제, 실행 중인 의도만 재검토하고 한 라운드 공회전하지 말 것。
+		// 하트비트/무변동 깨어남 시, 전체 그래프에 open 또는 running 의도가 하나도 없으면 → 탐색이 멈춤(실행 중인 worker 없음,
+		// 대기 중인 방향도 없음). planner에 명확히 알리고 이번 라운드에 새 방향을 보충하도록 강제, 실행 중인 의도만 재검토하고 한 라운드 공회전하지 말 것.
 		if active, err := ts.HasActiveIntent(); err == nil && !active {
 			lead = "이번 라운드는 **정기 점검(하트비트 도달)**에 의한 깨어남이고, 현재 **open 또는 running 의도가 하나도 없음**——실행 중인 worker 도 없고 대기 중인 방향도 없어 탐색이 정지됨. 너는 이번 라운드에 목표로 전진하면서 그래프의 기존 의도와 **서로 중복되지 않는** 새 의도를 하나 이상 **반드시** 산출해야 함(0 의도 산출 불가); 먼저 아래 상황으로 목표 달성 여부를 판정하고, 미달성이면 즉시 방향을 보충할 것:"
 		}
@@ -486,7 +486,7 @@ func (p *Planner) Plan(ctx context.Context, taskID int64, as *db.AssetStore, ts 
 	input := lead + situational + "\n\n위의 상황에 근거해 목표를 판정할 것. 목표가 【진정으로 달성됨】(목표 성과를 확보/목표 취약점을 확인)이면 prove_goal 로 하나씩 표시. **절대 하한선: 목표가 아직 미달성이고 현재 open 또는 running 의도가 하나도 없기만 하면(frontier_open=0 이고 running_intents 가 비어 있음), 이번 라운드에 목표로 전진하는 의도를 반드시 최소 하나 산출해야 함——이때 기다릴 실행 중 work 도 없고 대기열의 방향도 없으므로, 0 의도 산출 = 작업 정지. 이미 open/running 의도가 진척 중이거나 목표가 이미 달성된 경우에만 이번 라운드에 새 의도를 산출하지 않아도 됨.**" +
 		renderPlannerTodos(opts.Todos.List())
 	// MaxDuration 이제 월 클록 마감 도달 시 실행 중인 도구를 중단하고 그 자리에서 마무리 진입(활성 ctx상), 단일 라운드 멈춤이 더 이상 발생 안 함
-	// 마무리 우회, 외부 하드 ctx 폴백 불필요. ctx는 다음만 담음 pause / kill / shutdown。
+	// 마무리 우회, 외부 하드 ctx 폴백 불필요. ctx는 다음만 담음 pause / kill / shutdown.
 	_, _, err = captureRun(ctx, opts, input,
 		func(r db.Activity) {
 			if emit != nil {

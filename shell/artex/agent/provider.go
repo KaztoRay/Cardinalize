@@ -64,7 +64,7 @@ type Config struct {
 	ContextWindowK int
 	// ThinkingType 사고 「스위치」 필드를 독립 제어(thinking.type):
 	//   "" = 전송 안 함(기본, 해당 필드를 지원하지 않는 모델과 호환); "disabled" = 명시적 닫기;
-	//   "enabled" = 켬. ReasoningEffort와 완전히 분리——일부 API는 thinking 필드가 없음、
+	//   "enabled" = 켬. ReasoningEffort와 완전히 분리——일부 API는 thinking 필드가 없음,
 	//   강도 파라미터만으로 사고를 활성화할 수 있으므로, 둘은 각각 별도로 설정 가능.
 	ThinkingType string
 	// ReasoningEffort 사고 「강도」 필드를 독립적으로 제어:
@@ -74,44 +74,44 @@ type Config struct {
 	// Stream 해당 profile 의 스트리밍(SSE) 인터페이스 사용 여부 제어. true(기본)= 스트리밍;false = 참·
 	// 비스트리밍(stream:false 전송, 완전한 JSON을 한 번에 가져옴, Provider.Complete 경유). 비스트리밍은 우회 가능
 	// 일부 게이트웨이의 형편없는 SSE 구현(빈 프레임, 사고 필드 프레임 손실), 대가는 실행 중 실시간 진행률/실시간을 잃는 것
-	// token 카운트. 다음으로 매핑 agentcore.Options.NonStreaming = !Stream。
+	// token 카운트. 다음으로 매핑 agentcore.Options.NonStreaming = !Stream.
 	Stream bool
-	// MaxTokens 단일 응답의 출력 상한(token)。0 = 해당 필드를 보내지 않음, 서버 기본값이 결정
+	// MaxTokens 단일 응답의 출력 상한(token). 0 = 해당 필드를 보내지 않음, 서버 기본값이 결정
 	// (기존 동작). ContextWindowK 와 다름: 후자는 모델 전체 용량으로, 로컬에서 압축 임계값 계산에만 사용됨,
-	// 요청에 나타나지 않음;이 값은 요청마다 전송됨. 매핑 agentcore.Options.MaxTokens。
+	// 요청에 나타나지 않음;이 값은 요청마다 전송됨. 매핑 agentcore.Options.MaxTokens.
 	MaxTokens int
 	// MaxTokensField MaxTokens에 어떤 요청 필드명을 쓸지 선택, 다음에만 적용 format=openai 적용됨:
-	//   "" = max_tokens(기본값); "max_completion_tokens" = 신규 필드。
+	//   "" = max_tokens(기본값); "max_completion_tokens" = 신규 필드.
 	// OpenAI 추론 모델(o 시리즈/GPT-5)은 후자만 인식하며, max_tokens를 받으면 바로 오류를 냄
-	// unsupported_parameter;대부분의 호환 게이트웨이는 전자만 인식하므로 자동 추론하지 않고 사용자가 엔드포인트에 맞게 선택하도록 함。
+	// unsupported_parameter;대부분의 호환 게이트웨이는 전자만 인식하므로 자동 추론하지 않고 사용자가 엔드포인트에 맞게 선택하도록 함.
 	MaxTokensField string
-	// SessionHeaderKey,비어 있지 않을 때, 매 LLM 요청에 커스텀 HTTP 헤더를 붙임, 헤더 이름은 이 값、
+	// SessionHeaderKey,비어 있지 않을 때, 매 LLM 요청에 커스텀 HTTP 헤더를 붙임, 헤더 이름은 이 값,
 	// 헤더 값은 【현재 세션의 session id】(chat 세션=conv-<id>,worker=exp<x>-worker-i<intent>
-	// 등, WorkerSessionID 참조). session-id 헤더로 프롬프트 캐시/스티키 라우팅을 하는 일부 게이트웨이용。
+	// 등, WorkerSessionID 참조). session-id 헤더로 프롬프트 캐시/스티키 라우팅을 하는 일부 게이트웨이용.
 	// 비어 있음 = 전송 안 함. 값은 transcript.WithSessionID가 요청 context에 부착, 다음에 의해 RoundTripper
-	// 읽어서 채워 넣음, 따라서 동일한 공유 provider도 세션별로 다른 헤더 값을 보낼 수 있음。
+	// 읽어서 채워 넣음, 따라서 동일한 공유 provider도 세션별로 다른 헤더 값을 보낼 수 있음.
 	SessionHeaderKey string
 	// Retry 해당 설정을 파싱한 재시도 파라미터(profile 오버라이드) → 전역 정책 → 내장 기본값, ~에 의함
-	// server 측 파싱). 3계층의 의미는 참조 RetryConfig;제로 값 = 내장 기본값을 그대로 따름。
+	// server 측 파싱). 3계층의 의미는 참조 RetryConfig;제로 값 = 내장 기본값을 그대로 따름.
 	Retry RetryConfig
 }
 
 // RetryConfig LLM 구성 하나를 따라가는 재시도 파라미터. 각 계층의 「횟수」는 통일된 의미:
 // 0 = 내장 기본 횟수 사용;음수 = 해당 계층 재시도 비활성화;>0 = 그 값을 사용. 각 계층의 '간격'」:
-// 0 = 해당 계층 본래의 지수 백오프 사용;>0 = 이 고정 간격으로 변경 사용。
+// 0 = 해당 계층 본래의 지수 백오프 사용;>0 = 이 고정 간격으로 변경 사용.
 type RetryConfig struct {
 	// ConnectAttempts/ConnectInterval:SDK 연결 수립 재시도(연결 리셋/타임아웃/429/5xx, 스트림 시작 전),
-	// llm.Config.MaxRetries / RetryInterval 로 직접 매핑. 기본 3 회, 0.5s 부터 지수(상한 8s)。
+	// llm.Config.MaxRetries / RetryInterval 로 직접 매핑. 기본 3 회, 0.5s 부터 지수(상한 8s).
 	ConnectAttempts int
 	ConnectInterval time.Duration
 	// EmptyAttempts/EmptyInterval:SDK 빈 응답 재시도(완료되었으나 content block 없음, 다만 openai
-	// 포맷), 매핑 llm.Config.EmptyResponseRetries / EmptyResponseInterval。
-	// 기본 2회, 동일한 지수 그래디언트。
+	// 포맷), 매핑 llm.Config.EmptyResponseRetries / EmptyResponseInterval.
+	// 기본 2회, 동일한 지수 그래디언트.
 	EmptyAttempts int
 	EmptyInterval time.Duration
 	// StreamAttempts/StreamInterval:동일 provider 안전 윈도우 재시도——본 프로젝트가 SDK 위에 보강한 것
 	// 한 레이어, 「아직 호출자에게 어떤 출력도 전달하지 않았을」 때만 끊김/과부하/스트림 내 429를 재생. SDK는 이를 볼 수 없음,
-	// server/task_llm.go가 소비. 기본 2회, 0.5s부터 지수 증가(상한 4s)。
+	// server/task_llm.go가 소비. 기본 2회, 0.5s부터 지수 증가(상한 4s).
 	StreamAttempts int
 	StreamInterval time.Duration
 }
@@ -187,7 +187,7 @@ func FromEnv() (Config, bool) {
 		BaseURL:    os.Getenv("ARTEX_LLM_BASE_URL"),
 		Model:      os.Getenv("ARTEX_LLM_MODEL"),
 		Proxy:      strings.TrimSpace(os.Getenv("ARTEX_LLM_PROXY")),
-		// 기본 스트리밍;ARTEX_LLM_STREAM=false/0/off 명시적으로 끄면 비스트리밍 사용。
+		// 기본 스트리밍;ARTEX_LLM_STREAM=false/0/off 명시적으로 끄면 비스트리밍 사용.
 		Stream: !isFalsy(os.Getenv("ARTEX_LLM_STREAM")),
 	}
 	switch prov {
@@ -546,11 +546,11 @@ func (c Config) NewProvider() (llm.Provider, error) {
 		lc.APIKey = "ollama"
 	}
 	// 사고 스위치와 강도 두 필드를 각각 그대로 전달(빈 값 = 해당 필드 전송 안 함). 둘은 분리됨:
-	// thinking.type만, effort만, 둘 다, 또는 둘 다 보내지 않을 수 있음。
+	// thinking.type만, effort만, 둘 다, 또는 둘 다 보내지 않을 수 있음.
 	lc.ThinkingType = c.ThinkingType
 	lc.ReasoningEffort = c.ReasoningEffort
 	// 출력 상한의 필드명 선택(비움) = max_tokens 사용). 상한의 「값」은 여기에 없음: 매 라운드마다 ~에 따라
-	// agentcore.Options.MaxTokens 로 진행, provider는 그것을 어느 키에 넣을지만 결정。
+	// agentcore.Options.MaxTokens 로 진행, provider는 그것을 어느 키에 넣을지만 결정.
 	lc.MaxTokensField = c.MaxTokensField
 	if c.IsOllama() {
 		// These are provider-specific request fields; a profile converted from
@@ -560,7 +560,7 @@ func (c Config) NewProvider() (llm.Provider, error) {
 		lc.ReasoningEffort = ""
 		lc.MaxTokensField = ""
 	}
-	// 재시도 파라미터는 SDK 와 동일 의미(횟수 0=기본/음수=비활성화, 간격 0=지수 백오프/>0=고정), 그대로 통과 전달。
+	// 재시도 파라미터는 SDK 와 동일 의미(횟수 0=기본/음수=비활성화, 간격 0=지수 백오프/>0=고정), 그대로 통과 전달.
 	lc.MaxRetries = c.Retry.ConnectAttempts
 	lc.RetryInterval = c.Retry.ConnectInterval
 	lc.EmptyResponseRetries = c.Retry.EmptyAttempts
@@ -893,14 +893,14 @@ func TestConnection(ctx context.Context, c Config) (time.Duration, string, error
 	defer cancel()
 	// 원시 wire 패킷 캡처: 연결 테스트에서 가장 봐야 할 것은 게이트웨이가 대체 무엇을 반환했는지(상태 코드 + 응답 본문)),
 	// norma 가 응답을 StreamEvent 로 디코딩하면 이것들은 사라짐. quotaAwareTransport 는
-	// context 에서 이 Capture 를 찾아 매 HTTP 시도의 상태 코드와 ~를 채워 넣음 body。
+	// context 에서 이 Capture 를 찾아 매 HTTP 시도의 상태 코드와 ~를 채워 넣음 body.
 	ctx, capt := llmrec.NewCapture(ctx)
 	defer logTestConnection(c, capt)
 	// 연결 테스트는 단발 경로, agentcore 의 세션 루프를 거치지 않으므로 context 에 매다는 사람이 없음
-	// session id。SessionHeaderKey가 설정된 엔드포인트에 대해(예: opencode zen이 강제 요구
-	// x-opencode-session 헤더, 없으면 바로 400 MissingSessionID), 이는 다음을 유발"대화 정상、
+	// session id. SessionHeaderKey가 설정된 엔드포인트에 대해(예: opencode zen이 강제 요구
+	// x-opencode-session 헤더, 없으면 바로 400 MissingSessionID), 이는 다음을 유발"대화 정상,
 	// 테스트를 클릭했으나 400"의 격차. 여기서 일회성 랜덤 session id를 추가로 걸어, 테스트와 실제 대화가 동일 ...을 거치게 함
-	// 하나의 헤더 전송 로직;SessionHeaderKey 를 설정 안 한 엔드포인트는 이를 읽지 않음, 부작용 없음。
+	// 하나의 헤더 전송 로직;SessionHeaderKey 를 설정 안 한 엔드포인트는 이를 읽지 않음, 부작용 없음.
 	ctx = transcript.WithSessionID(ctx, "conntest-"+transcript.NewSessionID())
 	start := time.Now()
 	testMaxTokens := 8192
@@ -918,10 +918,10 @@ func TestConnection(ctx context.Context, c Config) (time.Duration, string, error
 		}
 	}
 	// MaxTokens 충분히 줘야 함: 추론 모델(예: deepseek-v4-pro)은 답을 내기 전에 긴 구간을 먼저 생성
-	// 사고(실측상 한 문장에 대해 "ping" 도 소모됨 ~2900 token)。32만 주면 모델이 계속 다음에서 멈춤"사고 단계"
-	// 곧 출력 상한에 부딪힘(finish=length)、잘림, 연결 테스트는 여전히 통과로 간주(err=nil)그러나 ~로 표시됨
-	// "중단됨/length/resume" 엉망임. 예산을 충분히 줘서 OK를 깔끔하게 끝까지 출력하게 함(finish=stop)。
-	// EscalateMaxTokens false 유지: 잘림으로 인해 쿼터를 올려 재시도하지 않음, resume 루프의 공회전 소모 방지。
+	// 사고(실측상 한 문장에 대해 "ping" 도 소모됨 ~2900 token). 32만 주면 모델이 계속 다음에서 멈춤"사고 단계"
+	// 곧 출력 상한에 부딪힘(finish=length), 잘림, 연결 테스트는 여전히 통과로 간주(err=nil)그러나 ~로 표시됨
+	// "중단됨/length/resume" 엉망임. 예산을 충분히 줘서 OK를 깔끔하게 끝까지 출력하게 함(finish=stop).
+	// EscalateMaxTokens false 유지: 잘림으로 인해 쿼터를 올려 재시도하지 않음, resume 루프의 공회전 소모 방지.
 	reply, err := agentcore.Run(ctx, agentcore.Options{
 		Provider:       prov,
 		SystemPrompt:   []string{"당신은 연결 테스트입니다. 두 글자 OK만 바로 출력하면 되며, 생각하지도, 설명하지도, 그 밖의 어떤 것도 하지 마세요."},
@@ -934,12 +934,12 @@ func TestConnection(ctx context.Context, c Config) (time.Duration, string, error
 	if err != nil {
 		return lat, "", err
 	}
-	// err==nil 그것으로 부족함: 요청은 통과했으나 모델이 한 글자도 뱉지 않는 경우가 실제로 존재(사고가 예산을 다 태움、
+	// err==nil 그것으로 부족함: 요청은 통과했으나 모델이 한 글자도 뱉지 않는 경우가 실제로 존재(사고가 예산을 다 태움,
 	// 본문이 보안 정책에 삼켜지고, 호환 계층이 content 를 잃음). 이런 설정은 세션에서는"응답 안 함",
-	// 테스트는 성공으로 보고됨——바로 이 항목이 제거하려는 격차. 가시적 본문이 없으면 일괄 실패 판정。
+	// 테스트는 성공으로 보고됨——바로 이 항목이 제거하려는 격차. 가시적 본문이 없으면 일괄 실패 판정.
 	reply = strings.TrimSpace(reply)
 	if reply == "" {
-		return lat, "", fmt.Errorf("모델이 응답 내용 없음(요청은 통과했으나 어떤 텍스트도 반환하지 않음）")
+		return lat, "", fmt.Errorf("모델이 응답 내용 없음(요청은 통과했으나 어떤 텍스트도 반환하지 않음)")
 	}
 	return lat, reply, nil
 }

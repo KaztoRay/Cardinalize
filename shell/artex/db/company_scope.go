@@ -152,9 +152,9 @@ func ParseAutoScopeLine(line string) (ParsedScope, error) {
 	if looksLikeDomain {
 		return ParseScopeLine(raw)
 	}
-	// 등록번호 자체에는 점이 없음(예: 京ICP备12345678号-1). 점이 있는 텍스트는 대개 도메인이나 버전 번호가 섞인 것，
+	// 등록번호 자체에는 점이 없음(예: 京ICP备12345678号-1). 점이 있는 텍스트는 대개 도메인이나 버전 번호가 섞인 것,
 	// ICP로 저장하면 어떤 자산과도 영원히 매칭되지 않는 죽은 규칙만 얻게 됨 —— ICP 귀속은 정확 ...을 따름
-	// 동등 비교(companies.go 의 참조 kind='icp' 귀속 조회), 그래서 이런 텍스트는 키워드로 분류。
+	// 동등 비교(companies.go 의 참조 kind='icp' 귀속 조회), 그래서 이런 텍스트는 키워드로 분류.
 	lower := strings.ToLower(raw)
 	if !strings.ContainsAny(raw, ".．。") &&
 		(strings.Contains(lower, "icp") || strings.Contains(raw, "备案")) {

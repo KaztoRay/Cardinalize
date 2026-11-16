@@ -221,7 +221,7 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
   }
   async function saveConfig() {
     try {
-      // 본 agent가 실제로 표시하는 필드만 제출하여 미표시 항목(예: goals의 max_turns)이 기본값으로 덮어써지는 것을 방지。
+      // 본 agent가 실제로 표시하는 필드만 제출하여 미표시 항목(예: goals의 max_turns)이 기본값으로 덮어써지는 것을 방지.
       const patch: Parameters<typeof api.saveAgentConfig>[1] = {
         llm_profile_id: llmProfileId === "" ? null : Number(llmProfileId),
       };
@@ -307,9 +307,9 @@ export function AgentEditor({ agentKey, onSaved }: { agentKey: string; onSaved?:
   // web search applies to every conversational/executing agent except the one-shot
   // goals decomposer; it's gated by the global master switch.
   const showWebSearch = agentKey !== "goals";
-  // interactive shell (영속 PTY 세션 도구군) 역시 goals를 제외한 agent에 개방됨;전역 게이트 없음。
+  // interactive shell (영속 PTY 세션 도구군) 역시 goals를 제외한 agent에 개방됨;전역 게이트 없음.
   const showInteractiveShell = agentKey !== "goals";
-  // 각 agent(goals/mainagent 포함)는 어떤 LLM 위에서 실행되므로, 「기본 모델」 바인딩은 모든 agent 에 개방。
+  // 각 agent(goals/mainagent 포함)는 어떤 LLM 위에서 실행되므로, 「기본 모델」 바인딩은 모든 agent 에 개방.
   const showLLM = true;
   // triggers (P3) only attach to custom agents.
   const isCustom = !!detail && !detail.agent?.builtin;
@@ -876,7 +876,7 @@ function AgentTriggersTab({ agentKey, agent }: { agentKey: string; agent?: Agent
   const tr = useTranslations("agentEditor");
   const [triggers, setTriggers] = React.useState<AgentTrigger[]>([]);
   const [tools, setTools] = React.useState<Tool[]>([]);
-  // 트리거 후 처리 정책(매 agent);초기값은 agent detail 에서 오며, 변경 시 즉시 저장。
+  // 트리거 후 처리 정책(매 agent);초기값은 agent detail 에서 오며, 변경 시 즉시 저장.
   const [runMode, setRunMode] = React.useState<"serial" | "parallel">(agent?.trigger_run_mode ?? "serial");
   const [mergeMode, setMergeMode] = React.useState<"by_task" | "all" | "none">(agent?.trigger_merge_mode ?? "all");
   const [maxParallel, setMaxParallel] = React.useState(String(agent?.trigger_max_parallel ?? 5));
@@ -912,7 +912,7 @@ function AgentTriggersTab({ agentKey, agent }: { agentKey: string; agent?: Agent
   const [taskCreateMsg, setTaskCreateMsg] = React.useState("");
   const [toolNames, setToolNames] = React.useState<string[]>([]);
   const [saving, setSaving] = React.useState(false);
-  // null = 추가 모드; 비 null = 해당 id의 트리거를 편집 중。
+  // null = 추가 모드; 비 null = 해당 id의 트리거를 편집 중.
   const [editingId, setEditingId] = React.useState<number | null>(null);
 
   const reload = React.useCallback(() => {
@@ -935,7 +935,7 @@ function AgentTriggersTab({ agentKey, agent }: { agentKey: string; agent?: Agent
     setToolNames((prev) => (prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]));
   }
 
-  // resetForm 폼을 비우고 '추가' 모드로 복귀。
+  // resetForm 폼을 비우고 '추가' 모드로 복귀.
   function resetForm() {
     setEditingId(null);
     setOnInterval(false);
@@ -954,7 +954,7 @@ function AgentTriggersTab({ agentKey, agent }: { agentKey: string; agent?: Agent
     setToolNames([]);
   }
 
-  // startEdit 기존 트리거 하나를 폼에 채워 '편집' 모드로 진입。
+  // startEdit 기존 트리거 하나를 폼에 채워 '편집' 모드로 진입.
   function startEdit(t: AgentTrigger) {
     setEditingId(t.id);
     setOnInterval(t.interval_sec > 0);
@@ -973,7 +973,7 @@ function AgentTriggersTab({ agentKey, agent }: { agentKey: string; agent?: Agent
     setToolNames(t.tool_names ?? []);
   }
 
-  // submit editingId에 따라 「추가」 또는 「수정 저장」 수행」;편집 시 해당 트리거의 활성화 상태 유지。
+  // submit editingId에 따라 「추가」 또는 「수정 저장」 수행」;편집 시 해당 트리거의 활성화 상태 유지.
   async function submit() {
     const n = onInterval ? Math.max(1, Math.floor(Number(intervalSec) || 0)) : 0;
     if (n === 0 && !onFinding && !onGoalMet && !onTaskTimeout && !onToolCall && !onTaskCreate) {

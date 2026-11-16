@@ -117,18 +117,18 @@ func (m *MainAgent) Chat(ctx context.Context, taskID int64, mainSeg int, as *db.
 	}
 	tsx.SetTaskID(taskID)
 	tsx.SetCoverageEnabled(as == nil || as.CoverageEnabled(taskID))
-	tsx.SetNotify(notify)         // 범용 깨우기(전용 콜백이 없는 쓰기 작업은 이것을 사용，debounced）
+	tsx.SetNotify(notify)         // 범용 깨우기(전용 콜백이 없는 쓰기 작업은 이것을 사용, debounced)
 	tsx.SetResumeTask(resume)     // set_goals 목표 추가 → 완료/일시정지된 태스크를 되돌림 running
-	tsx.SetNotifyGoal(notifyGoal) // set_goals 목표 추가 → planner에 「사람이 목표를 추가함」을 한 건 기록：…」트리거
-	tsx.SetNotifyHint(notifyHint) // add_hint 힌트 추가 → planner 에 「사람이 전략 힌트 N 개를 추가함」 한 건 기록：…」트리거
+	tsx.SetNotifyGoal(notifyGoal) // set_goals 목표 추가 → planner에 「사람이 목표를 추가함」을 한 건 기록:…」트리거
+	tsx.SetNotifyHint(notifyHint) // add_hint 힌트 추가 → planner 에 「사람이 전략 힌트 N 개를 추가함」 한 건 기록:…」트리거
 	tsx.steerWork = m.steerWork   // enable steer_work tool (nil = unavailable)
-	// 도메인 도구 + 기본 도구 세트（Read/Write/Edit/MultiEdit/LS/Glob/Grep/Bash）
-	// 자산 커버리지 기능이 꺼지면 add_task_scope/list_untested_assets 제외(등록 안 함 prompt）。
+	// 도메인 도구 + 기본 도구 세트(Read/Write/Edit/MultiEdit/LS/Glob/Grep/Bash)
+	// 자산 커버리지 기능이 꺼지면 add_task_scope/list_untested_assets 제외(등록 안 함 prompt).
 	base := append(tsx.DropCoverageTools(tsx.MainAgentTools()), actool.DefaultTools()...)
 	ctx = WithRunInfo(ctx, RunInfo{TaskID: taskID, ExplorationID: explorationID(ts)})
 	tools, def, cleanup := AugmentTools(ctx, "mainagent", base)
 	defer cleanup()
-	// 이 작업의 작업 디렉터리 <workDir>/tasks/<taskID>，먼저 생성。
+	// 이 작업의 작업 디렉터리 <workDir>/tasks/<taskID>, 먼저 생성.
 	mainDir := ensureRunDir(m.workDir, taskID, 0)
 	ctx = intercept.WithReviewWorkingDirectory(ctx, mainDir)
 	system, boundary := deferredSystem(mainAgentSystem(goal, m.workDir, mainDir), def)
@@ -143,8 +143,8 @@ func (m *MainAgent) Chat(ctx context.Context, taskID int64, mainSeg int, as *db.
 		EnableWebFetch:  true, // 기록 프록시 경유로 흔적 남김; 프록시 CA 로드하여 MITM 재서명된 HTTPS 인증서 검증
 		WebFetchProxy:   m.proxyAddr,
 		WebFetchCACert:  m.proxyCACert,
-		// 인터넷 검색(선택). ddgs는 key 불필요; brave-free는 BraveKey 필요; tavily는 필요 TavilyKey。
-		// WebSearchProxy 독립 아웃바운드 프록시(http/https/socks5)이며, 트래픽을 기록하는 MITM 프록시와 무관함; 비우면 직접 연결。
+		// 인터넷 검색(선택). ddgs는 key 불필요; brave-free는 BraveKey 필요; tavily는 필요 TavilyKey.
+		// WebSearchProxy 독립 아웃바운드 프록시(http/https/socks5)이며, 트래픽을 기록하는 MITM 프록시와 무관함; 비우면 직접 연결.
 		EnableWebSearch:       m.webSearch.Enabled,
 		WebSearchBackend:      m.webSearch.Backend,
 		BraveSearchAPIKey:     m.webSearch.BraveKey,
@@ -159,7 +159,7 @@ func (m *MainAgent) Chat(ctx context.Context, taskID int64, mainSeg int, as *db.
 		MaxTurns:              m.maxTurns,                             // 0 = unlimited (configurable in agent management)
 		Compaction:            compactionConfig(m.compactionWindow()), // long chats stay within the window
 		Todos:                 actool.NewTodoStore(),                  // 세션 단위 임시 할 일(TodoWrite), 순수 계획용, 종료 시 폐기
-		// 예산 소진(스텝 수)→ SDK 마무리 실행: 사용자에게 진행 요약 한 줄 출력. Prompt 와 마무리 라운드 수는 백오피스에서 편집 가능(기본 10 라운드)。
+		// 예산 소진(스텝 수)→ SDK 마무리 실행: 사용자에게 진행 요약 한 줄 출력. Prompt 와 마무리 라운드 수는 백오피스에서 편집 가능(기본 10 라운드).
 		Settlement:   wrapupSettlement("mainagent", nil),
 		NonStreaming: m.nonStreaming(), // 해당 profile이 비스트리밍을 선택하면 이 경로로 Provider.Complete
 		MaxTokens:    m.maxTokens(),    // 0 = 상한 미전송, 서버 측 기본값으로 결정
@@ -173,8 +173,8 @@ func (m *MainAgent) Chat(ctx context.Context, taskID int64, mainSeg int, as *db.
 			opts.SessionID = fmt.Sprintf("exp%d-main-s%d", ts.ID(), mainSeg)
 		}
 	}
-	// 실험 기능: 활성화 시 noa가 컨텍스트 압축을 담당(아카이브는 다음에 집중) <workDir>/noa/<SessionID> 하에서, 영속)。
-	// session id transcript 와 동일 규칙(세그먼트 인식), 아카이빙과 복구를 정렬시킴。
+	// 실험 기능: 활성화 시 noa가 컨텍스트 압축을 담당(아카이브는 다음에 집중) <workDir>/noa/<SessionID> 하에서, 영속).
+	// session id transcript 와 동일 규칙(세그먼트 인식), 아카이빙과 복구를 정렬시킴.
 	noaSession := fmt.Sprintf("exp%d-main", ts.ID())
 	if mainSeg > 0 {
 		noaSession = fmt.Sprintf("exp%d-main-s%d", ts.ID(), mainSeg)

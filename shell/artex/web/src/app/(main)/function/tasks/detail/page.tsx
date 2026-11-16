@@ -84,7 +84,7 @@ function TaskLLMControl({ task, profiles, onUpdated }: { task: Task; profiles: L
   const chain = taskProfileIDs(task);
   const exhausted = task.llm_failover_state === "chain_exhausted";
   // 어떤 상태에서도 체인 변경 가능, 종료 상태도 예외 아님: 작업 종료 후 메인 Agent 대화도 이 체인을 따름,
-  // 체인의 모델에 문제가 생기면 교체할 수 있어야 함, 아니면 완료된 작업과 계속 상호작용 불가。
+  // 체인의 모델에 문제가 생기면 교체할 수 있어야 함, 아니면 완료된 작업과 계속 상호작용 불가.
   const terminal = ["done", "failed", "timeout"].includes(task.status);
   // A null active profile on an exhausted, non-empty chain is a persisted end
   // cursor. Keep the status display honest; choosing the first profile is only

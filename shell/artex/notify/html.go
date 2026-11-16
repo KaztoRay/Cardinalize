@@ -5,11 +5,11 @@ import (
 	"strings"
 )
 
-// 본 파일은 이메일의 HTML 본문을 렌더링. 최신 방식 대신 의도적으로 인라인 스타일 + 단순 테이블 레이아웃 사용 CSS：
+// 본 파일은 이메일의 HTML 본문을 렌더링. 최신 방식 대신 의도적으로 인라인 스타일 + 단순 테이블 레이아웃 사용 CSS:
 // 이메일 클라이언트(특히 Outlook 과 국내 기업 메일)가 <style> 블록과 flex/grid 지원
-// 차이가 매우 큼, 인라인 스타일만이 모든 곳에서 올바르게 표시되는 유일한 작성법。
+// 차이가 매우 큼, 인라인 스타일만이 모든 곳에서 올바르게 표시되는 유일한 작성법.
 
-// htmlSeverityColor 등급에 대응하는 강조색 반환, 왼쪽 색상 바와 제목에 사용。
+// htmlSeverityColor 등급에 대응하는 강조색 반환, 왼쪽 색상 바와 제목에 사용.
 func htmlSeverityColor(severity string) string {
 	switch severity {
 	case "critical":
@@ -25,12 +25,12 @@ func htmlSeverityColor(severity string) string {
 	}
 }
 
-// htmlTitle 이메일 제목 반환。
+// htmlTitle 이메일 제목 반환.
 func htmlTitle(m Message) string {
 	return markdownTitle(m)
 }
 
-// htmlBody 이메일 본문 렌더링 HTML。maxRunes<=0 자르지 않음을 의미。
+// htmlBody 이메일 본문 렌더링 HTML. maxRunes<=0 자르지 않음을 의미.
 func htmlBody(m Message, maxRunes int) string {
 	var b strings.Builder
 	b.WriteString(`<div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif;font-size:14px;color:#262626;line-height:1.6;">`)
@@ -49,7 +49,7 @@ func htmlBody(m Message, maxRunes int) string {
 	return TruncateHTML(b.String(), maxRunes)
 }
 
-// htmlBatchIntro 집계 이메일 서두 렌더링: 건수와 레벨 분포。
+// htmlBatchIntro 집계 이메일 서두 렌더링: 건수와 레벨 분포.
 func htmlBatchIntro(m Message) string {
 	var b strings.Builder
 	if m.WindowMinutes > 0 {
@@ -74,8 +74,8 @@ func htmlBatchIntro(m Message) string {
 	return b.String()
 }
 
-// htmlItem 단일 취약점 렌더링。full=true 시 요약과 역링크 포함(단일 푸시），
-// false 일 때 한 줄로 압축(요약 목록）。
+// htmlItem 단일 취약점 렌더링. full=true 시 요약과 역링크 포함(단일 푸시),
+// false 일 때 한 줄로 압축(요약 목록).
 func htmlItem(it Item, full bool) string {
 	color := htmlSeverityColor(it.Severity)
 	var b strings.Builder
@@ -122,8 +122,8 @@ func htmlItem(it Item, full bool) string {
 	return b.String()
 }
 
-// htmlEscape HTML 텍스트 내용 이스케이프. 취약점 제목과 요약은 피검 대상과 모델 출력에서 나옴，
-// 신뢰할 수 없는 내용임——이스케이프하지 않으면 임의의 HTML(외부 링크 이미지 포함)을 이메일에 주입하도록 허용하는 셈。
+// htmlEscape HTML 텍스트 내용 이스케이프. 취약점 제목과 요약은 피검 대상과 모델 출력에서 나옴,
+// 신뢰할 수 없는 내용임——이스케이프하지 않으면 임의의 HTML(외부 링크 이미지 포함)을 이메일에 주입하도록 허용하는 셈.
 func htmlEscape(s string) string {
 	s = strings.ReplaceAll(s, "&", "&amp;")
 	s = strings.ReplaceAll(s, "<", "&lt;")
@@ -131,8 +131,8 @@ func htmlEscape(s string) string {
 	return s
 }
 
-// htmlEscapeAttr HTML 속성 값 이스케이프(텍스트 이스케이프 외에 따옴표 추가 처리)，
-// URL 안의 따옴표가 href 속성을 조기에 닫는 것을 방지）。
+// htmlEscapeAttr HTML 속성 값 이스케이프(텍스트 이스케이프 외에 따옴표 추가 처리),
+// URL 안의 따옴표가 href 속성을 조기에 닫는 것을 방지).
 func htmlEscapeAttr(s string) string {
 	s = htmlEscape(s)
 	s = strings.ReplaceAll(s, "\"", "&quot;")

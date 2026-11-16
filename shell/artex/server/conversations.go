@@ -765,7 +765,7 @@ func (s *Server) nextTriggerRun(agentKey string, cfg triggerBehavior) triggeredR
 // 헤더)·`【이 세션에서 … 병합했습니다. 함께 처리하세요】`(병합 안내)·`── 트리거 N ──`(구분선).
 // 합병 run 의 conversation 제목(`병합 트리거 · …`)도 본문과 언어를 일치시킨다.
 // 회귀 가드: trigger_merge_test.go 가 `【작업 #`·`── 트리거 `·`작업 N 개`·`【이 세션에서 작업 #`·
-// `（목표：` 프레이밍을 핀한다(우발적 중국어 복귀 시 FAIL).
+// `(목표:` 프레이밍을 핀한다(우발적 중국어 복귀 시 FAIL).
 //
 // taskContextHeader renders a task's description/goal once. Same-task fires share
 // this block, so the scheduler no longer repeats it per event (a long task goal
@@ -779,7 +779,7 @@ func taskContextHeader(taskID int64, desc, goal string) string {
 		return ""
 	}
 	if goal != "" {
-		return fmt.Sprintf("【작업 #%d %s（목표：%s）】", taskID, trunc(desc, 200), trunc(goal, 500))
+		return fmt.Sprintf("【작업 #%d %s(목표:%s)】", taskID, trunc(desc, 200), trunc(goal, 500))
 	}
 	return fmt.Sprintf("【작업 #%d %s】", taskID, trunc(desc, 200))
 }
@@ -842,7 +842,7 @@ func mergeAllRuns(items []triggeredRun) triggeredRun {
 		groups[it.taskID] = append(groups[it.taskID], it)
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "【이 세션에서 큐의 트리거 이벤트 %d 건（작업 %d 개）을 병합했습니다. 함께 처리하세요】\n", len(items), len(order))
+	fmt.Fprintf(&b, "【이 세션에서 큐의 트리거 이벤트 %d 건(작업 %d 개)을 병합했습니다. 함께 처리하세요】\n", len(items), len(order))
 	seq := 0
 	for _, tid := range order {
 		g := groups[tid]
@@ -851,7 +851,7 @@ func mergeAllRuns(items []triggeredRun) triggeredRun {
 		}
 		for _, it := range g {
 			seq++
-			fmt.Fprintf(&b, "\n── 트리거 %d（task#%d）──\n%s\n", seq, tid, it.message)
+			fmt.Fprintf(&b, "\n── 트리거 %d(task#%d)──\n%s\n", seq, tid, it.message)
 		}
 	}
 	return triggeredRun{

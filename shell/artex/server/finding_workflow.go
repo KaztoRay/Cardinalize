@@ -142,7 +142,7 @@ func (s *Server) agentFindingTrafficAccess(ctx context.Context, id int64, write 
 		return err
 	}
 	if f == nil {
-		return fmt.Errorf("%w：finding_id=%d。증거 도구는 독립 취약점 레코드 ID를 사용, list_task_findings / get_task_node_detail의 finding_id 필드에서 읽을 것; 전달하지 말 것 id / finding_node_id", db.ErrFindingNotFound, id)
+		return fmt.Errorf("%w: finding_id=%d. 증거 도구는 독립 취약점 레코드 ID를 사용, list_task_findings / get_task_node_detail의 finding_id 필드에서 읽을 것; 전달하지 말 것 id / finding_node_id", db.ErrFindingNotFound, id)
 	}
 	if ri := agent.RunInfoFrom(ctx); ri.TaskID > 0 {
 		task := s.m.ResolveTask(strconv.FormatInt(ri.TaskID, 10))

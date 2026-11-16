@@ -28,7 +28,7 @@ func TestDeleteEndpointPathPattern(t *testing.T) {
 		}
 	}
 
-	// 동사 뒤에는 반드시 구분자가 와야 /delivery、/details 같은 읽기 전용 경로가 오탐지되지 않는다.
+	// 동사 뒤에는 반드시 구분자가 와야 /delivery,/details 같은 읽기 전용 경로가 오탐지되지 않는다.
 	miss := []string{
 		`{"command":"curl 'http://t.com/api/delivery?id=1'"}`,
 		`{"command":"curl 'http://t.com/order/details'"}`,

@@ -65,8 +65,8 @@ function DialogContent({
         // (Select 드롭다운 등)이 열려 있음. 나머지"외부 상호작용"모두 차단(Esc, 우측 상단 ✕ 여전히 끌 수 있음):
         //  · 팝업 레이어 안의 옵션 클릭 → target 마스크 아님 → 차단;
         //  · 팝업이 열린 상태에서 다이얼로그 외부/오버레이를 눌러 닫으려 할 때 → 팝업 레이어가 열려 있음 → 차단(팝업 레이어만 받고 대화상자는 안 닫음);
-        //  · 팝업 접힘 시 포커스 이동을 Radix 가 포커스 이탈로 오판함 → target 마스크 아님 → 차단。
-        // (onInteractOutside 포인터/포커스 두 경로 모두에서 트리거됨.) 호출자는 로직을 추가할 수 있음。
+        //  · 팝업 접힘 시 포커스 이동을 Radix 가 포커스 이탈로 오판함 → target 마스크 아님 → 차단.
+        // (onInteractOutside 포인터/포커스 두 경로 모두에서 트리거됨.) 호출자는 로직을 추가할 수 있음.
         onInteractOutside={(e) => {
           const target = e.detail.originalEvent.target as Element | null
           const onOverlay = !!target?.closest?.("[data-slot='dialog-overlay']")

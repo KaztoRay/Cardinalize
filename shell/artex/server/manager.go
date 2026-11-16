@@ -54,7 +54,7 @@ type Task struct {
 	SourceTaskIDs      []int64 `json:"source_task_ids,omitempty"`
 	CompanyIDs         []int64 `json:"company_ids,omitempty"`
 	Status             string  `json:"status"` // persisted lifecycle status (done/failed/timeout 종료 상태로; 빈 값/기타는 실행 상태에서 유추)
-	// 작업 단위 타임아웃(docs/작업 단위 타임아웃 및 마무리 설계.md 참조). DeadlineAt/FirstRunAt 은 unix 초,0=미설정/미실행。
+	// 작업 단위 타임아웃(docs/작업 단위 타임아웃 및 마무리 설계.md 참조). DeadlineAt/FirstRunAt 은 unix 초,0=미설정/미실행.
 	TimeoutSeconds       int                    `json:"timeout_seconds"`
 	PlanHeartbeatSeconds int                    `json:"plan_heartbeat_seconds"` // planner 하트비트 트리거 간격(초)
 	CoverageEnabled      bool                   `json:"coverage_enabled"`       // 자산 커버리지 기능 스위치(생성 시 결정, 기본 켜짐))
@@ -231,10 +231,10 @@ type Manager struct {
 	mu          sync.RWMutex
 	tasks       map[string]*Task
 	active      string
-	trafficOn   bool // 트래픽 캡처 스위치(기본 꺼짐；settings.traffic_capture）
-	llmRecOn    bool // LLM 녹화 스위치(기본 꺼짐)；settings.llm_record）
-	// 인터넷 검색 스위치 및 소스(기본값 꺼짐；settings.web_search_*）。brave-free braveKey 필요; tavily는 ...필요 tavilyKey。
-	// webSearchProxy 독립 송신 프록시(http/https/socks5), 트래픽 기록용 MITM 프록시와 무관。
+	trafficOn   bool // 트래픽 캡처 스위치(기본 꺼짐; settings.traffic_capture)
+	llmRecOn    bool // LLM 녹화 스위치(기본 꺼짐); settings.llm_record)
+	// 인터넷 검색 스위치 및 소스(기본값 꺼짐; settings.web_search_*). brave-free braveKey 필요; tavily는 ...필요 tavilyKey.
+	// webSearchProxy 독립 송신 프록시(http/https/socks5), 트래픽 기록용 MITM 프록시와 무관.
 	webSearchOn      bool
 	webSearchBackend string
 	braveKey         string
@@ -263,17 +263,17 @@ const (
 	settingWorkers     = "workers"
 	settingLLMRecord   = "llm_record"
 	// LLM 폴링(페일오버). 기본 끔——켜면 「전역 활성 구성」을 따르는 agent 가 현재 구성에서
-	// 사용 불가(잔액 부족/key 무효/레이트 리밋/서비스 이상) 시 자동으로 다음 설정으로 전환。
+	// 사용 불가(잔액 부족/key 무효/레이트 리밋/서비스 이상) 시 자동으로 다음 설정으로 전환.
 	// settingLLMPoolBindFallback 폴링이 켜져 있을 때만 유의미: 기본 꺼짐, 즉 agent/작업이 명시적으로
-	// 특정 설정에 바인딩되면 그것만 사용, 실패하면 그대로 실패;켜진 후에는 바인딩된 설정이 실패해도 폴링 체인으로 폴백。
+	// 특정 설정에 바인딩되면 그것만 사용, 실패하면 그대로 실패;켜진 후에는 바인딩된 설정이 실패해도 폴링 체인으로 폴백.
 	settingLLMPoolOn           = "llm_pool_enabled"
 	settingLLMPoolBindFallback = "llm_pool_bind_fallback"
-	// 작업 동시 실행 상한: 스위치 + 상한 수. 기본 꺼짐;활성화 시 기본 상한 5(참조 defaultConcurrencyLimit)。
+	// 작업 동시 실행 상한: 스위치 + 상한 수. 기본 꺼짐;활성화 시 기본 상한 5(참조 defaultConcurrencyLimit).
 	settingConcurrencyOn    = "task_concurrency_enabled"
 	settingConcurrencyLimit = "task_concurrency_limit"
 	// 실험 기능: noa 모델 기반 컨텍스트 압축(norma v0.4.0). 기본 끔——켜면 플랫폼 연동의 네 종류
-	// agent(planner/worker/메인 agent/대화)의 컨텍스트 압축을 noa 가 맡아 내장 기능을 대체 compaction。
-	// 매 run마다 한 번 읽음, 전환은 이후 시작되는 것에만 영향 run。
+	// agent(planner/worker/메인 agent/대화)의 컨텍스트 압축을 noa 가 맡아 내장 기능을 대체 compaction.
+	// 매 run마다 한 번 읽음, 전환은 이후 시작되는 것에만 영향 run.
 	settingNoaCompaction = "noa_compaction"
 	// defaultWebSearchBackend is used when web search is on but no backend was picked.
 	defaultWebSearchBackend = "ddgs"
@@ -421,7 +421,7 @@ func NewManager(dir, proxyAddr string) (*Manager, error) {
 	// Asset auto-completion engine (§5): HTTP probes routed through the recording
 	// proxy (via m.ProxyAddr, which honors the traffic-capture toggle).
 	m.trafficOn = pg.GetBool(settingTrafficCapture, false)
-	// LLM 녹화 스위치(기본 꺼짐). 레코더가 호출 때마다 이 플래그를 읽음。
+	// LLM 녹화 스위치(기본 꺼짐). 레코더가 호출 때마다 이 플래그를 읽음.
 	m.llmRecOn = pg.GetBool(settingLLMRecord, false)
 	// Load persisted web-search config (default: off, ddgs).
 	m.webSearchOn = pg.GetBool(settingWebSearchOn, false)
@@ -483,7 +483,7 @@ func (m *Manager) SetTrafficEnabled(on bool) error {
 }
 
 // LLMRecordEnabled reports whether LLM request/response recording is on
-// (기본 끔；settings.llm_record). The recorder consults this per call, so the
+// (기본 끔; settings.llm_record). The recorder consults this per call, so the
 // toggle takes effect immediately without rebuilding agents.
 func (m *Manager) LLMRecordEnabled() bool {
 	m.mu.RLock()
@@ -504,7 +504,7 @@ func (m *Manager) SetLLMRecordEnabled(on bool) error {
 }
 
 // NoaCompactionEnabled reports whether the experimental noa context-compression
-// mechanism is on (기본 끔；settings.noa_compaction). Read per agent run via the
+// mechanism is on (기본 끔; settings.noa_compaction). Read per agent run via the
 // injected resolver, so a toggle takes effect on the next run without rebuild.
 func (m *Manager) NoaCompactionEnabled() bool {
 	return m.pg.GetBool(settingNoaCompaction, false)
@@ -516,7 +516,7 @@ func (m *Manager) SetNoaCompaction(on bool) error {
 	return m.pg.SetBool(settingNoaCompaction, on)
 }
 
-// LLMPoolEnabled reports whether LLM failover ("폴링") is on (기본 끔；
+// LLMPoolEnabled reports whether LLM failover ("폴링") is on (기본 끔;
 // settings.llm_pool_enabled). Read when the provider chain is built (applyLLM),
 // so a change requires a rebuild — putSettings does that.
 func (m *Manager) LLMPoolEnabled() bool {
@@ -1114,7 +1114,7 @@ func (m *Manager) ReplaceTaskLLMProfiles(id string, profileIDs []int64, activePr
 	// 종료 상태 태스크는 쿼터 차단 의도를 재개방하지 않음: 태스크에 실행 중인 worker가 더 이상 없어, 재개방은 그것들을 다음에서 끌어낼 뿐
 	// blocked ~로 이동 open——거기선 실행할 사람도 없고 '의도 재실행'의 재실행 가능 조건도 더는 충족하지 못함,
 	// 오히려 데드 상태가 됨. 종료 상태 태스크를 이어서 실행하려면 의도 재실행/목표 추가 경로를 쓰며, 그 경로가 태스크를 다시
-	// admit 실행 상태로 복귀。
+	// admit 실행 상태로 복귀.
 	if pgdb.IsTerminal(pt.Status) {
 		return 0, nil
 	}
@@ -1775,8 +1775,8 @@ func (m *Manager) List() []*Task {
 	for _, t := range m.tasks {
 		out = append(out, t)
 	}
-	// 고정 작업 우선, 그룹 내 고정 시간 내림차순; 일반 작업은 id 내림차순. m.tasks 는 map，
-	// 매 폴링마다 재정렬 필수, id는 동시각 생성 작업에 안정적이고 유일한 폴백 순서를 제공。
+	// 고정 작업 우선, 그룹 내 고정 시간 내림차순; 일반 작업은 id 내림차순. m.tasks 는 map,
+	// 매 폴링마다 재정렬 필수, id는 동시각 생성 작업에 안정적이고 유일한 폴백 순서를 제공.
 	sort.Slice(out, func(i, j int) bool {
 		iState := out[i].lifecycleSnapshot()
 		jState := out[j].lifecycleSnapshot()
@@ -1826,7 +1826,7 @@ func (t *Task) NotifyFinding(intentID int64, summary string) {
 
 // NotifyGoal records that one OR MORE goals were added in a single set_goals call —
 // by the human via the main agent — then wakes the planner, so the next round spells
-// out "사용자가 목표 N 개를 추가함：…" instead of the planner having to spot new open goals in
+// out "사용자가 목표 N 개를 추가함:…" instead of the planner having to spot new open goals in
 // the overview. One call → one trigger event (set_goals 의 한 번의 배치를 한 건으로 계산, 건건이 화면을 도배하지 않음).
 // The event survives an early-returning terminal round (drain happens after the gate),
 // so a set_goals that revives a done task still surfaces it once the task is running.
@@ -1842,7 +1842,7 @@ func (t *Task) NotifyGoal(texts []string) {
 
 // NotifyHint records that one OR MORE hints were added in a single add_hint call —
 // by the human via the main agent, or by cross-task orchestration — then wakes the
-// planner, so the next round is told "사용자가 전략 힌트 N건 추가함：…" and looks at them
+// planner, so the next round is told "사용자가 전략 힌트 N건 추가함:…" and looks at them
 // directly instead of having to spot the new hint folded into the graph overview.
 // One call → one trigger event (a batched add_hint counts as one, not one per hint).
 func (t *Task) NotifyHint(texts []string) {

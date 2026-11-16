@@ -103,7 +103,7 @@ func (s *AssetStore) upsertTaskScope(ts TaskScope) error {
 
 // AddAutoScope records the conservative task scope implied by ONE explicitly-inserted
 // asset item (source='auto'). MUST be called only from insertAssets' top-level loop —
-// never from a db-layer side effect (linkHostAssets), so파생 자산이 맹목적으로 범위를 확대하지 않음。
+// never from a db-layer side effect (linkHostAssets), so파생 자산이 맹목적으로 범위를 확대하지 않음.
 // Rule: scope granularity follows the asset's own type. taskID<=0 → no-op.
 func (s *AssetStore) AddAutoScope(taskID int64, assetType, domain, rawURL, ip string) error {
 	if taskID <= 0 {
@@ -171,7 +171,7 @@ func (s *AssetStore) AddAgentScope(taskID int64, kind, value, reason, source str
 			return ts, err
 		}
 		if comp == nil {
-			return ts, fmt.Errorf("company 존재하지 않음: %s(먼저 list_companies 로 확인하거나, 기업을 생성할 것）", value)
+			return ts, fmt.Errorf("company 존재하지 않음: %s(먼저 list_companies 로 확인하거나, 기업을 생성할 것)", value)
 		}
 		ts.CompanyID = &comp.ID
 	case "root_domain":
@@ -212,7 +212,7 @@ func (s *AssetStore) AddAgentScope(taskID int64, kind, value, reason, source str
 		}
 		ts.Value = parsed.Value
 	default:
-		return ts, fmt.Errorf("지원하지 않는 kind: %s（company/root_domain/subdomain/ip/cidr/icp/keyword）", kind)
+		return ts, fmt.Errorf("지원하지 않는 kind: %s(company/root_domain/subdomain/ip/cidr/icp/keyword)", kind)
 	}
 	if err := s.upsertTaskScope(ts); err != nil {
 		return ts, err

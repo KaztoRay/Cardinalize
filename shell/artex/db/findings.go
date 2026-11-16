@@ -157,10 +157,10 @@ type FindingFilter struct {
 	Query     string // 이름/유형/요약/증거/보고서 본문의 퍼지 검색 키워드
 	Sort      string // "severity" | "time"
 	// AssetScope 자산 트리의 노드 key(a:<id> / c:<id> / r:<domain> / __none__),
-	// 노드 하나 선택은 그 전체 서브트리 선택과 같음. 빈 값 = 자산 기준으로 필터링하지 않음。
+	// 노드 하나 선택은 그 전체 서브트리 선택과 같음. 빈 값 = 자산 기준으로 필터링하지 않음.
 	AssetScope string
 
-	// 아래 세 개는 applyAssetScope가 AssetScope에서 파싱한 것으로, 호출자가 설정할 필요 없음。
+	// 아래 세 개는 applyAssetScope가 AssetScope에서 파싱한 것으로, 호출자가 설정할 필요 없음.
 	assetIDs  []int64 // 서브트리 내 모든 자산 id
 	assetNone bool    // 「자산에 연관되지 않은」 발견이면
 	assetMiss bool    // 선택한 노드가 현재 필터에서 존재하지 않음 → 결과 항상 비어있음
@@ -187,21 +187,21 @@ func (f FindingFilter) where() (string, []any) {
 	add("severity", f.Severity)
 	add("status", f.Status)
 	add("vulnclass", f.VulnClass)
-	// task_id bigint 열이므로 정수 비교(위의 텍스트 경로 사용 불가 add);빈/부정 값 무시。
+	// task_id bigint 열이므로 정수 비교(위의 텍스트 경로 사용 불가 add);빈/부정 값 무시.
 	if f.TaskID == FindingUnassignedTask {
 		conds = append(conds, "(f.task_id IS NULL OR t.id IS NULL)")
 	} else if tid, err := strconv.ParseInt(f.TaskID, 10, 64); err == nil && tid > 0 {
 		args = append(args, tid)
 		conds = append(conds, fmt.Sprintf("f.task_id = $%d", len(args)))
 	}
-	// 자산 필터: asset_ids 는 jsonb 배열,@> ANY(...) 진행 가능 idx_findings_asset_ids。
+	// 자산 필터: asset_ids 는 jsonb 배열,@> ANY(...) 진행 가능 idx_findings_asset_ids.
 	switch {
 	case f.assetMiss:
 		conds = append(conds, "FALSE")
 	case f.assetNone:
 		// 「연결된 자산 없음」= asset_ids 비어 있거나, 그 안의 id가 하나도 assets 테이블에 없음
 		// (자산이 삭제됨). 두 종류 모두 자산 트리의 미연관 버킷에 들어감, 여기서도 똑같이 받아야 함, 그렇지 않으면 버킷의
-		// 의 카운트가 펼친 후 조회할 수 있는 건수보다 커짐。
+		// 의 카운트가 펼친 후 조회할 수 있는 건수보다 커짐.
 		conds = append(conds, `(
 			jsonb_array_length(COALESCE(f.asset_ids, '[]'::jsonb)) = 0
 			OR NOT EXISTS (
@@ -467,8 +467,8 @@ RETURNING id, created_at`, s.expID, audit.NodeID, utf8Clean(audit.Worker), utf8C
 
 // ListFindingsForExport returns findings for the 발견 page 내보내기 기능, 전체를 지님
 // report 필드, 페이지네이션 없음. ids 가 비어 있지 않으면 이 finding id 묶음으로 정확 내보내기(체크 내보내기), 무시
-// filter;ids 비어 있으면 filter 로 내보내기(현재 필터/전체 내보내기). 결과는 심각도 내림차순、
-// 다시 시간 역순, '요약 리포트 내보내기'의 그룹 순서와 일치。
+// filter;ids 비어 있으면 filter 로 내보내기(현재 필터/전체 내보내기). 결과는 심각도 내림차순,
+// 다시 시간 역순, '요약 리포트 내보내기'의 그룹 순서와 일치.
 func (d *DB) ListFindingsForExport(f FindingFilter, ids []int64) ([]*DBFinding, error) {
 	const order = `ORDER BY CASE f.severity WHEN 'critical' THEN 4 WHEN 'high' THEN 3 WHEN 'medium' THEN 2 WHEN 'low' THEN 1 ELSE 0 END DESC, f.created_at DESC`
 	cols := findingSelectCols + `, COALESCE(f.report, '')`
@@ -576,7 +576,7 @@ func (d *DB) FindingStats() (*FindingStats, error) {
 		return nil, err
 	}
 
-	// 태스크 드롭다운: 취약점이 있는 태스크, 설명(태스크 삭제 후 비움, 프런트엔드는 id로 폴백)과 건수 포함, 최근 취약점이 있는 것을 앞에 정렬。
+	// 태스크 드롭다운: 취약점이 있는 태스크, 설명(태스크 삭제 후 비움, 프런트엔드는 id로 폴백)과 건수 포함, 최근 취약점이 있는 것을 앞에 정렬.
 	trows, err := d.Query(`SELECT f.task_id, COALESCE(t.name, ''), COALESCE(t.description, ''), COUNT(*)
 		FROM findings f
 		LEFT JOIN tasks t ON f.task_id = t.id
@@ -692,8 +692,8 @@ func (d *DB) DeleteFindingsByTask(taskID int64) (int64, error) {
 // SetFindingStatus updates one finding's triage state. Returns rows affected.
 //
 // 하위 레벨 setter: 상태만 변경하고 푸시 이벤트는 등록하지 않음. 프로덕션 코드에서 상태 변경은 ~를 통할 것
-// SetFindingStatusWithNotify —— 이 함수를 직접 호출하면 '상태 변경 푸시'가 조용히 무효화됨。
-// 이를 유지하는 것은 알림에 무관심한 유스케이스(파라미터 검증, 재검증 프로세스)가 상태를 독립적으로 구동할 수 있게 하기 위함。
+// SetFindingStatusWithNotify —— 이 함수를 직접 호출하면 '상태 변경 푸시'가 조용히 무효화됨.
+// 이를 유지하는 것은 알림에 무관심한 유스케이스(파라미터 검증, 재검증 프로세스)가 상태를 독립적으로 구동할 수 있게 하기 위함.
 func (d *DB) SetFindingStatus(id int64, status string) (int64, error) {
 	res, err := d.Exec(`UPDATE findings SET status=$1 WHERE id=$2`, status, id)
 	if err != nil {

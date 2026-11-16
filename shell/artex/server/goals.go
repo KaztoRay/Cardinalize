@@ -32,9 +32,9 @@ type goalSpec struct {
 //  1. seed 루트 자산, 이벤트 드리븐에 공급 loop;
 //  2. 선택적 시드 의도, worker가 첫 라운드 planner를 기다리지 않고 바로 실행;
 //  3. 백그라운드에서 비동기로 목표 분해 수행(발송「0차 목표 분해」round + LLM 분해 단계 + 건별 goal, 페이지에서 보임),
-//     분해 완료 후 engine.Run —— 엔진은 goal 노드가 준비된 후에만 시작, planner가 goal보다 먼저 실행되는 레이스 방지。
+//     분해 완료 후 engine.Run —— 엔진은 goal 노드가 준비된 후에만 시작, planner가 goal보다 먼저 실행되는 레이스 방지.
 //
-// 비동기(goroutine)이므로 호출자는 즉시 반환, 두 경로의 동작 일치: 작업을 즉시 생성하고 백그라운드에서 목표 분해。
+// 비동기(goroutine)이므로 호출자는 즉시 반환, 두 경로의 동작 일치: 작업을 즉시 생성하고 백그라운드에서 목표 분해.
 // 표시 전용 활동 요약(작업 단위·node_id 없음·전사에만 노출·되먹임 경로 미접촉).
 // 초기 목표 분해 라운드와 동시 실행 대기열 상태 안내다. 한국어화해도 두뇌 입력
 // (BRIEF 경계 #1)을 건드리지 않는다. 포맷 인자(%d)는 원형 보존. [[G132]]
@@ -373,12 +373,12 @@ func (s *Server) reconcileConcurrency() {
 	}
 }
 
-// reviveTask 이미 멈춘 작업을 다시 실행시킴: 종료 상태(done/failed/timeout)를 되돌림 running、
+// reviveTask 이미 멈춘 작업을 다시 실행시킴: 종료 상태(done/failed/timeout)를 되돌림 running,
 // 일시정지 해제 후 엔진 루프 (재)시작 + 깨우기. 이미 running이고 일시정지되지 않은 작업: Run 안의 한 번만 남음
-// Notify,거의 부작용 없음. '메인 agent set_goals 목표 추가'와 'blocked 의도 재실행' 두 곳에 사용。
+// Notify,거의 부작용 없음. '메인 agent set_goals 목표 추가'와 'blocked 의도 재실행' 두 곳에 사용.
 //
 // 왜 명시적으로 되살려야 하는가: planner/worker 루프의 최종 상태 게이트(engine.go)가 일반 ~를 삼켜버림 notify——...만 변경
-// 그래프 + Notify 로는 이미 완료 판정된 태스크를 깨울 수 없음;재시작 후 종료 상태 작업의 goroutine 도 이미 없을 수 있으므로, 추가로 Run。
+// 그래프 + Notify 로는 이미 완료 판정된 태스크를 깨울 수 없음;재시작 후 종료 상태 작업의 goroutine 도 이미 없을 수 있으므로, 추가로 Run.
 func (s *Server) reviveTask(t *Task) {
 	if t == nil {
 		return

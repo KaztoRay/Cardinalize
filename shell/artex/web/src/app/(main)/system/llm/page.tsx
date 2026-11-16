@@ -83,10 +83,10 @@ import {
   ZERO_OVERRIDE,
 } from "./_components/retry";
 
-// 사고 스위치(thinking.type)와 사고 강도(reasoning_effort)는 서로 【독립적인】 두 필드，
-// 각각 개별 설정——일부 API는 thinking 필드가 없고 강도 파라미터만으로 사고를 활성화할 수 있어 분리 필요。
+// 사고 스위치(thinking.type)와 사고 강도(reasoning_effort)는 서로 【독립적인】 두 필드,
+// 각각 개별 설정——일부 API는 thinking 필드가 없고 강도 파라미터만으로 사고를 활성화할 수 있어 분리 필요.
 // DB에 빈 문자열 저장 = 해당 필드는 【전송 안 함】; Radix Select는 빈 value를 받지 않으므로 UI에서는 "none"
-// 센티넬은 전송 안 함을 의미, 저장/조회 시 ...와 "" 상호 변환（NONE / fromStore / toStore）。
+// 센티넬은 전송 안 함을 의미, 저장/조회 시 ...와 "" 상호 변환(NONE / fromStore / toStore).
 const NONE = "none";
 const OLLAMA_DOCKER_URL = "http://host.docker.internal:11434/v1";
 const BEDROCK_BASE_URL_EXAMPLE =
@@ -168,9 +168,9 @@ function cooldownText(secs: number) {
   return `${Math.ceil(secs / 60)}min`;
 }
 
-// 카드에 표시되는 설정의 「정상 여부」. Key 를 안 넣은 설정은 요청 자체를 못 보내므로 차단보다 먼저 알려야 함；
-// 나머지 상태는 폴링의 차단 기록에서 옴(폴링이 꺼져 있으면 새 기록이 안 생기며, 이때 「정상」= 알려진 장애 없음）。
-// 문구는 다음을 거침 i18n（llmPage.health.*），그래서 t를 전달받아 호출자가 주입하게 함。
+// 카드에 표시되는 설정의 「정상 여부」. Key 를 안 넣은 설정은 요청 자체를 못 보내므로 차단보다 먼저 알려야 함;
+// 나머지 상태는 폴링의 차단 기록에서 옴(폴링이 꺼져 있으면 새 기록이 안 생기며, 이때 「정상」= 알려진 장애 없음).
+// 문구는 다음을 거침 i18n(llmPage.health.*), 그래서 t를 전달받아 호출자가 주입하게 함.
 type Health = { label: string; cls: string; hint?: string };
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -191,7 +191,7 @@ function PoolSheet({
   const t = useTranslations("llmPage");
   const [busy, setBusy] = React.useState(false);
 
-  // 쿨다운 카운트다운은 백엔드가 계산한 남은 초 수——드로어가 열려 있고 설정이 비정상일 때만 주기적으로 당겨와 동작시킴。
+  // 쿨다운 카운트다운은 백엔드가 계산한 남은 초 수——드로어가 열려 있고 설정이 비정상일 때만 주기적으로 당겨와 동작시킴.
   React.useEffect(() => {
     if (!open || !pool?.enabled || !pool.chain.some((m) => m.state !== "ok"))
       return;
@@ -238,7 +238,7 @@ function PoolSheet({
 
   const enabled = pool?.enabled ?? false;
   const chain = pool?.chain ?? [];
-  // 폴링에 참여하는 멤버(「폴링 미참여」로 표시된 것 제외), 순서는 곧 백엔드의 실제 시도 순서。
+  // 폴링에 참여하는 멤버(「폴링 미참여」로 표시된 것 제외), 순서는 곧 백엔드의 실제 시도 순서.
   const inChain = chain.filter((m) => m.active || !m.excluded);
   const tripped = chain.filter((m) => m.state === "tripped");
 
@@ -502,7 +502,7 @@ function OrcaRouterModelPicker({
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// 모델 설정 드로어(생성 / 편집이 동일한 폼 공유）
+// 모델 설정 드로어(생성 / 편집이 동일한 폼 공유)
 // ─────────────────────────────────────────────────────────────────────────────
 
 function ProfileSheet({
@@ -567,7 +567,7 @@ function ProfileSheet({
     null,
   );
 
-  // 사고 토글 / 상한 필드명 / 사고 강도 세 그룹 옵션의 레이블은 i18n을 거치므로 컴포넌트 내에서 현재 언어로 구성。
+  // 사고 토글 / 상한 필드명 / 사고 강도 세 그룹 옵션의 레이블은 i18n을 거치므로 컴포넌트 내에서 현재 언어로 구성.
   const THINKING_TYPES: { value: string; label: string }[] = [
     { value: NONE, label: t("profile.thinkingType.opt.none") },
     { value: "disabled", label: t("profile.thinkingType.opt.disabled") },
@@ -587,7 +587,7 @@ function ProfileSheet({
   ];
 
   // 열 때마다 전달된 profile로 폼을 채움(신규면 기본값으로 리셋). 드로어를 닫았다 다시 열면
-  // 깨끗한 시작이 되어 이전 설정의 잔상이 남지 않음。
+  // 깨끗한 시작이 되어 이전 설정의 잔상이 남지 않음.
   React.useEffect(() => {
     if (!open) return;
     setName(profile?.name ?? "");
@@ -853,8 +853,8 @@ function ProfileSheet({
     }
     setTesting(true);
     try {
-      // 설정이 실제로 실행할 사고(thinking) 파라미터로 테스트, 이렇게 하면 해당 필드를 지원하지 않는 모델은 여기서 실패함，
-      // 태스크 실행 시점에 터지지 않도록. profile id 전달: Key 입력창이 비면 저장된 것 사용 Key。
+      // 설정이 실제로 실행할 사고(thinking) 파라미터로 테스트, 이렇게 하면 해당 필드를 지원하지 않는 모델은 여기서 실패함,
+      // 태스크 실행 시점에 터지지 않도록. profile id 전달: Key 입력창이 비면 저장된 것 사용 Key.
       const r = await api.testLLM(
         format,
         model,
@@ -872,7 +872,7 @@ function ProfileSheet({
         marketplace ? promptStyle : "",
         remote ? remoteOptions : undefined,
       );
-      // 응답 내용도 함께 표시: 모델이 실제로 응답한 것이 보여야 대화에서 실행된 것과 같다고 볼 수 있음。
+      // 응답 내용도 함께 표시: 모델이 실제로 응답한 것이 보여야 대화에서 실행된 것과 같다고 볼 수 있음.
       if (r.ok)
         toast.success(
           t("profile.toast.testOk", {
@@ -959,8 +959,8 @@ function ProfileSheet({
         pool_exclude: poolExclude,
         streaming: singleResponse ? false : streaming,
         max_tokens: Math.max(0, Number(maxTokens) || 0),
-        // 필드명 스위치는 openai(Chat Completions) 에만 유효, 다른 포맷은 모두 기본값으로 폴백；
-        // 백엔드도 동일한 정규화를 한 번 더 수행함, 여기서는 UI가 자기모순적인 값을 보내지 않게만 함。
+        // 필드명 스위치는 openai(Chat Completions) 에만 유효, 다른 포맷은 모두 기본값으로 폴백;
+        // 백엔드도 동일한 정규화를 한 번 더 수행함, 여기서는 UI가 자기모순적인 값을 보내지 않게만 함.
         max_tokens_field: format === "openai" ? toStore(maxTokensField) : "",
         ...(marketplace
           ? { invoke_schema: invokeSchema, prompt_style: promptStyle }
@@ -1102,8 +1102,8 @@ function ProfileSheet({
                     setModel(nextModel);
                   }}
                 />
-                {/* modal: 이 Popover의 내용이 portal로 이동됨 <body>，Sheet의 스크롤 락 바깥에，
-                  modal을 추가하지 않으면 목록은 렌더링되지만 스크롤되지 않음. modal이 최상위 스크롤 락을 자체적으로 보유하게 함。 */}
+                {/* modal: 이 Popover의 내용이 portal로 이동됨 <body>, Sheet의 스크롤 락 바깥에,
+                  modal을 추가하지 않으면 목록은 렌더링되지만 스크롤되지 않음. modal이 최상위 스크롤 락을 자체적으로 보유하게 함. */}
                 {format !== "bedrock" && !converse && !marketplace && (
                   <Popover open={modelsOpen} onOpenChange={setModelsOpen} modal>
                     <PopoverTrigger asChild>
@@ -1790,7 +1790,7 @@ export default function LLMPage() {
   const [pool, setPool] = React.useState<LLMPoolStatus | null>(null);
   const [poolOpen, setPoolOpen] = React.useState(false);
   // 드로어의 열림 상태와 콘텐츠를 분리 저장: 닫을 때 editing은 유지, 그렇지 않으면 닫힘 애니메이션 중 제목이 ...부터
-  // 「편집 X」가 「신규 생성」으로 번쩍임」。editing = null 신규 생성을 의미。
+  // 「편집 X」가 「신규 생성」으로 번쩍임」. editing = null 신규 생성을 의미.
   const [editOpen, setEditOpen] = React.useState(false);
   const [editing, setEditing] = React.useState<LLMProfile | null>(null);
   const openEditor = React.useCallback((p: LLMProfile | null) => {
@@ -1798,7 +1798,7 @@ export default function LLMPage() {
     setEditOpen(true);
   }, []);
 
-  // 카드에 표시되는 설정의 「정상 여부」. Key 를 안 넣은 설정은 요청 자체를 못 보내므로 차단보다 먼저 알려야 함。
+  // 카드에 표시되는 설정의 「정상 여부」. Key 를 안 넣은 설정은 요청 자체를 못 보내므로 차단보다 먼저 알려야 함.
   const healthOf = React.useCallback(
     (p: LLMProfile, m?: LLMPoolMember): Health => {
       if (
@@ -1863,7 +1863,7 @@ export default function LLMPage() {
     void load();
   }, [load]);
 
-  // 카드의 헬스 배지는 profile id 로 폴링 상태를 가져옴。
+  // 카드의 헬스 배지는 profile id 로 폴링 상태를 가져옴.
   const health = React.useMemo(() => {
     const m = new Map<string, LLMPoolMember>();
     for (const c of pool?.chain ?? []) m.set(c.profile_id, c);
@@ -1937,7 +1937,7 @@ export default function LLMPage() {
             {profiles.map((p) => {
               const h = healthOf(p, health.get(p.id));
               return (
-                // biome-ignore lint/a11y/useSemanticElements: 카드에 자체 액션 버튼 포함, 네이티브 사용 <button> 버튼 중첩을 유발(불법 HTML）
+                // biome-ignore lint/a11y/useSemanticElements: 카드에 자체 액션 버튼 포함, 네이티브 사용 <button> 버튼 중첩을 유발(불법 HTML)
                 <Card
                   key={p.id}
                   role="button"

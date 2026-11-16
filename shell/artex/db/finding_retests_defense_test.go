@@ -56,7 +56,7 @@ func TestPurpleRetestAtomicDefenseAssociation(t *testing.T) {
 	if !strings.Contains(detail, "X-ARTEX-Verification-ID: "+execution.CorrelationID) || !strings.Contains(r.InitialMessage(), execution.CorrelationID) {
 		t.Fatal("dispatch/persisted prompt lacks server-owned correlation")
 	}
-	if !strings.Contains(detail, "원래 취약점의 촉발 조건을 실제로 재현하는") || !strings.Contains(detail, "로그인、세션 준비、양성 대조 요청에는 이 연관 ID 를 붙여서는 안 되며") {
+	if !strings.Contains(detail, "원래 취약점의 촉발 조건을 실제로 재현하는") || !strings.Contains(detail, "로그인, 세션 준비, 양성 대조 요청에는 이 연관 ID 를 붙여서는 안 되며") {
 		t.Fatal("correlation scope includes login or benign control requests")
 	}
 	if _, _, _, _, err := d.CreateFindingRetestWithDefense(t.Context(), fid, "duplicate", in); !errors.Is(err, ErrDefenseConflict) {

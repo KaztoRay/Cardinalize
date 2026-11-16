@@ -103,7 +103,7 @@ func TestItemTitlePlaceholderLocalized(t *testing.T) {
 }
 
 // TestAssetLineLocalized 는 자산 나열 문구의 구분자·총수 표기가 한국어/ASCII 인지 검사한다.
-// 중국어 구두점(、)이나 한자가 되돌아오면 알림 본문에 혼재가 생긴다.
+// 중국어 구두점(,)이나 한자가 되돌아오면 알림 본문에 혼재가 생긴다.
 func TestAssetLineLocalized(t *testing.T) {
 	// 상한 이하: 전부 나열, ASCII 쉼표 구분자.
 	if got := assetLine([]string{"a.example.com", "b.example.com"}, 3); got != "a.example.com, b.example.com" {

@@ -6,7 +6,7 @@ import (
 )
 
 // TaskInterceptRuleInput is one task-level rule supplied at task creation.
-// Action: 'block'=차단 'allow'=허용(화이트리스트); 비면 간주 'block'。
+// Action: 'block'=차단 'allow'=허용(화이트리스트); 비면 간주 'block'.
 type TaskInterceptRuleInput struct {
 	Enabled bool   `json:"enabled"`
 	Action  string `json:"action"`

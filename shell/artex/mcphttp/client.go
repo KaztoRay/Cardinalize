@@ -316,8 +316,8 @@ func (c *Client) wrap(rt remoteTool) actool.CoreTool {
 				text += blk.Text
 			}
 			// 내장/커스텀 도구와 일치: 초과 길이 출력은 다음으로 Capture——세션 MaxOutputChars 기준(기본값)
-			// 30000）잘림, ToolOutputDir이 설정된 경우 전체를 디스크에 넘쳐 쓰고 head + 포인터만 남겨 큰 ~를 방지
-			// MCP 결과 전체가 컨텍스트를 넘치게 채움。
+			// 30000)잘림, ToolOutputDir이 설정된 경우 전체를 디스크에 넘쳐 쓰고 head + 포인터만 남겨 큰 ~를 방지
+			// MCP 결과 전체가 컨텍스트를 넘치게 채움.
 			return actool.Result{Content: []llm.ContentBlock{llm.TextBlock(actool.Capture(tc, text))}, IsError: res.IsError}, nil
 		},
 	})

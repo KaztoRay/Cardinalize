@@ -10,8 +10,8 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import type { AssetInterceptKind, AssetInterceptRuleInput } from "@/lib/types";
 
-// NativeSelect 사용(네이티브) <select>）shadcn Select가 아님: 이 에디터는 Sheet 드로어 내에서 사용됨，
-// shadcn Select 의 드롭다운이 body로 portal되어, 외부 클릭이 드로어의 '외부 클릭 시 닫기'를 잘못 트리거함; 네이티브 드롭다운은 이 문제 없음。
+// NativeSelect 사용(네이티브) <select>)shadcn Select가 아님: 이 에디터는 Sheet 드로어 내에서 사용됨,
+// shadcn Select 의 드롭다운이 body로 portal되어, 외부 클릭이 드로어의 '외부 클릭 시 닫기'를 잘못 트리거함; 네이티브 드롭다운은 이 문제 없음.
 // label 은 렌더 시점에 t(`kind.${value}`) 로 해석(ASSET_INTERCEPT_KIND_OPTIONS 외부 소비처 없음).
 export const ASSET_INTERCEPT_KIND_OPTIONS: {
   value: AssetInterceptKind;
@@ -27,7 +27,7 @@ export const ASSET_INTERCEPT_KIND_OPTIONS: {
 ];
 
 // AssetInterceptRulesEditor 「차단/허용 규칙」의 제어된 여러 줄 편집 영역(차단 block/허용allow +
-// 유형 + 매칭 내용 + 비고), 자체 영속화 없음——제출 시점은 부모 컴포넌트가 결정。
+// 유형 + 매칭 내용 + 비고), 자체 영속화 없음——제출 시점은 부모 컴포넌트가 결정.
 export function AssetInterceptRulesEditor({
   value,
   onChange,

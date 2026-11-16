@@ -32,14 +32,14 @@ import { ConfigField, FilterSummary } from "./_components/channel-form";
 import { DeliveryList } from "./_components/delivery-list";
 import { formatBacklog, StatTile } from "./_components/stat-tile";
 
-// 본 페이지는 오케스트레이션만 담당: 데이터 로드, 폼 상태 유지, 인터페이스 호출。
+// 본 페이지는 오케스트레이션만 담당: 데이터 로드, 폼 상태 유지, 인터페이스 호출.
 // 필드 정의와 파싱은 _components/channel-fields.ts, 컨트롤과 필터 요약은
-// _components/channel-form.tsx，전달 기록은 _components/delivery-list.tsx——
-// 분리한 이유는 각각 독립적으로 읽을 수 있기 때문이며, 한 파일에 몰면 이 페이지가 1100 행에 가까워짐。
+// _components/channel-form.tsx, 전달 기록은 _components/delivery-list.tsx——
+// 분리한 이유는 각각 독립적으로 읽을 수 있기 때문이며, 한 파일에 몰면 이 페이지가 1100 행에 가까워짐.
 export default function NotifyPage() {
   const t = useTranslations("notifyPage");
-  // 채널 유형 표시명: 알려진 6종은 i18n（notifyPage.kind.<kind>），
-  // 백엔드가 알 수 없는 타입을 반환하면 해당 key를 그대로 표시(기존 것 유지 `?? ch.kind` 의미）。
+  // 채널 유형 표시명: 알려진 6종은 i18n(notifyPage.kind.<kind>),
+  // 백엔드가 알 수 없는 타입을 반환하면 해당 key를 그대로 표시(기존 것 유지 `?? ch.kind` 의미).
   const kindLabel = (k: string) => (k in CHANNEL_FIELDS ? t(`kind.${k}`) : k);
   const [meta, setMeta] = React.useState<NotificationMeta | null>(null);
   const [channels, setChannels] = React.useState<NotificationChannel[]>([]);
@@ -64,8 +64,8 @@ export default function NotifyPage() {
         setDigestMin(m.digest_interval_min);
       })
       .catch((e) => toast.error(t("toast.loadConfigFailed", { msg: (e as Error).message })));
-    // 채널 목록 로드 실패는 표출해야 함: 조용한 실패는 '채널이 하나도 없음'으로 표시됨」，
-    // 사용자가 설정이 사라졌다고 오해하게 되어, 바로 오류를 내는 것보다 더 당황스러움。
+    // 채널 목록 로드 실패는 표출해야 함: 조용한 실패는 '채널이 하나도 없음'으로 표시됨」,
+    // 사용자가 설정이 사라졌다고 오해하게 되어, 바로 오류를 내는 것보다 더 당황스러움.
     api
       .notifyChannels()
       .then(setChannels)
@@ -90,7 +90,7 @@ export default function NotifyPage() {
 
   function openEdit(ch: NotificationChannel) {
     setEditing(ch);
-    // filter 백엔드에서는 Go 구조체로, 항상 객체로 직렬화됨(null이 아님), 따라서 폴백 불필요。
+    // filter 백엔드에서는 Go 구조체로, 항상 객체로 직렬화됨(null이 아님), 따라서 폴백 불필요.
     const f = ch.filter;
     setForm({
       name: ch.name,
@@ -98,8 +98,8 @@ export default function NotifyPage() {
       mode: ch.mode,
       enabled: ch.enabled,
       ratePerMin: String(ch.rate_per_min),
-      // 백엔드가 되돌려준 config 의 자격 증명은 마스킹된 값; 그대로 폼에 넣고, 제출 시 그대로 되돌려 보냄，
-      // 백엔드는 이에 따라 DB 의 원래 값을 유지함。
+      // 백엔드가 되돌려준 config 의 자격 증명은 마스킹된 값; 그대로 폼에 넣고, 제출 시 그대로 되돌려 보냄,
+      // 백엔드는 이에 따라 DB 의 원래 값을 유지함.
       config: { ...ch.config },
       minSeverity: f.min_severity ?? "",
       includeText: (f.vulnclass_include ?? []).join("\n"),
@@ -111,17 +111,17 @@ export default function NotifyPage() {
     setOpen(true);
   }
 
-  // buildConfig 폼 상태를 채널로 변환 config。
+  // buildConfig 폼 상태를 채널로 변환 config.
   //
-  // 유일한 규칙, 두 종류의 값：
-  //   - 마스킹 값（"__masked__..."）그대로 반환 → 백엔드는 '이 필드는 변경 안 됨, DB 원값 유지'로 해석」
+  // 유일한 규칙, 두 종류의 값:
+  //   - 마스킹 값("__masked__...")그대로 반환 → 백엔드는 '이 필드는 변경 안 됨, DB 원값 유지'로 해석」
   //   - 그 외는 모두 사용자 입력대로 제출, 빈 문자열은 「해당 필드 비우기」」
   //
   // 자격증명 필드를 특별 취급하지 않는(예: '자격증명 비워두면 건너뜀') 이유는 그러면 사용자가**지울 수 없음**
-  // 잘못 설정된 키 하나——UI 상에 「삭제하겠다」를 표현할 수 있는 동작이 없음. 현재 규칙에서는，
-  // 입력창을 비우는 것은 해당 필드를 비우는 것과 같음, 의미가 명확하고 사용자가 제어 가능。
+  // 잘못 설정된 키 하나——UI 상에 「삭제하겠다」를 표현할 수 있는 동작이 없음. 현재 규칙에서는,
+  // 입력창을 비우는 것은 해당 필드를 비우는 것과 같음, 의미가 명확하고 사용자가 제어 가능.
   // 마스킹 값은 입력창에 나타나지 않으므로(ConfigField 참조), '입력창에 글자가 있음'은 항상 같음
-  // 「사용자가 직접 입력한」。
+  // 「사용자가 직접 입력한」.
   function buildConfig(): Record<string, unknown> {
     const defs = CHANNEL_FIELDS[form.kind] ?? [];
     const out: Record<string, unknown> = {};
@@ -207,7 +207,7 @@ export default function NotifyPage() {
       const r = await api.notifyTestChannel(editing.id);
       toast.success(t("toast.testSent", { ms: r.latency_ms }));
     } catch (e) {
-      // 백엔드가 채널이 반환한 원본 오류를 그대로 전달하며, 이것이 설정 문제 해결의 유일한 단서이므로 원본 그대로 표시。
+      // 백엔드가 채널이 반환한 원본 오류를 그대로 전달하며, 이것이 설정 문제 해결의 유일한 단서이므로 원본 그대로 표시.
       toast.error(t("toast.testFailed", { msg: (e as Error).message }), { duration: 12000 });
     } finally {
       setTesting(false);
@@ -276,7 +276,7 @@ export default function NotifyPage() {
         </div>
         {meta && (
           // label 대신 div 사용: Switch에 aria-label이 내장되어 있어 바깥에 한 겹 더 씌우면 label
-          // 네이티브 컨트롤과 연결되지도 않고, 텍스트 클릭이 토글 가능한 것처럼 보이게 함。
+          // 네이티브 컨트롤과 연결되지도 않고, 텍스트 클릭이 토글 가능한 것처럼 보이게 함.
           <div className="flex shrink-0 items-center gap-2 text-sm">
             <span className="text-muted-foreground">{t("globalSwitch")}</span>
             <Switch
@@ -306,7 +306,7 @@ export default function NotifyPage() {
           <StatTile
             label={t("stats.backlog")}
             value={formatBacklog(meta.stats.backlog_age_ms, t)}
-            // 적체 연령이 적체 건수보다 훨씬 유용함: 적체 3 건은 3 초부터 3 시간까지일 수 있음。
+            // 적체 연령이 적체 건수보다 훨씬 유용함: 적체 3 건은 3 초부터 3 시간까지일 수 있음.
             hint={meta.stats.backlog_age_ms > 5 * 60_000 ? t("stats.backlogStuck") : undefined}
             tone={meta.stats.backlog_age_ms > 5 * 60_000 ? "red" : undefined}
           />
@@ -376,10 +376,10 @@ export default function NotifyPage() {
                   <div className="flex items-center gap-2">
                     <BellIcon className="text-muted-foreground size-4 shrink-0" />
                     <CardTitle className="truncate text-base">{ch.name}</CardTitle>
-                    {/* 카드 전체가 클릭 가능(편집 진입)하므로 이 두 컨트롤은 각자 버블링을 막아야 함，
+                    {/* 카드 전체가 클릭 가능(편집 진입)하므로 이 두 컨트롤은 각자 버블링을 막아야 함,
                         아니면 토글/삭제가 덩달아 편집을 트리거함. stopPropagation을 컨트롤 자체에 부착
                         자체에 적용하며 div로 한 겹 감싸지 않음: div로 감싸면 '상호작용 가능해 보이지만 없는' 것을 만듦
-                        '역할'의 정적 요소는 a11y 경고를 유발하고 의미상으로도 맞지 않음。 */}
+                        '역할'의 정적 요소는 a11y 경고를 유발하고 의미상으로도 맞지 않음. */}
                     <div className="ml-auto flex items-center gap-2">
                       <Switch
                         checked={ch.enabled}
@@ -393,8 +393,8 @@ export default function NotifyPage() {
                         aria-label={t("aria.delete")}
                         onClick={(e) => {
                           e.stopPropagation();
-                          // void Promise를 명시적으로 폐기: removeChannel이 자체적으로 catch 하고 toast，
-                          // 여기서 await 불필요(onClick은 ... 아님 async）。
+                          // void Promise를 명시적으로 폐기: removeChannel이 자체적으로 catch 하고 toast,
+                          // 여기서 await 불필요(onClick은 ... 아님 async).
                           void removeChannel(ch);
                         }}
                       >
@@ -438,7 +438,7 @@ export default function NotifyPage() {
                 <Select
                   value={form.kind}
                   onValueChange={(v) => {
-                    // 타입 변경은 자격 증명 필드 세트 교체와 같아, 기존 설정을 병합할 수 없음。
+                    // 타입 변경은 자격 증명 필드 세트 교체와 같아, 기존 설정을 병합할 수 없음.
                     setF({ kind: v, config: {} });
                   }}
                   disabled={!!editing}

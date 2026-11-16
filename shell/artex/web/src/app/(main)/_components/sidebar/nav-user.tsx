@@ -35,7 +35,7 @@ export function NavUser({
 
   function handleLogout() {
     auth.clearToken();
-    // 하드 리다이렉트: 브라우저가 지워진 cookie 로 완전히 새 요청을 보내게 함，
+    // 하드 리다이렉트: 브라우저가 지워진 cookie 로 완전히 새 요청을 보내게 함,
     // middleware 그래야 빈 token을 올바르게 읽고 통과시킬 수 있음 /login
     window.location.href = "/login";
   }

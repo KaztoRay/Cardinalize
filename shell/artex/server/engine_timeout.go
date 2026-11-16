@@ -12,7 +12,7 @@ import (
 	"github.com/Autumn-27/artex/db"
 )
 
-// 작업 수준 타임아웃 코디네이터(docs/작업 수준 타임아웃 및 마무리 설계 참조.md §4/§8.5)。
+// 작업 수준 타임아웃 코디네이터(docs/작업 수준 타임아웃 및 마무리 설계 참조.md §4/§8.5).
 // 절대 월 클록: timeout이 있는 태스크마다 타이머 goroutine 하나, 시점 도달 시 순차 마무리 시퀀스 구동:
 //   ① settling → ② worker 새 의도 수령 중단 / ③ planner 일반 ...을 폐기 notify
 //   ④ 실행 중인 worker drain 대기(의 제약을 받음 grace) → ⑤ 종료 라운드 planner 판정 → ⑥ 종료 상태 확정(가드 포함)
@@ -188,7 +188,7 @@ func (e *Engine) settleTask(ctx context.Context, t *Task) {
 	log.Printf("[deadline] task %s 타임아웃 상한 도달, 마무리 시퀀스 진입", t.ID)
 
 	// ④ 실행 중인 worker/planner drain 대기(실행 중인 run은 조여진 MaxDuration으로 스스로 마무리에 진입);
-	// grace를 초과해도 여전히 비워지지 않음 → 해당 작업의 exec ctx를 하드 cancel(settling-aware 분기가 올바르게 분류)。
+	// grace를 초과해도 여전히 비워지지 않음 → 해당 작업의 exec ctx를 하드 cancel(settling-aware 분기가 올바르게 분류).
 	hardStop := time.Now().Add(settleDrainGrace)
 	for e.inflightCount(t.ID) > 0 {
 		if time.Now().After(hardStop) {
@@ -202,7 +202,7 @@ func (e *Engine) settleTask(ctx context.Context, t *Task) {
 		}
 	}
 
-	// ⑤ 종국 1라운드 planner(작업 타임아웃 문구, 최종 목표 판정, 새 의도 생성 안 함)。
+	// ⑤ 종국 1라운드 planner(작업 타임아웃 문구, 최종 목표 판정, 새 의도 생성 안 함).
 	met := e.runFinalPlannerRound(ctx, t)
 	if !e.beginTaskOperation(t.ID) {
 		return
@@ -210,7 +210,7 @@ func (e *Engine) settleTask(ctx context.Context, t *Task) {
 	defer e.decInflight(t.ID)
 
 	// ⑥ 종료 상태 확정(가드 포함):met → done(completed);아니면 timeout. 일반 경로가 먼저 기록했다면 done,
-	// 가드(SetTaskStatusGuarded)가 덮어쓰기를 거부하여 completed 의미를 유지。
+	// 가드(SetTaskStatusGuarded)가 덮어쓰기를 거부하여 completed 의미를 유지.
 	status := "timeout"
 	if met {
 		status = "done"
@@ -250,7 +250,7 @@ func (e *Engine) runFinalPlannerRound(ctx context.Context, t *Task) (met bool) {
 		}
 		planner, _ = e.snapshotFor(t)
 	}
-	// 독립 ctx(execCancel 에 걸지 않음, pause/하드 cancel 이 이 마지막 라운드를 끊는 것을 방지), Final 로 태스크 타임아웃 문구 주입。
+	// 독립 ctx(execCancel 에 걸지 않음, pause/하드 cancel 이 이 마지막 라운드를 끊는 것을 방지), Final 로 태스크 타임아웃 문구 주입.
 	fctx := e.clockCtx(ctx, t, true)
 	if !e.beginTaskOperation(t.ID) {
 		return false

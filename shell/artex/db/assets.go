@@ -317,7 +317,7 @@ func ValidateAssetIP(value string) error {
 		return nil
 	}
 	return fmt.Errorf(
-		"%w: ip 는 IPv4/IPv6 주소여야 하는데 %q 를 받음. 호스트명이라면 type=subdomain 으로 바꾸고 domain 필드를 채우세요；"+
+		"%w: ip 는 IPv4/IPv6 주소여야 하는데 %q 를 받음. 호스트명이라면 type=subdomain 으로 바꾸고 domain 필드를 채우세요;"+
 			"정말로 주소를 등록하려면 먼저 A/AAAA 레코드를 해석한 뒤, 해석된 주소를 ip 에 채우세요",
 		ErrAssetIPInvalid, value)
 }

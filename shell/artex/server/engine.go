@@ -65,10 +65,10 @@ func preview(s string, n int) string {
 	return string(r)
 }
 
-// model_error（provider/API 장애: LLM 레이어의 일시적 재시도 소진, 또는 스트림 시작 후 중간에 끊김）
+// model_error(provider/API 장애: LLM 레이어의 일시적 재시도 소진, 또는 스트림 시작 후 중간에 끊김)
 // 마무리되는 work는 '시도했으나 완료 못 함'도 진짜 실패도 아닌 외부 흔들림임. 기본적으로 영구 ...로 간주
 // blocked 의도 하나를 그냥 잃게 되므로, 여기서 해당 종료 상태에 대해 몇 번 더 재실행하고, 매번 사이에 백오프를 두어
-// provider 복구 시간; 재시도 중 일시정지/종료/취소되면 즉시 해당 분기 처리에 양보。
+// provider 복구 시간; 재시도 중 일시정지/종료/취소되면 즉시 해당 분기 처리에 양보.
 const (
 	modelErrorRetries      = 2               // model_error 마무리 후 추가 재시도 횟수
 	modelErrorRetryBackoff = 3 * time.Second // 매 재시도 전의 백오프
@@ -523,7 +523,7 @@ func (e *Engine) SteerWork(intentID int64, msg string) error {
 	running := e.work[intentID] != nil
 	e.workMu.Unlock()
 	if !running {
-		return fmt.Errorf("의도 %d 에 현재 실행 중인 work 가 없음(이미 종료되었거나 미할당일 수 있음）", intentID)
+		return fmt.Errorf("의도 %d 에 현재 실행 중인 work 가 없음(이미 종료되었거나 미할당일 수 있음)", intentID)
 	}
 	e.steerMu.Lock()
 	e.steerBox[intentID] = append(e.steerBox[intentID], msg)
@@ -552,38 +552,38 @@ func (e *Engine) drainSteer(intentID int64) (string, bool) {
 // before each tool call it drains a queued course-correction (if any) and blocks the
 // call, handing the message back to the model — which re-plans its next step instead
 // of running the tool. No queued message → the guard behaves exactly as before.
-// 그것은 동시에 '공회전 라운드'의 재개도 담당, 참조 Stop。
+// 그것은 동시에 '공회전 라운드'의 재개도 담당, 참조 Stop.
 type steerHooks struct {
 	inner harness.HookRunner
 	drain func() (string, bool)
 	// nudges 이 의도에 이미 주입된 공회전 연속 실행 횟수, 상한 limit. 포인터: harness가 보유한 것은
-	// steerHooks 의 값 복사, 카운트는 동일한 하나를 공유해야 함。
+	// steerHooks 의 값 복사, 카운트는 동일한 하나를 공유해야 함.
 	nudges *atomic.Int64
 	// limit 공회전 재개 횟수 상한이며, Engine.emptyTurnNudgeLimit()가 「빈 응답 재시도」에서 가져옴
-	// 횟수'로부터 파싱됨。<=0 = 개입 안 함(사용자가 이 계층을 명시적으로 껐음)。
+	// 횟수'로부터 파싱됨.<=0 = 개입 안 함(사용자가 이 계층을 명시적으로 껐음).
 	limit int
-	// label 형식 예 "worker-1 · #42"，로그 전용。
+	// label 형식 예 "worker-1 · #42", 로그 전용.
 	label string
 }
 
 // 공회전 라운드(사고만 있고 본문도 도구 호출도 없음) 연속 실행 횟수의 기본값, SDK 빈 응답 재시도의
 // 내장 기본값(norma/llm/openai.go의 emptyResponseRetries)과 일치 유지——두 계층이 동일한 것을 공유
-// 노브, 미설정 시 동작도 정렬되어야 함. 파싱은 다음 참조 Engine.emptyTurnNudgeLimit。
+// 노브, 미설정 시 동작도 정렬되어야 함. 파싱은 다음 참조 Engine.emptyTurnNudgeLimit.
 //
 // 이 수는 「한 의도의 총량」이지 「연속 몇 회」가 아님에 유의: harness 자체의 stopHookActive
 // 연속 공회전은 한 번만 푸시하도록 이미 고정해 둠——그 라운드를 푸시한 후에도 공회전이면, Stop 훅이 더 이상 호출되지 않아 run 이 바로
 // 마무리;실제로 도구 라운드가 한 번 발생해야만 할당량이 갱신됨(norma/harness/query.go:534). 그래서 이
-// 게이트가 막는 것은 「도구 → 공회전 → 푸시 → 도구 → 공회전' 같은 병적 루프, 그것이 의도 예산을 소진하지 않게 함。
+// 게이트가 막는 것은 「도구 → 공회전 → 푸시 → 도구 → 공회전' 같은 병적 루프, 그것이 의도 예산을 소진하지 않게 함.
 const defaultEmptyTurnNudges = 2
 
-// emptyTurnNudge 공회전 라운드에 주입되는 재개 지시。
+// emptyTurnNudge 공회전 라운드에 주입되는 재개 지시.
 //
 // 이런 턴은 harness 입장에서 한 번의 자연스러운 종료임(stop_reason=end_turn 그리고 tool_use 없음), 5 계층
 // LLM 재시도 계층이 전혀 적용 안 됨——오류가 아니라 모델이 「생각은 끝냈으나 움직이지 않음」임. SDK 의 빈 응답 재시도도
 // 도달 못 함: '이벤트를 yield한 적 있는지'로 빈 것을 판정하는데, 사고 증분 자체가 곧 이벤트(norma/llm/openai.go
-// 의 SEThinkingDelta), 그래서 thinking-only는 빈 것으로 치지 않음. 더구나 그 계층은 전체를 그대로 재전송 prompt，
+// 의 SEThinkingDelta), 그래서 thinking-only는 빈 것으로 치지 않음. 더구나 그 계층은 전체를 그대로 재전송 prompt,
 // 컨텍스트 형태로 결정되는 이런 공회전에는 재전송해도 모델이 한 번 더 생각할 뿐. 여기서는 지시 하나를 추가하는 것으로 교체하여 다음을 유도
-// 이미 산출한 사고를 가지고 계속 진행, 입력이 바뀌어야 다른 행동을 할 이유가 생김。
+// 이미 산출한 사고를 가지고 계속 진행, 입력이 바뀌어야 다른 행동을 할 이유가 생김.
 const emptyTurnNudge = "【공회전 알림】직전 라운드에서 당신은 사고 과정만 출력했을 뿐, 본문 답변도 내놓지 않았고 어떤 도구도 호출하지 않았습니다. " +
 	"이번 라운드는 산출물이 없는 것과 같습니다. 방금 구상한 다음 단계를 곧바로 실행하세요: 도구를 호출하거나 결론 텍스트를 제시하세요. 사고를 반복하지 마세요."
 
@@ -619,8 +619,8 @@ func (h steerHooks) PostToolUse(ctx context.Context, name string, input, result 
 
 // Stop guard의 기존 의미 위에 '공회전 라운드' 재개 레이어 추가: 모델이 사고만 출력하고 본문도 안 줌
 // 도구도 호출하지 않으면 harness는 이를 자연 종료로 간주하고 빈 summary로 마무리(query.go의
-// ReasonCompleted + asst.Text())，원래 아직 완료되지 않은 의도 하나가 이렇게 중간에 끊김. 이때 주입
-// 재개 지시 하나, 모델이 기존 사고를 가지고 이어서 진행하게 함。
+// ReasonCompleted + asst.Text()), 원래 아직 완료되지 않은 의도 하나가 이렇게 중간에 끊김. 이때 주입
+// 재개 지시 하나, 모델이 기존 사고를 가지고 이어서 진행하게 함.
 func (h steerHooks) Stop(ctx context.Context, messages []llm.Message) (bool, []string, string) {
 	var (
 		prevent  bool
@@ -630,8 +630,8 @@ func (h steerHooks) Stop(ctx context.Context, messages []llm.Message) (bool, []s
 	if h.inner != nil {
 		prevent, blocking, msg = h.inner.Stop(ctx, messages)
 	}
-	// inner 이미 강제 중지를 결정했거나, 자체 연속 실행 메시지를 주입하려는 중 → 그것을 존중하여 더 이상 중첩하지 않음。
-	// limit<=0 = 사용자가 「빈 응답 재시도 횟수」를 -1 로 설정, 즉 이 계층을 명시적으로 끔。
+	// inner 이미 강제 중지를 결정했거나, 자체 연속 실행 메시지를 주입하려는 중 → 그것을 존중하여 더 이상 중첩하지 않음.
+	// limit<=0 = 사용자가 「빈 응답 재시도 횟수」를 -1 로 설정, 즉 이 계층을 명시적으로 끔.
 	if prevent || len(blocking) > 0 || h.nudges == nil || h.limit <= 0 || !isThinkingOnlyTurn(messages) {
 		return prevent, blocking, msg
 	}
@@ -654,7 +654,7 @@ func (e *Engine) KillWork(intentID int64) error {
 		// KillWork 는 planner 의 kill_work 도구(agent/tools.go)로 배선되어, 이 오류가
 		// actool.Errorf(err.Error()) 로 에이전트에게 되돌아가는 두뇌 입력이다. SteerWork 와
 		// 같은 이유로 원문을 보존한다.
-		return fmt.Errorf("의도 %d 에 현재 실행 중인 work 가 없음(이미 종료되었거나 미할당일 수 있음）", intentID)
+		return fmt.Errorf("의도 %d 에 현재 실행 중인 work 가 없음(이미 종료되었거나 미할당일 수 있음)", intentID)
 	}
 	run.cancel(agent.AbortKilledByPlanner)
 	return nil
@@ -806,16 +806,16 @@ func (e *Engine) Run(ctx context.Context, t *Task) {
 	e.startDeadlineCoordinator(ctx, t) // 작업 수준 타임아웃 타이머(다음만 timeout>0;중복 제거)
 	// 「활성 의도(open+running)가 전혀 없을」 때만 첫 라운드 계획을 kick. 시드 의도가 있는 작업: 시드가 이미
 	// open이거나, 위에서 방금 시작한 worker가 선점해 claim한 상태 running——둘 다 「할 일 있음」으로 간주, 일괄 건너뜀
-	// 첫 라운드 planner, worker 가 시드 의도를 바로 받아 실행, 완료 후 NotifyDone/하트비트로 깨움 planner。
-	// ⚠️ Frontier 사용 불가(open 만 셈): worker 가 획득(open→running)이 검사와 레이스가 존재하여 오판함 kick。
-	// 재시작 자동 복구 시에도 running 의도만 남을 수 있으며 마찬가지로 건너뛰어야 함。
+	// 첫 라운드 planner, worker 가 시드 의도를 바로 받아 실행, 완료 후 NotifyDone/하트비트로 깨움 planner.
+	// ⚠️ Frontier 사용 불가(open 만 셈): worker 가 획득(open→running)이 검사와 레이스가 존재하여 오판함 kick.
+	// 재시작 자동 복구 시에도 running 의도만 남을 수 있으며 마찬가지로 건너뛰어야 함.
 	if has, _ := t.Store.HasActiveIntent(); !has {
 		t.Notify() // kick the first planning round (acted on once LLM is ready)
 	}
 }
 
 // plannerHeartbeatInterval 해석 태스크의 planner 하트비트 간격. db.CreateTask가 정규화함
-// (600 미만이면 모두 ~로 올림 600);여기서 한 번 더 폴백, 메모리 상태 이상값 방지。
+// (600 미만이면 모두 ~로 올림 600);여기서 한 번 더 폴백, 메모리 상태 이상값 방지.
 func plannerHeartbeatInterval(t *Task) time.Duration {
 	sec := t.PlanHeartbeatSeconds
 	if sec < db.MinPlanHeartbeatSeconds { // 하한=기본값=600(10min)
@@ -824,7 +824,7 @@ func plannerHeartbeatInterval(t *Task) time.Duration {
 	return time.Duration(sec) * time.Second
 }
 
-// resetPlannerTimer 이미 트리거되었을 수 있는 Timer 를 안전하게 재무장(표준 Stop→drain→Reset 모드)。
+// resetPlannerTimer 이미 트리거되었을 수 있는 Timer 를 안전하게 재무장(표준 Stop→drain→Reset 모드).
 func resetPlannerTimer(timer *time.Timer, d time.Duration) {
 	if !timer.Stop() {
 		select {
@@ -839,11 +839,11 @@ func (e *Engine) plannerLoop(ctx context.Context, t *Task) {
 	interval := plannerHeartbeatInterval(t)
 	// 하트비트 타이머를 loop 진입부에서 암(arm) = 작업 start부터 타이밍: 첫 라운드 planner를 건너뛴 seed 작업이라도
 	// (Run 안의 frontier가 비어 있지 않으면 첫 라운드를 kick하지 않음), 여기서 계속 블로킹되면 하트비트도 '작업'에서 start + interval」
-	// 첫 라운드 플래닝 트리거. 이후 깨어날 때마다(에지/하트비트) 재무장 = 지난번 임의 계획 트리거로부터의 경과 시간。
+	// 첫 라운드 플래닝 트리거. 이후 깨어날 때마다(에지/하트비트) 재무장 = 지난번 임의 계획 트리거로부터의 경과 시간.
 	heartbeat := time.NewTimer(interval)
 	defer heartbeat.Stop()
 
-	// runRound 한 라운드 계획 실행(debounce 병합 + 각종 guard 포함). src는 로그에서 트리거 출처 구분에만 사용。
+	// runRound 한 라운드 계획 실행(debounce 병합 + 각종 guard 포함). src는 로그에서 트리거 출처 구분에만 사용.
 	runRound := func(src string) {
 		// debounce: coalesce a burst of changes into one planning round
 		timer := time.NewTimer(e.debounce)
@@ -872,7 +872,7 @@ func (e *Engine) plannerLoop(ctx context.Context, t *Task) {
 			return
 		}
 		// 태스크 레벨 타임아웃 마무리 중: 일반 깨움 폐기——worker 마무리 반영, Resume 의 Notify 모두 더 이상
-		// 일반 계획 라운드 트리거;종료 라운드는 코디네이터(settleTask)가 직접 구동, 여기를 거치지 않음。
+		// 일반 계획 라운드 트리거;종료 라운드는 코디네이터(settleTask)가 직접 구동, 여기를 거치지 않음.
 		if e.isSettling(t.ID) {
 			return
 		}
@@ -884,15 +884,15 @@ func (e *Engine) plannerLoop(ctx context.Context, t *Task) {
 				return
 			}
 		}
-		// goalless（수동 직접 전달) 분기: 작업에 open 목표가 없으면 planner는 실행하지 않음——실행하면 재판정
-		// met→cancelExec 사용자가 메인 agent를 통해 직접 투입한 의도를 종료. 종료 여부는 frontier가 결정하도록 변경：
-		// 아직 open/running 의도가 있음 → running 유지, 조용히 대기; 의도는 모두 소진됨 → 저장 done。
-		// 구간 전체가 순수 Go, 어떤 LLM 호출도 트리거하지 않고 계획 라운드도 돌리지 않음 marker。
+		// goalless(수동 직접 전달) 분기: 작업에 open 목표가 없으면 planner는 실행하지 않음——실행하면 재판정
+		// met→cancelExec 사용자가 메인 agent를 통해 직접 투입한 의도를 종료. 종료 여부는 frontier가 결정하도록 변경:
+		// 아직 open/running 의도가 있음 → running 유지, 조용히 대기; 의도는 모두 소진됨 → 저장 done.
+		// 구간 전체가 순수 Go, 어떤 LLM 호출도 트리거하지 않고 계획 라운드도 돌리지 않음 marker.
 		if open, err := t.Store.HasOpenGoal(); err == nil && !open {
 			t.drainTriggers() // 누적된 done/finding 트리거 폐기, goalless 긴 세션에서의 무한 증가 방지
 			if active, err := t.Store.HasActiveIntent(); err == nil && !active {
 				// frontier 소진되었고 실행 중인 의도가 없음 → 마무리. Guarded 버전으로 CAS 수행, 동시성 문제를 밟지 않도록
-				// pause/delete/타임아웃 마무리의 상태 전환。
+				// pause/delete/타임아웃 마무리의 상태 전환.
 				if won, err := e.m.SetTaskStatusGuarded(t.ID, "done"); err != nil {
 					log.Printf("[goalless] task %s 마무리 done 기록 실패: %v", t.ID, err)
 				} else if won {
@@ -935,13 +935,13 @@ func (e *Engine) plannerLoop(ctx context.Context, t *Task) {
 			log.Printf("[planner] task %s 플래닝 오류: %v", t.ID, err)
 		case met:
 			log.Printf("[planner] task %s 목표 달성 판정: %s", t.ID, reason)
-			// 모든 목표 달성 → 작업 상태를 done으로 영속화(프론트엔드 DTO가 해당 최종 상태를 우선 표시）。
+			// 모든 목표 달성 → 작업 상태를 done으로 영속화(프론트엔드 DTO가 해당 최종 상태를 우선 표시).
 			if err := e.m.SetTaskStatus(t.ID, "done"); err != nil {
 				log.Printf("[planner] task %s 완료 표시 DB 저장 실패: %v", t.ID, err)
 			}
-			// 태스크가 완료로 판정됨 → 실행 중인 worker 를 즉시 취소: 그들이 쥔 의도는 끝까지 실행해도 의미 없음。
+			// 태스크가 완료로 판정됨 → 실행 중인 worker 를 즉시 취소: 그들이 쥔 의도는 끝까지 실행해도 의미 없음.
 			// 다음 worker 루프가 종료 상태 게이트에 걸리면 더 이상 새 의도를 받지 않음;취소된 이 배치는 아래로 감"작업 완료됨"분기
-			// stopped로 분류(~가 아니라 blocked)。
+			// stopped로 분류(~가 아니라 blocked).
 			e.cancelExec(t.ID, agent.AbortGoalMet)
 		default:
 			log.Printf("[planner] task %s 계획 완료", t.ID)
@@ -956,10 +956,10 @@ func (e *Engine) plannerLoop(ctx context.Context, t *Task) {
 		case <-t.notify:
 			runRound("edge") // worker 종료 / finding / kill / resume / seed 첫 라운드
 		case <-heartbeat.C:
-			// 주기 폴백: 데드락 폴백 + 진행 중인 worker 감독을 위해 깨움(steer/kill) + 주기 재점검。
+			// 주기 폴백: 데드락 폴백 + 진행 중인 worker 감독을 위해 깨움(steer/kill) + 주기 재점검.
 			runRound("heartbeat")
 		}
-		// 깨어날 때마다(엣지 또는 하트비트) 하트비트 재암: 어떤 계획 트리거든 이 유휴 타이머를 재계산。
+		// 깨어날 때마다(엣지 또는 하트비트) 하트비트 재암: 어떤 계획 트리거든 이 유휴 타이머를 재계산.
 		resetPlannerTimer(heartbeat, interval)
 	}
 }
@@ -1057,8 +1057,8 @@ func (e *Engine) runIntent(ctx context.Context, t *Task, name string, worker *ag
 	t.refreshDiagnosticScope()
 	workCtx = guard.WithDiagnosticGuard(workCtx, t.Guard)
 	workCtx = intercept.WithTaskContext(workCtx, t.ID, label, taskEmit)
-	// nudges 의도적으로 model_error 재실행 루프 밖에 둠: 공회전 재실행의 상한은 「이 의도」의 총량，
-	// 한 라운드 재실행이 할당량을 0 으로 비우고 다시 시작하면 안 됨。
+	// nudges 의도적으로 model_error 재실행 루프 밖에 둠: 공회전 재실행의 상한은 「이 의도」의 총량,
+	// 한 라운드 재실행이 할당량을 0 으로 비우고 다시 시작하면 안 됨.
 	hooks := steerHooks{
 		inner:  t.Guard.Hooks(),
 		drain:  func() (string, bool) { return e.drainSteer(iid) },
@@ -1079,7 +1079,7 @@ func (e *Engine) runIntent(ctx context.Context, t *Task, name string, worker *ag
 	e.EndLLMCall(t.ID)
 	// model_error 마무리 → 몇 번 추가 재실행(백오프 후 재시도). 의도가 여전히 본 work 에 속하고 작업이
 	// 일시정지/종료/취소 안 됨【그리고 마무리 미진입】일 때 재시도; 아니면 해당 분기 처리에 양보(마무리 기간에는 안 함
-	// 그다음 재시도, 백오프가 다른 worker의 우아한 마무리 창을 밀어내지 않도록)。
+	// 그다음 재시도, 백오프가 다른 worker의 우아한 마무리 창을 밀어내지 않도록).
 	maxRetries, retryBackoff := e.modelErrorRetryPolicy()
 	for attempt := 1; attempt <= maxRetries &&
 		retryableWorkerModelError(reason, err) &&
@@ -1087,7 +1087,7 @@ func (e *Engine) runIntent(ctx context.Context, t *Task, name string, worker *ag
 		log.Printf("[worker %s] task %s 의도 #%d model_error 마무리, %v 후 재시도 (%d/%d)",
 			name, t.ID, intent.ID, retryBackoff, attempt, maxRetries)
 		if sleepCtx(workCtx, retryBackoff) {
-			break // 백오프 중에 취소됨(종료/일시정지）→ 아래 분기에 넘겨 처리
+			break // 백오프 중에 취소됨(종료/일시정지)→ 아래 분기에 넘겨 처리
 		}
 		e.BeginLLMCall(t.ID)
 		if hasChatMessage {
@@ -1151,7 +1151,7 @@ func (e *Engine) runIntent(ctx context.Context, t *Task, name string, worker *ag
 		return true
 	}
 	// 태스크 타임아웃 마무리의 하드 폴백 cancel(pause 아님, kill 아님)이 본 것을 취소 run → exhausted로 분류(마무리됨),
-	// blocked로 잘못 표시하지 말 것. 이 시점에 worker는 보통 이미 settlement 단계에서 결과를 되돌려 기록함。
+	// blocked로 잘못 표시하지 말 것. 이 시점에 worker는 보통 이미 settlement 단계에서 결과를 되돌려 기록함.
 	if ectx.Err() != nil && e.isSettling(t.ID) {
 		if err := transitionIntentState(t.Store, intent.ID, "running", "exhausted"); err != nil {
 			log.Printf("[worker %s] task %s 의도 #%d 타임아웃 마무리 상태 DB 저장 실패: %v", name, t.ID, intent.ID, err)
@@ -1161,7 +1161,7 @@ func (e *Engine) runIntent(ctx context.Context, t *Task, name string, worker *ag
 		return true
 	}
 	// 작업이 완료로 판정됨(일반 경로로 done)→ 위의 cancelExec가 이 run을 취소함. 의도 결과는 이미 무의미,
-	// stopped로 표시(blocked 아님), 완료된 작업의 의도 상태를 오염시키지 말 것。
+	// stopped로 표시(blocked 아님), 완료된 작업의 의도 상태를 오염시키지 말 것.
 	if ectx.Err() != nil && isTerminalStatus(e.m.TaskStatus(t.ID)) {
 		if err := transitionIntentState(t.Store, intent.ID, "running", "stopped"); err != nil {
 			log.Printf("[worker %s] task %s 의도 #%d 종료 상태 중지 DB 저장 실패: %v", name, t.ID, intent.ID, err)
@@ -1183,8 +1183,8 @@ func (e *Engine) runIntent(ctx context.Context, t *Task, name string, worker *ag
 	if err != nil {
 		log.Printf("[worker %s] intent %d: %v", name, intent.ID, err)
 	}
-	// terminal분기: 스텝 상한에 부딪힘 ≠ 완료。max_turns→exhausted（플래너가 이를 통해 이 방향을 인지
-	// 시도했지만 진짜 완료 안 됨, 관점 변경 필요, 커버됨으로 간주해 영구 건너뛰지 말 것); 오류 발생→blocked；정상→done。
+	// terminal분기: 스텝 상한에 부딪힘 ≠ 완료. max_turns→exhausted(플래너가 이를 통해 이 방향을 인지
+	// 시도했지만 진짜 완료 안 됨, 관점 변경 필요, 커버됨으로 간주해 영구 건너뛰지 말 것); 오류 발생→blocked; 정상→done.
 	state := "done"
 	switch {
 	case err != nil:

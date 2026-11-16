@@ -24,10 +24,10 @@ const (
 
 // 개요 '목표 관리'의 수동 CRUD API. agent 측의 set_goals 도구와 동일한 goal 노드 묶음에 기록,
 // 다만 입구는 사람이 UI에서 직접 추가/삭제/수정;추가/수정 후 「작업 되살리기」 로직 재사용(admitTask resume:
-// 최종 상태→running、일시정지 해제, 필요 시 대기열 등록), 삭제는 부활 안 함(제품 결정에 따름). 각 변경 handler는 모두 ...을 거침
-// beginTaskOperation/decInflight,태스크 삭제와의 경쟁 상태 방지(의도 CRUD 와 일치)。
+// 최종 상태→running, 일시정지 해제, 필요 시 대기열 등록), 삭제는 부활 안 함(제품 결정에 따름). 각 변경 handler는 모두 ...을 거침
+// beginTaskOperation/decInflight,태스크 삭제와의 경쟁 상태 방지(의도 CRUD 와 일치).
 
-// listGoals 이 작업의 전체 목표 반환(text/vulnclass/state 분리됨), 목표 관리 카드 렌더링용。
+// listGoals 이 작업의 전체 목표 반환(text/vulnclass/state 분리됨), 목표 관리 카드 렌더링용.
 func (s *Server) listGoals(w http.ResponseWriter, r *http.Request) {
 	t, ok := s.m.Task(r.PathValue("id"))
 	if !ok {
@@ -43,7 +43,7 @@ func (s *Server) listGoals(w http.ResponseWriter, r *http.Request) {
 }
 
 // addGoal 수동으로 목표 하나 추가: DB 저장(작업 루트 spawns 아래에 연결)→ '목표 추가됨' 트리거 한 건 기록하여 깨움
-// planner → 작업을 재활성화하여 planner가 새 목표에 따라 달성 여부를 재판단하게 함。
+// planner → 작업을 재활성화하여 planner가 새 목표에 따라 달성 여부를 재판단하게 함.
 func (s *Server) addGoal(w http.ResponseWriter, r *http.Request) {
 	t, ok := s.m.Task(r.PathValue("id"))
 	if !ok {
@@ -92,7 +92,7 @@ func (s *Server) addGoal(w http.ResponseWriter, r *http.Request) {
 }
 
 // editGoal 목표 텍스트(및 vulnclass) 하나 수동 수정: DB 수정 → 「사용자가 목표를 old 에서 ~로 수정함」을 기록 new」
-// 트리거 깨우기 planner → 작업 부활, 플래너가 새 목표에 따라 방향 조정하게 함。
+// 트리거 깨우기 planner → 작업 부활, 플래너가 새 목표에 따라 방향 조정하게 함.
 func (s *Server) editGoal(w http.ResponseWriter, r *http.Request) {
 	t, ok := s.m.Task(r.PathValue("id"))
 	if !ok {
@@ -148,7 +148,7 @@ func (s *Server) editGoal(w http.ResponseWriter, r *http.Request) {
 }
 
 // deleteGoal 목표 하나 수동 삭제(하드 삭제, 엣지/앵커 캐스케이드 삭제): DB 삭제 → 「사용자가 해당 목표를 삭제함」을 기록 X」
-// planner를 깨워 이를 근거로 남은 목표를 재판단하게 트리거. 제품 결정에 따라 삭제는 작업을 부활【하지 않음】。
+// planner를 깨워 이를 근거로 남은 목표를 재판단하게 트리거. 제품 결정에 따라 삭제는 작업을 부활【하지 않음】.
 func (s *Server) deleteGoal(w http.ResponseWriter, r *http.Request) {
 	t, ok := s.m.Task(r.PathValue("id"))
 	if !ok {

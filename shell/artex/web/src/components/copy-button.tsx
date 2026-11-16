@@ -10,9 +10,9 @@ import { Button } from "@/components/ui/button";
 import { cn, copyText } from "@/lib/utils";
 
 type CopyButtonProps = {
-  // 복사할 텍스트;비어 있으면 버튼 비활성화。
+  // 복사할 텍스트;비어 있으면 버튼 비활성화.
   text: string | null | undefined;
-  // 복사 성공 후 toast 문구, 기본 「복사됨」。
+  // 복사 성공 후 toast 문구, 기본 「복사됨」.
   successMessage?: string;
   label?: React.ReactNode;
   size?: React.ComponentProps<typeof Button>["size"];
@@ -21,7 +21,7 @@ type CopyButtonProps = {
 };
 
 // CopyButton 통합된 '클립보드에 복사' 버튼: 성공/실패 피드백 내장, HTTP 비보안 컨텍스트에서
-// 조건에서 자동 다운그레이드(참조 copyText)。
+// 조건에서 자동 다운그레이드(참조 copyText).
 export function CopyButton({
   text,
   successMessage,

@@ -51,8 +51,8 @@ type TaskDTO struct {
 	Tokens             TokenTotalDTO      `json:"tokens"` // whole-task token consumption
 	GoalsTotal         int                `json:"goals_total"`
 	GoalsMet           int                `json:"goals_met"`
-	InFlight           int                `json:"in_flight"`                // 실행 중 Worker 수（state=running 의 의도）
-	Findings           FindingSeverityDTO `json:"findings"`                 // 해당 태스크에 등록된 취약점 수(findings 테이블, 심각도별 등급)）
+	InFlight           int                `json:"in_flight"`                // 실행 중 Worker 수(state=running 의 의도)
+	Findings           FindingSeverityDTO `json:"findings"`                 // 해당 태스크에 등록된 취약점 수(findings 테이블, 심각도별 등급))
 	LLMProfileID       *int64             `json:"llm_profile_id,omitempty"` // LLM profile used for this task; nil = default
 	LLMProfileIDs      []int64            `json:"llm_profile_ids"`
 	ActiveLLMProfileID *int64             `json:"active_llm_profile_id,omitempty"`
@@ -64,7 +64,7 @@ type TaskDTO struct {
 	CoverageEnabled    bool               `json:"coverage_enabled"` // 자산 커버리지 기능 스위치(생성 시 결정)
 }
 
-// FindingSeverityDTO 작업 목록에서 심각도별로 구분한 취약점 카운트(심각/높음/중간/낮음）。
+// FindingSeverityDTO 작업 목록에서 심각도별로 구분한 취약점 카운트(심각/높음/중간/낮음).
 type FindingSeverityDTO struct {
 	Critical int `json:"critical"`
 	High     int `json:"high"`
@@ -546,7 +546,7 @@ type AgentDTO struct {
 	WebSearch        bool   `json:"web_search"`
 	InteractiveShell bool   `json:"interactive_shell"`
 	LLMProfileID     *int64 `json:"llm_profile_id"` // 바인딩된 LLM 설정;null=작업/전역을 따름
-	// P3 트리거 후 처리 정책(커스텀 agent 에서만 의미 있음)。
+	// P3 트리거 후 처리 정책(커스텀 agent 에서만 의미 있음).
 	TriggerRunMode     string `json:"trigger_run_mode"`
 	TriggerMergeMode   string `json:"trigger_merge_mode"`
 	TriggerMaxParallel int    `json:"trigger_max_parallel"`
@@ -604,23 +604,23 @@ type LLMProfileDTO struct {
 	ReasoningEffort    string                 `json:"reasoning_effort"`
 	CyberAccessProgram string                 `json:"cyber_access_program"`
 	IsDefault          bool                   `json:"is_default"`
-	// 폴링(페일오버) 파라미터: priority가 클수록 먼저 선택됨(활성 설정은 항상 체인 맨 앞)；
-	// pool_exclude=true 그러면 장애 조치 대상이 되지 않지만 agent/작업이 명시적으로 바인딩할 수는 있음。
+	// 폴링(페일오버) 파라미터: priority가 클수록 먼저 선택됨(활성 설정은 항상 체인 맨 앞);
+	// pool_exclude=true 그러면 장애 조치 대상이 되지 않지만 agent/작업이 명시적으로 바인딩할 수는 있음.
 	Priority    int  `json:"priority"`
 	PoolExclude bool `json:"pool_exclude"`
-	// 송수신 모드：true=스트리밍(SSE) | false=비스트리밍. ~가 없음 omitempty —— false 반드시 ...에 나타나야 함
-	// 응답 안에, 그렇지 않으면 프론트엔드가 「비스트리밍」을 읽지 못해, 스위치가 기본 스트리밍으로 폴백됨。
+	// 송수신 모드: true=스트리밍(SSE) | false=비스트리밍. ~가 없음 omitempty —— false 반드시 ...에 나타나야 함
+	// 응답 안에, 그렇지 않으면 프론트엔드가 「비스트리밍」을 읽지 못해, 스위치가 기본 스트리밍으로 폴백됨.
 	Streaming bool `json:"streaming"`
 	// 단일 응답 출력 상한(0=전송 안 함, 서버 기본값이 결정), 그리고 어느 요청 필드명을 쓰는지
-	// (''=max_tokens | 'max_completion_tokens'，openai 포맷에만 유효)。
+	// (''=max_tokens | 'max_completion_tokens', openai 포맷에만 유효).
 	MaxTokens      int    `json:"max_tokens"`
 	MaxTokensField string `json:"max_tokens_field"`
-	// 커스텀 세션 헤더명: 비어있지 않으면 매 요청에 해당 HTTP 헤더 포함, 헤더 값=현재 세션/의도의 session id。
-	// ''=미전송. session-id 헤더 기반 프롬프트 캐싱/스티키 라우팅 게이트웨이용。
+	// 커스텀 세션 헤더명: 비어있지 않으면 매 요청에 해당 HTTP 헤더 포함, 헤더 값=현재 세션/의도의 session id.
+	// ''=미전송. session-id 헤더 기반 프롬프트 캐싱/스티키 라우팅 게이트웨이용.
 	SessionHeaderKey string `json:"session_header_key"`
 	// 이 설정의 재시도 오버라이드(연결 수립/빈 응답/동일 provider 안전 윈도우). 각 항목 attempts:
-	// 0=전역 정책 상속 | -1=해당 계층 재시도 비활성화 | >0=횟수；interval_ms: 0=기본 지수 백오프 사용 |
-	// >0=해당 고정 밀리초 간격으로 변경. 전부 0 = 전역을 완전히 따름, 즉 기존 동작。
+	// 0=전역 정책 상속 | -1=해당 계층 재시도 비활성화 | >0=횟수; interval_ms: 0=기본 지수 백오프 사용 |
+	// >0=해당 고정 밀리초 간격으로 변경. 전부 0 = 전역을 완전히 따름, 즉 기존 동작.
 	Retry db.RetryOverride `json:"retry"`
 }
 

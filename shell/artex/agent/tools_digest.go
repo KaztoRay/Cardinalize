@@ -134,7 +134,7 @@ func (t *ToolSet) expandDigest() actool.CoreTool {
 			_ = json.Unmarshal(raw, &in)
 			n, store, srcTaskID := t.resolveDigest(in.ID)
 			if n == nil {
-				return jsonResult(map[string]any{"error": fmt.Sprintf("#%d digest 노드가 아님(본 작업이나 직접 연관 작업에서 모두 찾지 못함）", in.ID)})
+				return jsonResult(map[string]any{"error": fmt.Sprintf("#%d digest 노드가 아님(본 작업이나 직접 연관 작업에서 모두 찾지 못함)", in.ID)})
 			}
 			var p struct {
 				Body string `json:"body"`
@@ -144,7 +144,7 @@ func (t *ToolSet) expandDigest() actool.CoreTool {
 			list := make([]map[string]any, 0, len(members))
 			for _, m := range members {
 				entry := t.digestMemberEntry(store, m)
-				if srcTaskID > 0 { // 연관 작업의 멤버: 읽기 전용, 상속 표시 포함（§2）
+				if srcTaskID > 0 { // 연관 작업의 멤버: 읽기 전용, 상속 표시 포함(§2)
 					entry["inherited"] = true
 					entry["source_task_id"] = srcTaskID
 				}
