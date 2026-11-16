@@ -148,12 +148,13 @@ func composeAgentMessage(msg string, atts []chatAttachment, baseDir string) stri
 	}
 	var b strings.Builder
 	b.WriteString(msg)
-	// [F10 경계 판정 · 두뇌 입력 보존] 이 첨부 매니페스트 헤더(`【用户上传的附件】…Read/Bash…`)는
-	// 번역하지 않는다. composeAgentMessage 의 반환값은 runConversation/ma.Chat 으로 에이전트에
-	// 보내지는 메시지라, 이 문구는 "업로드된 파일을 Read/Bash 로 열라"고 모델에 지시하는 에이전트
-	// 입력(두뇌)이다(BRIEF 경계 #1). 전사는 userActivityWithAttachments 가 첨부 JSON 으로 따로
-	// 렌더하므로 이 헤더 문자열 자체는 표시 경로에 노출되지 않는다(F16 동형 두뇌 전용).
-	b.WriteString("\n\n【用户上传的附件】(绝对路径，需要时用 Read/Bash 查看)：")
+	// 이 첨부 매니페스트 헤더(`【사용자가 업로드한 첨부】…Read/Bash…`)는 이제 한국어로 작성한다.
+	// 이전에는 두뇌 입력 보존(BRIEF 경계 #1) 원칙에 따라 중국어로 고정했으나, 프로젝트 전면
+	// 한국어화 방침에 따라 번역했다. composeAgentMessage 의 반환값은 runConversation/ma.Chat 으로
+	// 에이전트에 보내지는 메시지라, 이 문구는 "업로드된 파일을 Read/Bash 로 열라"고 모델에 지시하는
+	// 에이전트 입력(두뇌)이다. 전사는 userActivityWithAttachments 가 첨부 JSON 으로 따로
+	// 렌더하므로 이 헤더 문자열 자체는 표시 경로에 노출되지 않는다(두뇌 전용).
+	b.WriteString("\n\n【사용자가 업로드한 첨부】(절대 경로, 필요 시 Read/Bash 로 확인)：")
 	for _, a := range atts {
 		fmt.Fprintf(&b, "\n- %s（%s）", filepath.Join(baseDir, a.Path), humanBytes(a.Size))
 	}

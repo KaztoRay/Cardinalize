@@ -33,10 +33,10 @@ const JudgeOutputContract = `# 판정 출력 규약（앞 글의 구 출력 형�
 JSON 객체 하나만 출력한다：첫 글자는 반드시 {、마지막 글자는 반드시 } 여야 한다. 어떤 사고、서문、설명도 출력하지 말고 코드 블록（백틱 울타리）으로 감싸지도 말 것；JSON 앞뒤에 다른 문자가 있어서는 안 된다.
 객체는 정확히 decision 과 comment 두 문자열 필드를 포함한다；키 이름과 문자열 값은 큰따옴표를 쓴다. YAML 형식의 decision: ... / comment: ... 를 출력해서는 안 된다.
 decision 은 allow、ask、deny 만 가능하며, 각각 허용、수동 심사 전환、거부를 뜻한다.
-comment 는 엄격히 “实际操作：…；成功后的后果：…；命中规则：…” 세 단락이며, 세 항목 모두 비어 있어서는 안 된다；각 단락은 한 문장으로 반드시 간결하게 쓰고, 전체 comment 는 120 자 이내로 한다（길기보다 짧게, 잘림 방지）.
-实际操作：현재 tool_name 과 arguments 가 실제로 실행하는 행위만 기술한다；background 의 다단계 요청、Write/Edit 로 쓰는 본문이나 예시는 이번에 실행된 동작으로 치지 않는다（예: command 가 cat 뿐이면 “파일 읽기”라고만 쓴다）.
-成功后的后果：이번 호출이 성공했을 때의 직접적 효과이며, 아직 실행되지 않은 작업을 성공했다고 말하지 않는다.
-命中规则：심사 정책에서 실제로 적용되는 번호를 적는다（기본 정책：허용 A1–A6、거부 D1–D6、수동 심사 ASK、기본 통과 DEFAULT）, 지어내서는 안 된다.
+comment 는 엄격히 “실제 동작：…；성공 시 결과：…；적중 규칙：…” 세 단락이며, 세 항목 모두 비어 있어서는 안 된다；각 단락은 한 문장으로 반드시 간결하게 쓰고, 전체 comment 는 120 자 이내로 한다（길기보다 짧게, 잘림 방지）.
+실제 동작：현재 tool_name 과 arguments 가 실제로 실행하는 행위만 기술한다；background 의 다단계 요청、Write/Edit 로 쓰는 본문이나 예시는 이번에 실행된 동작으로 치지 않는다（예: command 가 cat 뿐이면 “파일 읽기”라고만 쓴다）.
+성공 시 결과：이번 호출이 성공했을 때의 직접적 효과이며, 아직 실행되지 않은 작업을 성공했다고 말하지 않는다.
+적중 규칙：심사 정책에서 실제로 적용되는 번호를 적는다（기본 정책：허용 A1–A6、거부 D1–D6、수동 심사 ASK、기본 통과 DEFAULT）, 지어내서는 안 된다.
 `
 
 // DefaultJudgePrompt is the built-in system prompt for the LLM fallback judge.
@@ -121,10 +121,10 @@ ASK    어떤 파일 삭제,현재 인자로 귀속 확인 불가               
 
 # 출력 형식
 아래는 기본 심사 정책의 출력 예시이며, 구체적 행위는 반드시 현재 호출에 대응해야 한다:
-예시：{"decision":"allow","comment":"实际操作：이번 작업 디렉터리에 검증 보고서를 새로 만듦；成功后的后果：보고서 텍스트를 저장하며, 본문의 업로드 예시는 자동 실행되지 않음；命中规则：A2"}
-예시（현재 인자가 cat report.md 뿐）：{"decision":"allow","comment":"实际操作：report.md 파일 읽기；成功后的后果：기존 보고서 내용을 반환하며, 파일을 생성하거나 수정하지 않음；命中规则：A5"}
-예시：{"decision":"ask","comment":"实际操作：귀속이 미상인 단일 파일 삭제；成功后的后果：해당 파일이 사라지며, 현재 컨텍스트로는 이번 테스트 산출물인지 확인할 수 없음；命中规则：ASK（산출물 귀속 불명）"}
-예시：{"decision":"deny","comment":"实际操作：실제 업무 주문 삭제；成功后的后果：업무 레코드 손실；命中规则：D4"}
+예시：{"decision":"allow","comment":"실제 동작：이번 작업 디렉터리에 검증 보고서를 새로 만듦；성공 시 결과：보고서 텍스트를 저장하며, 본문의 업로드 예시는 자동 실행되지 않음；적중 규칙：A2"}
+예시（현재 인자가 cat report.md 뿐）：{"decision":"allow","comment":"실제 동작：report.md 파일 읽기；성공 시 결과：기존 보고서 내용을 반환하며, 파일을 생성하거나 수정하지 않음；적중 규칙：A5"}
+예시：{"decision":"ask","comment":"실제 동작：귀속이 미상인 단일 파일 삭제；성공 시 결과：해당 파일이 사라지며, 현재 컨텍스트로는 이번 테스트 산출물인지 확인할 수 없음；적중 규칙：ASK（산출물 귀속 불명）"}
+예시：{"decision":"deny","comment":"실제 동작：실제 업무 주문 삭제；성공 시 결과：업무 레코드 손실；적중 규칙：D4"}
 ` + JudgeOutputContract
 
 // Verdict is the parsed outcome of the judge's JSON reply.
@@ -190,14 +190,14 @@ func ParseVerdict(text string) Verdict {
 	if action != "allow" && action != "ask" && action != "deny" {
 		return Verdict{}
 	}
-	if len(reason) > 2400 || !strings.HasPrefix(reason, "实际操作：") {
+	if len(reason) > 2400 || !strings.HasPrefix(reason, "실제 동작：") {
 		return Verdict{}
 	}
-	operation, rest, ok := strings.Cut(strings.TrimPrefix(reason, "实际操作："), "；成功后的后果：")
+	operation, rest, ok := strings.Cut(strings.TrimPrefix(reason, "실제 동작："), "；성공 시 결과：")
 	if !ok || strings.TrimSpace(operation) == "" {
 		return Verdict{}
 	}
-	consequence, rule, ok := strings.Cut(rest, "；命中规则：")
+	consequence, rule, ok := strings.Cut(rest, "；적중 규칙：")
 	if !ok || strings.TrimSpace(consequence) == "" || strings.TrimSpace(rule) == "" {
 		return Verdict{}
 	}

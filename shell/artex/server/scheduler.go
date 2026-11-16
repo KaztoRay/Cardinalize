@@ -142,14 +142,13 @@ func (sc *Scheduler) fireIntervals(triggers []*db.AgentTrigger) {
 			continue
 		}
 		_ = sc.pg.TouchTriggerFire(tr.ID)
-		// [F10/F19 경계 판정 · 두뇌 입력 보존] 이 파일의 트리거 합성부(정기·finding·목표·초과·
-		// 생성·도구 fire* 메서드)가 만드는 `【이번…트리거】…` 컨텍스트 블록과 trunc 의 `…(절단됨…)`
-		// 절단 표시는 번역하지 않는다. StartTriggeredRun 의 message 인자로 들어가
-		// finalTriggerMessage → ca.Chat 의 에이전트 입력(두뇌)이자 전사에 노출되는 이중 용도
-		// 문자열이다(BRIEF 경계 #1·F16 동형, conversations.go taskContextHeader 보존 주석 참조).
-		// title 인자(`예약 트리거 · …` 등)는 ca.Chat 에 안 가는 표시 전용이나, 본문이 중국어로
-		// 고정되어 제목만 바꾸면 대화 안에서 언어가 섞이므로(F7·F8·F12) 함께 보존한다.
-		ctx := "\n\n【本次为定时触发】" + now.Format(" 2006-01-02 15:04:05 MST")
+		// 이 파일의 트리거 합성부(정기·finding·목표·초과·생성·도구 fire* 메서드)가 만드는
+		// `【이번에는 …에 의해 트리거됨】…` 컨텍스트 블록은 이제 한국어로 작성한다. 이전에는
+		// 두뇌 입력 보존(BRIEF 경계 #1) 원칙에 따라 중국어로 고정했으나, 프로젝트 전면
+		// 한국어화 방침에 따라 번역했다. 이 문자열은 StartTriggeredRun 의 message 인자로
+		// 들어가 finalTriggerMessage → ca.Chat 의 에이전트 입력(두뇌)이자 전사에 노출되는
+		// 이중 용도이며, title 인자(`예약 트리거 · …` 등 표시 전용)와 언어를 일치시킨다.
+		ctx := "\n\n【이번에는 예약에 의해 트리거됨】" + now.Format(" 2006-01-02 15:04:05 MST")
 		sc.s.StartTriggeredRun(tr.AgentKey, fmt.Sprintf("예약 트리거 · %s", now.Format("15:04")), tr.IntervalMessage+ctx, 0, false, "", "")
 	}
 }
@@ -246,7 +245,7 @@ func (sc *Scheduler) fireTaskTimeouts(triggers []*db.AgentTrigger) {
 		if len(want) == 0 {
 			continue
 		}
-		msgCtx := "\n\n【本次由任务超时触发】"
+		msgCtx := "\n\n【이번에는 작업 타임아웃에 의해 트리거됨】"
 		for _, tr := range want {
 			sc.s.StartTriggeredRun(tr.AgentKey, fmt.Sprintf("타임아웃 트리거 · task#%d", e.TaskID), tr.TaskTimeoutMessage+msgCtx, e.TaskID, true, e.TaskDesc, e.TaskGoal)
 		}
@@ -277,7 +276,7 @@ func (sc *Scheduler) fireTaskCreates(triggers []*db.AgentTrigger) {
 		if len(want) == 0 {
 			continue
 		}
-		msgCtx := "\n\n【本次由任务创建触发】"
+		msgCtx := "\n\n【이번에는 작업 생성에 의해 트리거됨】"
 		for _, tr := range want {
 			sc.s.StartTriggeredRun(tr.AgentKey, fmt.Sprintf("작업 생성 트리거 · task#%d", e.TaskID), tr.TaskCreateMessage+msgCtx, e.TaskID, true, e.TaskDesc, e.TaskGoal)
 		}

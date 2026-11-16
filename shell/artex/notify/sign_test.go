@@ -10,9 +10,9 @@ import (
 // 그렇지 않으면 「코드가 안 바뀜」만 증명할 뿐, 「알고리즘이 맞음」은 증명하지 못한다.
 //
 //	TS=1700000000000, SECRET=SECtest123
-//	钉钉: printf '%s\n%s' "$TS" "$SECRET" | openssl dgst -sha256 -hmac "$SECRET" -binary | openssl base64 -A
+//	DingTalk: printf '%s\n%s' "$TS" "$SECRET" | openssl dgst -sha256 -hmac "$SECRET" -binary | openssl base64 -A
 //	      -> w3RMHXzixTMdzr8OHJUmVLS4IoPJVdu+Ut1LE48MePE=
-//	飞书: printf '' | openssl dgst -sha256 -hmac "$(printf '%s\n%s' "$TS" "$SECRET")" -binary | openssl base64 -A
+//	Feishu: printf '' | openssl dgst -sha256 -hmac "$(printf '%s\n%s' "$TS" "$SECRET")" -binary | openssl base64 -A
 //	      -> Hd4xFWQU6R6ad4nzy4ETIznzlqebqH7xcTFVmONTudo=
 const (
 	signTestTSMillis = int64(1700000000000)
@@ -51,7 +51,7 @@ func TestFeishuSignMatchesReference(t *testing.T) {
 }
 
 // TestSignAlgorithmsDiffer 양사의 알고리즘 차이를 고정한다. 둘은 서로 상대의 파라미터 순서라서
-// (钉钉 key=secret, 飞书 key=서명 대상 문자열), 한쪽을 다른 쪽에서 베끼면 반드시 검증 실패하며,
+// (DingTalk key=secret, Feishu key=서명 대상 문자열), 한쪽을 다른 쪽에서 베끼면 반드시 검증 실패하며,
 // 이 케이스는 향후 리팩터링에서 둘을 같은 함수로 합치지 않도록 보장한다.
 func TestSignAlgorithmsDiffer(t *testing.T) {
 	ts := "1700000000000"
@@ -61,7 +61,7 @@ func TestSignAlgorithmsDiffer(t *testing.T) {
 	}
 	dq, _ := url.Parse(dingURL)
 	if dq.Query().Get("sign") == feishuSign(ts, signTestSecret) {
-		t.Fatal("钉钉 와 飞书 서명이 동일함, 즉 둘 중 한쪽의 알고리즘 구현이 틀림")
+		t.Fatal("DingTalk 와 Feishu 서명이 동일함, 즉 둘 중 한쪽의 알고리즘 구현이 틀림")
 	}
 }
 

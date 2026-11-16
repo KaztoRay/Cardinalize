@@ -503,6 +503,7 @@ func (s *Server) seedOrchestrationTools() {
 	s.upgradeReporterTriggerMessage() // 구 DB 마이그레이션 보완: reporter가 evidence_version을 회신하게 함(일회성))
 	s.seedFindingTrafficTools()       // 선택적 증거 파라미터와 읽기 전용 증거 도구 추가, 사용자 설정 유지
 	s.seedFindingWorkflowTools()
+	s.reseedAllPromptsKorean()        // 모든 에이전트 프롬프트를 현재 한국어 기본값으로 강제 재시드(중국어→한국어 현지화, 일회성)
 	// 참고: pentest의 기본 도구 바인딩은 마이그레이션 불필요——BuiltinToolSeeds 완전 신규 초기화 시에
 	// list_assets/insert_assets/report_finding/list_findings/list_companies ~와 함께
 	// pentest 함께 시드함(프로젝트에 아직 구 DB 없음, 마이그레이션 안 함）。
@@ -684,21 +685,50 @@ func (s *Server) reseedWorkerPrompt() {
 	log.Printf("[prompts] worker 프롬프트에 새 기본 버전 추가(컨텍스트 조회 단계를 list_assets/list_findings로 수렴, list_facts/node_detail/asset_neighbors 제거, 일회성))")
 }
 
+// reseedAllPromptsKorean one-shot: 모든 내장 에이전트의 DB 프롬프트를 현재 코드 기본값
+// (중국어→한국어 번역 완료본)으로 덮어쓴다. 위의 개별 reseed들은 특정 에이전트만 다루므로,
+// 번역 이전에 시드된 기존 DB의 agent_prompts 전체에 한국어 현지화를 반영하기 위함이다.
+// 사용자가 직접 수정한 프롬프트도 덮어쓴다(소유자가 재시드에 동의함; 이전 버전은 버전 이력에 남음).
+func (s *Server) reseedAllPromptsKorean() {
+	const flag = "prompts_korean_localization_v1"
+	if v, _, _ := s.m.pg.GetSetting(flag); v == "true" {
+		return
+	}
+	defer func() { _ = s.m.pg.SetSetting(flag, "true") }()
+	for key, tmpl := range agent.BuiltinPromptSeeds() {
+		if tmpl == "" {
+			continue
+		}
+		a, err := s.m.pg.GetAgentByKey(key)
+		if err != nil || a == nil {
+			continue // 완전히 새 DB면 seedPrompts가 이미 최신(한국어) 기본값을 시드함
+		}
+		if cur, err := s.m.pg.CurrentPrompt(a.ID); err == nil && cur == tmpl {
+			continue // 이미 현재 코드 기본값과 동일
+		}
+		if _, err := s.m.pg.ResetPromptToDefault(a.ID, tmpl); err != nil {
+			log.Printf("[prompts] %s 한국어 기본값 재시드 실패: %v", key, err)
+			continue
+		}
+		log.Printf("[prompts] %s 프롬프트를 한국어 기본값으로 재시드함(일회성)", key)
+	}
+}
+
 // reporterToolCallMessage 보고서를 쓰기 전에 반드시 무조건 get_finding_traffic을 한 번 읽도록 요구해야 함。
 // 이 도구는 읽기 전용이고 '캡처 스위치에 의존하지 않음', 자동 바인딩이 켜졌든 꺼졌든 수동 바인딩된 증거를 읽을 수 있음. 만약 여기서
 // 「자동 바인딩 활성화 시에만 읽음」으로 작성, 기본 꺼짐 설정에서는 reporter 가 전달하지 않음 evidence_version,
 // SetFindingReportVersionByNodeID legacy 의미에 따라 -1 로 씀, 취약점 상세와 Markdown 내보내기
 // 이후 「증거가 변경됨, 보고서 갱신 대기」가 상주하는데 UI 에 이를 지울 수 있는 진입점이 없음。
-const reporterToolCallMessage = "上面刚有一个漏洞被 report_finding 登记。请读取返回 JSON 的 finding_id（独立漏洞记录 ID）与 finding_node_id（探索节点 ID），" +
-	"先用 get_finding_traffic(finding_id) 读取当前证据清单及其 version（空清单是正常情况，照常写报告）；" +
-	"若运行指引启用自动绑定，在读取前先核实并关联本次漏洞的流量。节点详情使用 finding_node_id。" +
-	"最后调用 update_finding_report(finding_id=finding_node_id, report, evidence_version=实际读取版本) 保存，" +
-	"evidence_version 必须传，否则报告会被永久标记为待更新。不要混用两种编号。"
+const reporterToolCallMessage = "방금 위에서 취약점 하나가 report_finding 으로 등록되었습니다. 반환된 JSON 의 finding_id（독립 취약점 레코드 ID）와 finding_node_id（탐색 노드 ID）를 읽고，" +
+	"먼저 get_finding_traffic(finding_id) 로 현재 증거 목록과 그 version 을 읽으세요（목록이 비어 있어도 정상이니 평소대로 보고서를 쓰세요）；" +
+	"운영 지침에서 자동 바인딩을 활성화했다면, 읽기 전에 이번 취약점의 트래픽을 먼저 확인하고 연관시키세요. 노드 상세는 finding_node_id 를 사용합니다." +
+	"마지막으로 update_finding_report(finding_id=finding_node_id, report, evidence_version=실제로 읽은 version) 을 호출하여 저장하고，" +
+	"evidence_version 은 반드시 전달해야 하며, 그렇지 않으면 보고서가 영구적으로 갱신 대기로 표시됩니다. 두 가지 번호를 혼용하지 마세요."
 
 // 구 버전 트리거 메시지(0.3.8 및 이전). 아직 그것과 글자 그대로 동일한 기록만 마이그레이션으로 덮어씀, 사용자가 변경한 것은 그대로 유지。
-const reporterToolCallMessageV1 = "上面刚有一个漏洞被 report_finding 登记。请从触发上下文里取出 finding_id" +
-	"（工具返回 \"finding recorded: <id>\" 里的数字）与任务 id，按你的职责撰写该漏洞的详细报告，" +
-	"最后调用 update_finding_report(finding_id, report) 保存。"
+const reporterToolCallMessageV1 = "방금 위에서 취약점 하나가 report_finding 으로 등록되었습니다. 트리거 컨텍스트에서 finding_id" +
+	"（도구가 반환한 \"finding recorded: <id>\" 안의 숫자）와 작업 id 를 꺼내어, 당신의 역할에 따라 해당 취약점의 상세 보고서를 작성하고，" +
+	"마지막으로 update_finding_report(finding_id, report) 을 호출하여 저장하세요."
 
 // upgradeReporterTriggerMessage 기존 DB에서 여전히 기본 문구인 reporter 트리거 메시지를 새 버전으로 갱신。
 // seedReporterAgent reporter_agent_seed_v1의 보호를 받으며 신규 agent 생성 시에만 트리거를 기록, 따라서
@@ -729,8 +759,8 @@ func (s *Server) upgradeReporterTriggerMessage() {
 }
 
 // reporterAgentName·reporterAgentDescription 은 시드되는 reporter 에이전트의 표시 전용
-// 라벨이다(한국어화). 에이전트의 두뇌(단락[A] agent.ReporterDefaultPrompt)와 트리거 주입
-// 메시지(reporterToolCallMessage)는 모델 입력이라 중국어 원문을 보존하지만, 이 이름·설명은
+// 라벨이다(한국어화). 에이전트의 두뇌(단락[A] agent.ReporterDefaultPrompt)는 모델 입력이고,
+// 트리거 주입 메시지(reporterToolCallMessage)는 전면 한국어화 방침에 따라 번역되었다. 이 이름·설명은
 // `agentDTO` 로 system/agents UI 에만 렌더되고(server_mgmt.go) 어떤 프롬프트·에이전트 선택에도
 // 들어가지 않는 순수 UI 라벨이라 한국어화한다(BRIEF 사용자 노출 산출물 한국어화 범위). 트리거는
 // report_finding 도구 호출 기반(OnToolCall·결정적)이라 reporter 는 key "reporter" 로 참조될 뿐

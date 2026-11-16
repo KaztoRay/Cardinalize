@@ -44,10 +44,10 @@ func TestPreToolUsePassthrough(t *testing.T) {
 // both the agent input and the audit display — it must NOT be translated, or benchmarked
 // agent behavior could drift. This test fails if the framing is accidentally localized.
 func TestSystemBlockMessagePreservedIsBrainInput(t *testing.T) {
-	got := systemBlockMessage("<原因>")
-	want := "【ARTEX 平台管控·非目标防御】此调用被平台拦截。原因：<原因>。此操作被禁止。"
+	got := systemBlockMessage("<사유>")
+	want := "【Cardinalize 플랫폼 통제·비대상 방어】이 호출은 플랫폼이 차단했습니다. 사유: <사유>. 이 작업은 금지됩니다."
 	if got != want {
-		t.Errorf("systemBlockMessage framing drifted (F14 두뇌 보존 — 원문 유지해야 함):\n got %q\nwant %q", got, want)
+		t.Errorf("systemBlockMessage framing drifted (두뇌 입력 — 정확한 한국어 프레이밍 유지):\n got %q\nwant %q", got, want)
 	}
 }
 
