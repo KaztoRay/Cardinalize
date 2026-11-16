@@ -10,8 +10,8 @@ import (
 )
 
 // Completer runs one grounded completion (system + user → text). The caller builds it
-// from a model spec (e.g. llm.CompleteSpec with the operator-selected detection or
-// verification model). Injectable so the reviewer unit-tests without an LLM.
+// from the connected LLM profile the operator selected for the detection or the
+// verification role. Injectable so the reviewer unit-tests without an LLM.
 type Completer func(ctx context.Context, system, user string) (string, error)
 
 // CodeFinding is one source-code vulnerability: proposed by the detection model and

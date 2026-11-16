@@ -2,7 +2,9 @@
 
 import * as React from "react";
 
-import { CodeIcon, Loader2Icon, PlayIcon, RotateCcwIcon, SaveIcon } from "lucide-react";
+import Link from "next/link";
+
+import { Loader2Icon, PlayIcon, SaveIcon } from "lucide-react";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
@@ -17,9 +19,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { api } from "@/lib/api";
-import type { CardinalizeModelRoles, CardinalizeModelSpec, CodeReviewStatus } from "@/lib/types";
-
-const FORMATS = ["anthropic", "openai-responses", "openai"];
+import type { CardinalizeModelRoles, CodeReviewStatus, LLMProfile } from "@/lib/types";
 
 function statusTone(s: string): string {
   switch (s) {
@@ -34,16 +34,20 @@ function statusTone(s: string): string {
   }
 }
 
-function ModelRow({
+// RoleSelect binds a role to one of the LLM profiles already connected on the LLM
+// page — the operator selects, never types an endpoint or key.
+function RoleSelect({
   label,
   hint,
-  spec,
+  value,
+  profiles,
   onChange,
 }: {
   label: string;
   hint: string;
-  spec: CardinalizeModelSpec;
-  onChange: (s: CardinalizeModelSpec) => void;
+  value: number;
+  profiles: LLMProfile[];
+  onChange: (id: number) => void;
 }) {
   return (
     <div className="grid gap-2 rounded-lg border p-3">
@@ -51,58 +55,43 @@ function ModelRow({
         <Label className="text-sm">{label}</Label>
         <span className="text-muted-foreground text-xs">{hint}</span>
       </div>
-      <div className="grid gap-2 sm:grid-cols-2">
-        <div className="grid gap-1">
-          <Label className="text-xs">포맷</Label>
-          <Select value={spec.format} onValueChange={(v) => onChange({ ...spec, format: v })}>
-            <SelectTrigger>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {FORMATS.map((f) => (
-                <SelectItem key={f} value={f}>
-                  {f}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-        <div className="grid gap-1">
-          <Label className="text-xs">모델</Label>
-          <Input value={spec.model} onChange={(e) => onChange({ ...spec, model: e.target.value })} placeholder="gpt-5.4-codex" />
-        </div>
-        <div className="grid gap-1">
-          <Label className="text-xs">Base URL</Label>
-          <Input value={spec.base_url} onChange={(e) => onChange({ ...spec, base_url: e.target.value })} placeholder="http://127.0.0.1:8799/chatgpt" />
-        </div>
-        <div className="grid gap-1">
-          <Label className="text-xs">API Key (게이트웨이 경유 시 자리표시자)</Label>
-          <Input value={spec.api_key} onChange={(e) => onChange({ ...spec, api_key: e.target.value })} placeholder="cardinalize-gateway-oauth" />
-        </div>
-      </div>
+      <Select value={value > 0 ? String(value) : undefined} onValueChange={(v) => onChange(Number(v))}>
+        <SelectTrigger>
+          <SelectValue placeholder="연결된 LLM 프로필 선택" />
+        </SelectTrigger>
+        <SelectContent>
+          {profiles.map((p) => (
+            <SelectItem key={p.id} value={p.id}>
+              {p.name}
+              <span className="text-muted-foreground">
+                {" "}
+                · {p.format}/{p.model}
+                {p.is_default ? " · 활성" : ""}
+              </span>
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
     </div>
   );
 }
 
 export function CodeReviewPanel() {
   const [roles, setRoles] = React.useState<CardinalizeModelRoles | null>(null);
-  const [def, setDef] = React.useState<CardinalizeModelRoles | null>(null);
+  const [profiles, setProfiles] = React.useState<LLMProfile[]>([]);
   const [savingRoles, setSavingRoles] = React.useState(false);
 
   const [source, setSource] = React.useState("");
   const [status, setStatus] = React.useState<CodeReviewStatus | null>(null);
 
-  React.useEffect(() => {
-    void api
-      .modelRoles()
-      .then((r) => {
-        setRoles(r.roles);
-        setDef(r.default);
-      })
-      .catch(() => {});
-    void load();
-    const t = setInterval(() => void load(), 4000);
-    return () => clearInterval(t);
+  const loadRoles = React.useCallback(async () => {
+    try {
+      const [r, ps] = await Promise.all([api.modelRoles(), api.llmProfiles()]);
+      setProfiles(ps);
+      setRoles(r.roles);
+    } catch {
+      /* ignore */
+    }
   }, []);
 
   const load = React.useCallback(async () => {
@@ -113,8 +102,19 @@ export function CodeReviewPanel() {
     }
   }, []);
 
+  React.useEffect(() => {
+    void loadRoles();
+    void load();
+    const t = setInterval(() => void load(), 4000);
+    return () => clearInterval(t);
+  }, [loadRoles, load]);
+
   async function saveRoles() {
     if (!roles) return;
+    if (!roles.detection_profile_id || !roles.verification_profile_id) {
+      toast.error("탐지 모델과 검증 모델을 모두 선택해 주세요");
+      return;
+    }
     setSavingRoles(true);
     try {
       await api.setModelRoles(roles);
@@ -144,44 +144,46 @@ export function CodeReviewPanel() {
 
   return (
     <div className="flex flex-col gap-5">
-      <div className="grid gap-0.5">
-        <h2 className="flex items-center gap-2 font-semibold text-lg tracking-tight">
-          <CodeIcon className="size-4" /> 소스 코드 취약점 점검
-        </h2>
-        <p className="text-muted-foreground text-sm">
-          오픈소스 저장소 URL(자동 클론) 또는 로컬 경로(디컴파일된 APK·펌웨어 소스)를 주면, 탐지 모델이
-          취약점을 제안하고 검증 모델이 코드 근거로 확정/반증합니다.
-        </p>
-      </div>
-
-      {/* 모델 역할 */}
+      {/* 모델 역할: 연결된 LLM 프로필에서 선택 */}
       {roles && (
         <div className="grid gap-2">
           <div className="flex items-center justify-between">
             <h3 className="font-medium text-sm">모델 역할</h3>
-            <div className="flex gap-2">
-              {def && (
-                <Button size="sm" variant="ghost" onClick={() => setRoles(def)}>
-                  <RotateCcwIcon /> 기본값(Codex·Claude)
-                </Button>
-              )}
-              <Button size="sm" variant="outline" onClick={() => void saveRoles()} disabled={savingRoles}>
-                {savingRoles ? <Loader2Icon className="animate-spin" /> : <SaveIcon />} 저장
-              </Button>
-            </div>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => void saveRoles()}
+              disabled={savingRoles || profiles.length === 0}
+            >
+              {savingRoles ? <Loader2Icon className="animate-spin" /> : <SaveIcon />} 저장
+            </Button>
           </div>
-          <ModelRow
-            label="탐지 모델 (Detection)"
-            hint="취약점을 제안합니다. 권장: Codex(OpenAI)."
-            spec={roles.detection}
-            onChange={(s) => setRoles({ ...roles, detection: s })}
-          />
-          <ModelRow
-            label="검증 모델 (Verification)"
-            hint="제안된 취약점을 코드 근거로 확정/반증합니다. 권장: Claude."
-            spec={roles.verification}
-            onChange={(s) => setRoles({ ...roles, verification: s })}
-          />
+          {profiles.length === 0 ? (
+            <div className="rounded-lg border border-dashed p-4 text-center text-muted-foreground text-sm">
+              연결된 LLM 프로필이 없습니다. 먼저{" "}
+              <Link href="/system/llm" className="underline underline-offset-2">
+                LLM 설정
+              </Link>
+              에서 모델을 연결해 주세요.
+            </div>
+          ) : (
+            <>
+              <RoleSelect
+                label="탐지 모델 (Detection)"
+                hint="취약점을 제안합니다. 권장: Codex(OpenAI) 프로필."
+                value={roles.detection_profile_id}
+                profiles={profiles}
+                onChange={(id) => setRoles({ ...roles, detection_profile_id: id })}
+              />
+              <RoleSelect
+                label="검증 모델 (Verification)"
+                hint="제안된 취약점을 코드 근거로 확정/반증합니다. 권장: Claude 프로필."
+                value={roles.verification_profile_id}
+                profiles={profiles}
+                onChange={(id) => setRoles({ ...roles, verification_profile_id: id })}
+              />
+            </>
+          )}
         </div>
       )}
 

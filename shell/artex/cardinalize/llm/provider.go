@@ -55,8 +55,8 @@ func DefaultModelRoles(gatewayBase string) ModelRoles {
 		gatewayBase = "http://127.0.0.1:8799"
 	}
 	return ModelRoles{
-		Detection:    ModelSpec{Format: norma.FormatOpenAIResponses, Model: "gpt-5.4-codex", BaseURL: gatewayBase + "/chatgpt", APIKey: "cardinalize-gateway-oauth"},
-		Verification: ModelSpec{Format: norma.FormatAnthropic, Model: "claude-opus-4-5", BaseURL: gatewayBase + "/claude", APIKey: "cardinalize-gateway-oauth"},
+		Detection:    ModelSpec{Format: norma.FormatOpenAIResponses, Model: "gpt-5.5-codex", BaseURL: gatewayBase + "/chatgpt", APIKey: "cardinalize-gateway-oauth"},
+		Verification: ModelSpec{Format: norma.FormatAnthropic, Model: "claude-opus-5-5", BaseURL: gatewayBase + "/claude", APIKey: "cardinalize-gateway-oauth"},
 	}
 }
 
@@ -95,11 +95,11 @@ type RoleModelMap struct {
 // DefaultRoleModelMap returns the standard role split (strong/cheap by role).
 func DefaultRoleModelMap() RoleModelMap {
 	return RoleModelMap{Models: map[Role]ModelSpec{
-		RolePlanner:      {Format: norma.FormatAnthropic, Model: "claude-opus-4-5"},
-		RoleHypothesizer: {Format: norma.FormatAnthropic, Model: "claude-sonnet-4-5"},
-		RoleDisconfirmer: {Format: norma.FormatAnthropic, Model: "claude-opus-4-5"},
-		RoleParser:       {Format: norma.FormatAnthropic, Model: "claude-haiku-4-5"},
-		RoleReporter:     {Format: norma.FormatAnthropic, Model: "claude-sonnet-4-5"},
+		RolePlanner:      {Format: norma.FormatAnthropic, Model: "claude-opus-5-5"},
+		RoleHypothesizer: {Format: norma.FormatAnthropic, Model: "claude-sonnet-5-5"},
+		RoleDisconfirmer: {Format: norma.FormatAnthropic, Model: "claude-opus-5-5"},
+		RoleParser:       {Format: norma.FormatAnthropic, Model: "claude-haiku-5-5"},
+		RoleReporter:     {Format: norma.FormatAnthropic, Model: "claude-sonnet-5-5"},
 	}}
 }
 
@@ -108,7 +108,7 @@ func DefaultRoleModelMap() RoleModelMap {
 // gateway strips the placeholder key and injects the OAuth bearer.
 func ViaClaudeSubscription(gatewayClaudeBaseURL, model string) RoleModelMap {
 	if model == "" {
-		model = "claude-opus-4-5"
+		model = "claude-opus-5-5"
 	}
 	m := map[Role]ModelSpec{}
 	for _, r := range AllRoles {

@@ -1082,6 +1082,10 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/cardinalize/codereview", s.cardinalizeCodeReviewStatus)
 	mux.HandleFunc("POST /api/cardinalize/codereview/run", s.cardinalizeCodeReviewRun)
 
+	// 버그바운티 제출용 Markdown 리포트 내보내기(단일 발견 / 작업 전체)
+	mux.HandleFunc("GET /api/cardinalize/findings/{id}/report", s.cardinalizeFindingReport)
+	mux.HandleFunc("GET /api/cardinalize/tasks/{id}/report", s.cardinalizeTaskReport)
+
 	// 차단 규칙 관리
 	mux.HandleFunc("GET /api/intercept/rules", s.interceptListRules)
 	mux.HandleFunc("POST /api/intercept/rules", s.interceptCreateRule)

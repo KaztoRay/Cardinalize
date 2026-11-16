@@ -2,7 +2,7 @@
 
 import * as React from "react";
 
-import { Loader2Icon, ShieldCheckIcon } from "lucide-react";
+import { DownloadIcon, Loader2Icon, ShieldCheckIcon } from "lucide-react";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
@@ -65,6 +65,19 @@ export function FindingVerifyPanel({
   const [kind, setKind] = React.useState(KIND_BY_CLASS[vulnclass?.toLowerCase()] ?? "");
   const [verdict, setVerdict] = React.useState<FindingVerdict | null>(null);
   const [busy, setBusy] = React.useState(false);
+  const [exporting, setExporting] = React.useState(false);
+
+  async function exportReport() {
+    setExporting(true);
+    try {
+      await api.exportFindingReport(findingId);
+      toast.success("리포트(.md)를 내보냈습니다");
+    } catch (e) {
+      toast.error(`내보내기 실패: ${(e as Error).message}`);
+    } finally {
+      setExporting(false);
+    }
+  }
 
   // 캐시된 판정 + 트래픽에서 대상 URL 프리필
   React.useEffect(() => {
@@ -121,12 +134,23 @@ export function FindingVerifyPanel({
         <h3 className="flex items-center gap-2 font-medium text-sm">
           <ShieldCheckIcon className="size-4" /> Cardinalize 검증
         </h3>
-        {verdict && (
-          <Badge variant="outline" className={statusTone(verdict.status)}>
-            {statusLabel[verdict.status] ?? verdict.status}
-            {verdict.status === "confirmed" ? ` · 신뢰도 ${(verdict.confidence * 100).toFixed(0)}%` : ""}
-          </Badge>
-        )}
+        <div className="flex items-center gap-2">
+          {verdict && (
+            <Badge variant="outline" className={statusTone(verdict.status)}>
+              {statusLabel[verdict.status] ?? verdict.status}
+              {verdict.status === "confirmed" ? ` · 신뢰도 ${(verdict.confidence * 100).toFixed(0)}%` : ""}
+            </Badge>
+          )}
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => void exportReport()}
+            disabled={exporting}
+            title="버그바운티 제출용 Markdown 리포트 내보내기"
+          >
+            {exporting ? <Loader2Icon className="animate-spin" /> : <DownloadIcon />} 리포트 .md
+          </Button>
+        </div>
       </div>
       <p className="mt-1 text-muted-foreground text-xs leading-relaxed">
         결정적 검증기로 익스플로잇을 실제 재현해 확정합니다(비파괴 증명). 범위 내 대상만, 쿼리 파라미터가 있는

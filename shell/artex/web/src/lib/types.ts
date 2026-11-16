@@ -1697,16 +1697,11 @@ export interface FindingVerdict {
   verified_at: string;
 }
 
-// Cardinalize 모델 역할(탐지/검증) + 소스 코드 점검
-export interface CardinalizeModelSpec {
-  format: string;
-  model: string;
-  base_url: string;
-  api_key: string;
-}
+// Cardinalize 모델 역할(탐지/검증) + 소스 코드 점검.
+// 역할은 LLM 페이지에서 이미 연결한 프로필을 가리킴(직접 입력이 아님); 0 = 미선택(활성 프로필로 폴백).
 export interface CardinalizeModelRoles {
-  detection: CardinalizeModelSpec;
-  verification: CardinalizeModelSpec;
+  detection_profile_id: number;
+  verification_profile_id: number;
 }
 export interface CodeFinding {
   file: string;

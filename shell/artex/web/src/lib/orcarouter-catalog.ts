@@ -68,11 +68,11 @@ export const ORCAROUTER_SEED_MODELS: CatalogModel[] = [
     },
   },
   {
-    id: "anthropic/claude-opus-4.8",
+    id: "anthropic/claude-opus-5.5",
     capabilities: {
       endpointTypes: ["anthropic"],
       inputModalities: ["text", "image"],
-      contextLength: 200000,
+      contextLength: 1000000,
     },
   },
   {

@@ -214,6 +214,25 @@ export function sseUrl(path: string): string {
   return token ? `${base}${path}${sep}token=${encodeURIComponent(token)}` : `${base}${path}`;
 }
 
+// downloadMarkdown fetches a .md export (Bearer-authenticated) and saves it as a
+// file in the browser. Used for the bug-bounty report exports.
+async function downloadMarkdown(path: string, filename: string): Promise<void> {
+  const token = getToken();
+  const r = await fetch(`/api${path}`, {
+    headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+  });
+  if (!r.ok) throw new Error(`내보내기 실패: ${r.status}`);
+  const blob = await r.blob();
+  const objUrl = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = objUrl;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(objUrl);
+}
+
 const get = <T>(p: string) => http<T>(p);
 const post = <T>(p: string, body?: unknown) =>
   http<T>(p, { method: "POST", body: body ? JSON.stringify(body) : undefined });
@@ -1043,11 +1062,17 @@ export const api = {
   runBenchmark: () => post<{ ok: boolean }>("/cardinalize/benchmark/run"),
 
   // --- Cardinalize 모델 역할(탐지/검증) + 소스 코드 점검 ---
-  modelRoles: () => get<{ roles: CardinalizeModelRoles; default: CardinalizeModelRoles }>("/cardinalize/models/roles"),
+  modelRoles: () =>
+    get<{ roles: CardinalizeModelRoles; active_profile_id: number }>("/cardinalize/models/roles"),
   setModelRoles: (roles: CardinalizeModelRoles) =>
     post<{ ok: boolean; roles: CardinalizeModelRoles }>("/cardinalize/models/roles", roles),
   codeReviewStatus: () => get<CodeReviewStatus>("/cardinalize/codereview"),
   runCodeReview: (source: string) => post<{ ok: boolean }>("/cardinalize/codereview/run", { source }),
+  // 버그바운티 제출용 Markdown(.md) 리포트 내보내기(단일 발견 / 작업 전체) — 브라우저 다운로드.
+  exportFindingReport: (findingId: string) =>
+    downloadMarkdown(`/cardinalize/findings/${findingId}/report`, `cardinalize-finding-${findingId}.md`),
+  exportTaskReport: (taskId: string) =>
+    downloadMarkdown(`/cardinalize/tasks/${taskId}/report`, `cardinalize-task-${taskId}-report.md`),
   // 폴링 체인의 실제 순서 + 각 설정의 서킷 브레이커 상태.
   llmPool: () => get<LLMPoolStatus>("/llm/pool"),
   // 서킷 브레이커 해제, 다음 호출이 즉시 해당 설정을 재시도; id 미전달 = 전체 해제.

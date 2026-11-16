@@ -45,7 +45,6 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { api } from "@/lib/api";
-import { CodeReviewPanel } from "./_components/code-review";
 import { IntelStatusPanel } from "./_components/intel-status";
 import { SubscriptionPanel } from "./_components/subscription";
 import { ValidatorBenchmarkPanel } from "./_components/validator-benchmark";
@@ -105,12 +104,12 @@ const marketplaceBaseURLFromARN = (arn: string) => {
   return region ? `https://bedrock-runtime.${region}.amazonaws.com` : "";
 };
 const MODEL_PLACEHOLDERS: Record<LLMProfile["format"], string> = {
-  anthropic: "claude-opus-4-8",
-  openai: "claude-opus-4-8",
-  "openai-responses": "claude-opus-4-8",
+  anthropic: "claude-opus-5-5",
+  openai: "gpt-5.5",
+  "openai-responses": "gpt-5.5-codex",
   ollama: "예: llama3.2",
   "ollama-remote": "예: qwen3:8b",
-  bedrock: "us.anthropic.claude-sonnet-4-6",
+  bedrock: "us.anthropic.claude-sonnet-5-5",
   "bedrock-converse": "예: zai.glm-4.7 또는 사용 중인 Bedrock 모델 ID",
   "bedrock-marketplace":
     "arn:aws:sagemaker:us-east-1:123456789012:endpoint/my-model",
@@ -1930,7 +1929,6 @@ export default function LLMPage() {
           <TabsTrigger value="subscription">구독 로그인</TabsTrigger>
           <TabsTrigger value="intel">위협 인텔</TabsTrigger>
           <TabsTrigger value="validators">검증기</TabsTrigger>
-          <TabsTrigger value="codereview">소스 점검</TabsTrigger>
           <TabsTrigger value="retry">{t("page.tab.retry")}</TabsTrigger>
         </TabsList>
 
@@ -2067,10 +2065,6 @@ export default function LLMPage() {
 
         <TabsContent value="validators" className="mt-4">
           <ValidatorBenchmarkPanel />
-        </TabsContent>
-
-        <TabsContent value="codereview" className="mt-4">
-          <CodeReviewPanel />
         </TabsContent>
 
         <TabsContent value="retry" className="mt-4">
