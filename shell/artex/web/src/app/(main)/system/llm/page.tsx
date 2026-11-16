@@ -47,6 +47,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { api } from "@/lib/api";
 import { IntelStatusPanel } from "./_components/intel-status";
 import { SubscriptionPanel } from "./_components/subscription";
+import { ValidatorBenchmarkPanel } from "./_components/validator-benchmark";
 import {
   type CyberAccessProgram,
   daybreakEditorState,
@@ -1927,6 +1928,7 @@ export default function LLMPage() {
           <TabsTrigger value="profiles">{t("page.tab.profiles")}</TabsTrigger>
           <TabsTrigger value="subscription">구독 로그인</TabsTrigger>
           <TabsTrigger value="intel">위협 인텔</TabsTrigger>
+          <TabsTrigger value="validators">검증기</TabsTrigger>
           <TabsTrigger value="retry">{t("page.tab.retry")}</TabsTrigger>
         </TabsList>
 
@@ -2059,6 +2061,10 @@ export default function LLMPage() {
 
         <TabsContent value="intel" className="mt-4">
           <IntelStatusPanel />
+        </TabsContent>
+
+        <TabsContent value="validators" className="mt-4">
+          <ValidatorBenchmarkPanel />
         </TabsContent>
 
         <TabsContent value="retry" className="mt-4">

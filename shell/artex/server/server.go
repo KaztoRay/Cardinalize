@@ -1063,6 +1063,10 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/intel/status", s.intelStatus)
 	mux.HandleFunc("POST /api/intel/refresh", s.intelRefresh)
 
+	// Cardinalize 검증기 벤치마크(결정적 프로브 탐지율·오탐율 스코어카드)
+	mux.HandleFunc("GET /api/cardinalize/benchmark", s.cardinalizeBenchmarkStatus)
+	mux.HandleFunc("POST /api/cardinalize/benchmark/run", s.cardinalizeBenchmarkRun)
+
 	// 차단 규칙 관리
 	mux.HandleFunc("GET /api/intercept/rules", s.interceptListRules)
 	mux.HandleFunc("POST /api/intercept/rules", s.interceptCreateRule)

@@ -1655,3 +1655,30 @@ export interface IntelStatus {
   cwe?: { count: number; version?: string; last_sync?: string };
   kev?: { count: number; version?: string; released?: string };
 }
+
+// Cardinalize 검증기 벤치마크(GET /api/cardinalize/benchmark)
+export interface BenchmarkCase {
+  name: string;
+  kind: string;
+  vulnerable: boolean;
+  confirmed: boolean;
+  outcome: "TP" | "FP" | "TN" | "FN";
+  ms: number;
+}
+export interface BenchmarkStatus {
+  running: boolean;
+  ran_at?: string;
+  last_error?: string;
+  summary?: {
+    cases: number;
+    tp: number;
+    fp: number;
+    tn: number;
+    fn: number;
+    detection_rate: number;
+    false_positive_rate: number;
+    precision: number;
+  };
+  cases?: BenchmarkCase[];
+  markdown?: string;
+}

@@ -97,6 +97,7 @@ import type {
   ToolStat,
   TrafficDetail,
   TrafficEvidenceRef,
+  BenchmarkStatus,
   IntelStatus,
   SubscriptionStatus,
   TrafficEvidenceRole,
@@ -1020,6 +1021,10 @@ export const api = {
   // --- Cardinalize 위협 인텔리전스(CVE / CWE / CISA KEV) ---
   intelStatus: () => get<IntelStatus>("/intel/status"),
   refreshIntel: () => post<{ ok: boolean }>("/intel/refresh"),
+
+  // --- Cardinalize 검증기 벤치마크 ---
+  benchmarkStatus: () => get<BenchmarkStatus>("/cardinalize/benchmark"),
+  runBenchmark: () => post<{ ok: boolean }>("/cardinalize/benchmark/run"),
   // 폴링 체인의 실제 순서 + 각 설정의 서킷 브레이커 상태.
   llmPool: () => get<LLMPoolStatus>("/llm/pool"),
   // 서킷 브레이커 해제, 다음 호출이 즉시 해당 설정을 재시도; id 미전달 = 전체 해제.
