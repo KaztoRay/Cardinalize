@@ -40,7 +40,7 @@ const SELECT_CLASS = "h-9 w-full rounded-md border border-input bg-background px
 
 function withoutLegacySplunkCandidates(logSource: string): string {
   const lines = logSource.split("\n");
-  const kept = lines.filter((line) => !/^\s*Splunk (?:설정 후보|配置候选)[：:]/.test(line));
+  const kept = lines.filter((line) => !/^\s*Splunk 설정 후보[：:]/.test(line));
   return kept.length === lines.length ? logSource : kept.join("\n").trim();
 }
 

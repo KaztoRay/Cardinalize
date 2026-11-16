@@ -22,10 +22,10 @@ import (
 //	(1) 도구 설명·스키마 description: report_finding 의 evidence_hint_id·hints.text,
 //	    bind_finding_traffic 의 wrTool 설명·finding_id strParam. LLM 이 읽는 도구
 //	    정의라 두뇌 입력이다.
-//	(2) 마이그레이션 매칭 문자열: seedFindingWorkflowTools 의 legacy 변수(옛 traffic_search
-//	    설명)는 traffic.TrafficSearchDescription(그 자체도 중국어 도구 설명)으로 올리는
-//	    UPDATE … WHERE description=$2 의 비교값이다. 번역하면 기존 행과 매칭되지 않아
-//	    업그레이드가 멈춘다.
+//	(2) 마이그레이션 매칭 문자열: seedFindingWorkflowTools 의 legacy 변수는 옛 중국어
+//	    traffic_search 설명이며, 이를 한국어 traffic.TrafficSearchDescription 으로 올리는
+//	    UPDATE … WHERE description=$2 의 비교값이다. legacy 를 번역하면 기존(중국어) 행과
+//	    매칭되지 않아 업그레이드가 멈추므로 원문 그대로 둔다.
 //	(3) actool.Errorf 도구 결과: agentFindingTrafficAccess 의 오류들은 유일 호출처
 //	    toolBindFindingTraffic(이 파일)과 get_finding_traffic(finding_traffic.go) 두
 //	    도구에서 모두 actool.Errorf(err.Error()) 로 감싸 에이전트에게 되돌아가고,

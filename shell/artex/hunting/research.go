@@ -668,7 +668,7 @@ func researchCVEs(text string) []string {
 
 func researchGenericName(term string) bool {
 	switch strings.ToLower(strings.TrimSpace(term)) {
-	case "cve", "rce", "xss", "sqli", "php", "취약점", "vulnerability", "vulnerabilities", "exploit", "漏洞":
+	case "cve", "rce", "xss", "sqli", "php", "취약점", "vulnerability", "vulnerabilities", "exploit":
 		return true
 	}
 	return false

@@ -240,17 +240,17 @@ func TestNotifyEndToEndRealtimeDelivery(t *testing.T) {
 		"kind":   notify.KindDingTalk,
 		"config": map[string]any{"webhook": hook.URL},
 	})
-	f.record(t, "SQL注入", "high")
+	f.record(t, "SQL 인젝션", "high")
 	f.deliver(t, chID, "")
 
 	if hook.count() != 1 {
 		t.Fatalf("메시지가 1 건 발송되어야 하는데, 실제 %d", hook.count())
 	}
 	text := markdownText(t, hook.last(t))
-	// "SQL注入" 은 입력으로 넣은 취약점 제목이라 카드에 그대로 에코된다(사용자 데이터,
-	// 번역 대상 아님). "높음"·"개요" 는 렌더 라벨이다 — 심각도는 notify.SeverityLabel("high")
-	// 가 내는 "🟠 높음", 요약 머리글은 writeItem 이 붙이는 "**개요**:" 에 각각 들어 있다.
-	for _, want := range []string{"SQL注入", "높음", "개요"} {
+	// "SQL 인젝션" 은 입력으로 넣은 취약점 제목이라 카드에 그대로 에코된다(사용자 데이터).
+	// "높음"·"개요" 는 렌더 라벨이다 — 심각도는 notify.SeverityLabel("high") 가 내는
+	// "🟠 높음", 요약 머리글은 writeItem 이 붙이는 "**개요**:" 에 각각 들어 있다.
+	for _, want := range []string{"SQL 인젝션", "높음", "개요"} {
 		if !strings.Contains(text, want) {
 			t.Fatalf("메시지 본문에 %q 가 없다:\n%s", want, text)
 		}
@@ -737,8 +737,8 @@ func TestNotifyNoDeepLinkWithoutBaseURL(t *testing.T) {
 		t.Fatalf("외부 주소 미설정 시에는 markdown 을 발송해야 하는데, %v 를 받음", body["msgtype"])
 	}
 	// 상세 링크 머리글은 markdown.go 가 "[상세 보기](URL)" 로 렌더한다 — 외부 주소가
-	// 없으면 이 링크가 아예 나오지 않아야 한다(옛 중국어 "查看详情" 를 검사하면 라벨이
-	// 한국어로 바뀐 지금은 항상 통과해 회귀를 못 잡는다).
+	// 없으면 이 링크가 아예 나오지 않아야 한다(옛 라벨을 검사하면 라벨이 한국어로 바뀐
+	// 지금은 항상 통과해 회귀를 못 잡는다).
 	if text := markdownText(t, body); strings.Contains(text, "상세 보기") {
 		t.Fatalf("외부 주소 미설정 시에는 상세 링크가 나오면 안 된다:\n%s", text)
 	}

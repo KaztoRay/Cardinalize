@@ -62,7 +62,7 @@ func TestTemplateCannotReachUnknownData(t *testing.T) {
 		t.Fatal("존재하지 않는 필드에 접근하면 오류가 나야 합니다")
 	}
 	// 오류에 템플릿 컨텍스트의 실제 내용(취약점 제목/요약)이 나타나면 안 된다.
-	for _, leak := range []string{"SQL注入", "参数 id"} {
+	for _, leak := range []string{"SQL 인젝션", "파라미터 id"} {
 		if strings.Contains(err.Error(), leak) {
 			t.Errorf("템플릿 오류가 메시지 내용 %q 를 노출했습니다: %v", leak, err)
 		}
