@@ -33,10 +33,57 @@ var AllRoles = []Role{RolePlanner, RoleHypothesizer, RoleDisconfirmer, RoleParse
 // ModelSpec is one role's routing: a norma wire format, a model slug, and optional
 // BaseURL/APIKey (set both when routing through the Cardinalize subscription gateway).
 type ModelSpec struct {
-	Format  norma.Format
-	Model   string
-	BaseURL string
-	APIKey  string
+	Format  norma.Format `json:"format"`
+	Model   string       `json:"model"`
+	BaseURL string       `json:"base_url"`
+	APIKey  string       `json:"api_key"`
+}
+
+// ModelRoles pins a model to each Cardinalize task-model role the operator configures
+// in settings: Detection proposes vulnerabilities, Verification adversarially confirms
+// or refutes them. The defaults match the recommended split — Codex (OpenAI) for
+// detection, Claude (Anthropic) for verification — both via the subscription gateway.
+type ModelRoles struct {
+	Detection    ModelSpec `json:"detection"`
+	Verification ModelSpec `json:"verification"`
+}
+
+// DefaultModelRoles returns the recommended detection=Codex / verification=Claude split
+// routed through the local subscription gateway (gatewayBase e.g. http://127.0.0.1:8799).
+func DefaultModelRoles(gatewayBase string) ModelRoles {
+	if gatewayBase == "" {
+		gatewayBase = "http://127.0.0.1:8799"
+	}
+	return ModelRoles{
+		Detection:    ModelSpec{Format: norma.FormatOpenAIResponses, Model: "gpt-5.4-codex", BaseURL: gatewayBase + "/chatgpt", APIKey: "cardinalize-gateway-oauth"},
+		Verification: ModelSpec{Format: norma.FormatAnthropic, Model: "claude-opus-4-5", BaseURL: gatewayBase + "/claude", APIKey: "cardinalize-gateway-oauth"},
+	}
+}
+
+// Valid reports whether a spec has a format + model (the minimum to run).
+func (s ModelSpec) Valid() bool { return s.Format != "" && s.Model != "" }
+
+// CompleteSpec runs one single-turn completion on an explicit ModelSpec (no role map),
+// used by the code-review and other model-role features.
+func CompleteSpec(ctx context.Context, spec ModelSpec, system, user string, temperature float64, maxTokens int) (string, error) {
+	provider, err := norma.NewProvider(norma.Config{Format: spec.Format, BaseURL: spec.BaseURL, APIKey: spec.APIKey, Model: spec.Model})
+	if err != nil {
+		return "", fmt.Errorf("llm: build provider: %w", err)
+	}
+	if maxTokens <= 0 {
+		maxTokens = 4096
+	}
+	temp := temperature
+	msg, _, _, err := provider.Complete(ctx, norma.CompletionRequest{
+		System:      []string{system},
+		Messages:    []norma.Message{norma.UserText(user)},
+		MaxTokens:   maxTokens,
+		Temperature: &temp,
+	})
+	if err != nil {
+		return "", err
+	}
+	return msg.Text(), nil
 }
 
 // RoleModelMap maps each role to a ModelSpec. Defaults route to Anthropic Claude via
