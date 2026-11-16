@@ -1,4 +1,4 @@
-// 지원 locale 과 기본값. 이 저장소는 ARTEX 한국어판이므로 locale 은 "ko" 하나뿐이다.
+// 지원 locale 과 기본값. 이 저장소는 Cardinalize 한국어판이므로 locale 은 "ko" 하나뿐이다.
 export const LOCALES = ["ko"] as const;
 export type Locale = (typeof LOCALES)[number];
 export const DEFAULT_LOCALE: Locale = "ko";

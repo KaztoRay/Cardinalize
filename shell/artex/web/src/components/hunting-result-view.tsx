@@ -164,7 +164,7 @@ function EvidenceRefs({
             <summary className="cursor-pointer break-all text-xs">
               <span className="font-medium">{event.id}</span> · {new Date(event.timestamp).toLocaleString()} ·{" "}
               {event.event_kind || "이벤트"}
-              {event.known_artex ? " · 등록 ARTEX 검증 표식" : ""}
+              {event.known_artex ? " · 등록 Cardinalize 검증 표식" : ""}
             </summary>
             <div className="mt-3 space-y-2 text-xs">
               <p className="break-all font-mono">ref: {ref}</p>
@@ -489,7 +489,7 @@ export function HuntingResultView({
                           {new Date(collection.scope.end).toLocaleString()}
                         </p>
                         <p className="text-muted-foreground text-xs">
-                          ARTEX 표식 {collection.stats.known_artex}건 · 무효 {collection.stats.invalid_events}건 · 절단{" "}
+                          Cardinalize 표식 {collection.stats.known_artex}건 · 무효 {collection.stats.invalid_events}건 · 절단{" "}
                           {collection.stats.truncated}건 · 대상 필드 누락 {collection.stats.missing_target}건
                         </p>
                         <StringList values={collection.warnings} label="수집 경고" />
@@ -587,7 +587,7 @@ export function HuntingResultView({
                       refs={assessment.known_verification_refs}
                       index={index}
                       conflicts={conflicts}
-                      label="분리한 ARTEX 검증 근거"
+                      label="분리한 Cardinalize 검증 근거"
                     />
                     <StringList values={assessment.next_steps} label="다음 확인" />
                     {assessment.rejected_observations > 0 ? (

@@ -2954,7 +2954,7 @@ export const trafficDetail: TrafficDetail = {
   req: `GET /v1/orders?id=1002 HTTP/1.1
 Host: api.acme.com
 Authorization: Bearer eyJhbGciOiJIUzI1NiJ9...
-User-Agent: ARTEX-worker/1.0
+User-Agent: Cardinalize-worker/1.0
 Accept: application/json
 
 `,
@@ -3211,13 +3211,13 @@ const promptVersions: PromptVersion[] = [
     version: 3,
     ts: T("2026-07-25T10:00:00Z"),
     note: "권한 우회 탐지 유도 강화",
-    template_text: "당신은 ARTEX 의 플래너입니다……",
+    template_text: "당신은 Cardinalize 의 플래너입니다……",
   },
   {
     version: 2,
     ts: T("2026-07-20T10:00:00Z"),
     note: "초기 버전 미세 조정",
-    template_text: "당신은 ARTEX 의 플래너(v2)입니다……",
+    template_text: "당신은 Cardinalize 의 플래너(v2)입니다……",
   },
 ];
 
@@ -3225,7 +3225,7 @@ export function agentDetail(key: string): AgentDetail {
   const a = agents.find((x) => x.key === key) ?? agents[1];
   return {
     agent: a,
-    prompt: `당신은 ARTEX 의 「${a.name}」입니다.\n목표: {{.Goal}}\n자산 개요: {{.AssetSummary}}\n경로 힌트: {{.RouteHint}}\n위 정보를 바탕으로 탐색을 진행하고, 도구를 통해 결과를 그래프에 기록하십시오.`,
+    prompt: `당신은 Cardinalize 의 「${a.name}」입니다.\n목표: {{.Goal}}\n자산 개요: {{.AssetSummary}}\n경로 힌트: {{.RouteHint}}\n위 정보를 바탕으로 탐색을 진행하고, 도구를 통해 결과를 그래프에 기록하십시오.`,
     variables: promptVars,
     versions: promptVersions,
     visibility: { mcp: [1, 2], skill: ["api-recon", "playwright-cli"] },

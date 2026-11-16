@@ -11,7 +11,7 @@ const META_BY_LOCALE = {
   ko: {
     title: "Cardinalize: 자율 AI 레드팀 콘솔",
     description:
-      "ARTEX 기반 다중 AI 에이전트 자율 침투 테스트 · 취약점 진단 · 증거기반 검증 콘솔",
+      "다중 AI 에이전트 자율 침투 테스트 · 취약점 진단 · 증거기반 검증 콘솔",
   },
 } as const;
 

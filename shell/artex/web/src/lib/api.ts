@@ -180,7 +180,7 @@ export async function http<T>(path: string, init?: RequestInit, responseType: "j
 // Token is appended as ?token= because SSE can't carry cookies cross-origin.
 // mockReport returns a canned Markdown report for the demo.
 function mockReport(_task?: string): string {
-  return `# ARTEX 침투 테스트 보고서: Acme Corp
+  return `# Cardinalize 침투 테스트 보고서: Acme Corp
 
 ## 개요
 - 범위: acme.com (www / admin / api / shop / vpn 서브도메인 포함)

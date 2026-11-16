@@ -49,7 +49,7 @@ const FIELD_LABELS: Record<keyof InvestigationMapping, string> = {
   action: "처리 조치",
   status: "응답·처리 상태",
   bytes: "전송 바이트",
-  verification_id: "ARTEX 검증 ID",
+  verification_id: "Cardinalize 검증 ID",
   event_kind: "이벤트 종류",
   response_complete: "응답 완료 여부",
 };

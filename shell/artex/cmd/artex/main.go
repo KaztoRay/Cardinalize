@@ -1,4 +1,4 @@
-// Command artex runs the ARTEX backend: the dual SQLite graph stores,
+// Command artex runs the Cardinalize backend: the dual SQLite graph stores,
 // the event-driven exploration engine, and the JSON HTTP API consumed by the
 // shadcn/ui frontend.
 package main
@@ -28,17 +28,17 @@ import (
 var version = "dev"
 
 const banner = `
-    _    ____ _____ _______  __
-   / \  |  _ \_   _| ____\ \/ /
-  / _ \ | |_) || | |  _|  \  /
- / ___ \|  _ < | | | |___ /  \
-/_/   \_\_| \_\|_| |_____/_/\_\
+  ____              _ _             _ _
+ / ___|__ _ _ __ __| (_)_ __   __ _| (_)_______
+| |   / _` + "`" + ` | '__/ _` + "`" + ` | | '_ \ / _` + "`" + ` | | |_  / _ \
+| |__| (_| | | | (_| | | | | | (_| | | |/ /  __/
+ \____\__,_|_|  \__,_|_|_| |_|\__,_|_|_/___\___|
 `
 
 // printBanner writes the startup banner + version/runtime info to stdout.
 func printBanner(addr string) {
 	fmt.Print(banner)
-	fmt.Println("  AI 자율 침투 테스트 시스템")
+	fmt.Println("  Cardinalize — 자율 AI 레드팀 콘솔")
 	fmt.Printf("  버전 %s  ·  %s/%s  ·  %s  ·  수신 대기 %s\n\n",
 		version, runtime.GOOS, runtime.GOARCH, runtime.Version(), addr)
 }
@@ -121,14 +121,14 @@ func run() int {
 	}
 
 	go func() {
-		log.Printf("ARTEX %s backend listening on %s (data=%s, workers=%d)", version, *addr, *dataDir, mgr.Workers())
+		log.Printf("Cardinalize %s backend listening on %s (data=%s, workers=%d)", version, *addr, *dataDir, mgr.Workers())
 		if err := httpSrv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 			log.Fatalf("serve: %v", err)
 		}
 	}()
 
 	// Cardinalize subscription-OAuth gateway, in-process (127.0.0.1:8799 by default).
-	// A bind failure (e.g. the port is already held) only logs — it never stops ARTEX.
+	// A bind failure (e.g. the port is already held) only logs — it never stops Cardinalize.
 	// Disable with CARDINALIZE_GATEWAY_DISABLED=1.
 	if os.Getenv("CARDINALIZE_GATEWAY_DISABLED") != "1" {
 		go func() {
