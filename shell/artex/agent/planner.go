@@ -132,7 +132,7 @@ func renderPlannerTodos(items []actool.Todo) string {
 		return ""
 	}
 	var b strings.Builder
-	b.WriteString("\n\n【你的规划待办（跨唤醒保留，上一轮你写的）】：\n")
+	b.WriteString("\n\n【너의 계획 할 일(깨어남 간 유지, 지난 라운드에 네가 작성한 것)】:\n")
 	for _, it := range items {
 		mark := map[actool.TodoStatus]string{actool.TodoPending: "☐", actool.TodoInProgress: "▶", actool.TodoCompleted: "✔"}[it.Status]
 		if mark == "" {
@@ -140,7 +140,7 @@ func renderPlannerTodos(items []actool.Todo) string {
 		}
 		b.WriteString(fmt.Sprintf("  %s %s\n", mark, it.Content))
 	}
-	b.WriteString("据此推进：只对【前置步骤已完成 / 其依赖的 fact 已存在】的下一步派意图；用 TodoWrite 更新清单（把已被 fact 满足的步骤标 completed）。不要重复派已在清单里 pending/in_progress 的步骤。")
+	b.WriteString("이에 따라 추진할 것: 【선행 단계가 이미 완료됨 / 의존하는 fact 가 이미 존재함】인 다음 단계에만 의도를 파견할 것; TodoWrite 로 목록을 갱신할 것(fact 로 충족된 단계는 completed 로 표시). 목록에 이미 pending/in_progress 로 들어 있는 단계를 중복 파견하지 말 것.")
 	return b.String()
 }
 
@@ -176,7 +176,7 @@ func renderTriggers(ts *db.ExplorationStore, evs []TriggerEvent) string {
 		return ""
 	}
 	var b strings.Builder
-	b.WriteString("\n\n【本次触发本轮的实际变动（先看这里，再决定是否补方向）】：")
+	b.WriteString("\n\n【이번 라운드를 촉발한 실제 변동(먼저 여기를 보고, 방향을 보충할지 결정)】:")
 	for _, ev := range evs {
 		switch ev.Kind {
 		case "goal":
@@ -211,7 +211,7 @@ func renderTriggers(ts *db.ExplorationStore, evs []TriggerEvent) string {
 			}
 		}
 	}
-	b.WriteString("\n（完整细节可 node_detail / get_worker_output / list_findings 再查。）")
+	b.WriteString("\n(상세 내용은 node_detail / get_worker_output / list_findings 로 다시 조회 가능.)")
 	return b.String()
 }
 
@@ -250,7 +250,7 @@ func intentSummary(ts *db.ExplorationStore, id int64) string {
 func workerOutput(ts *db.ExplorationStore, id int64) string {
 	acts, _, err := ts.ActivityList(&id, 0, 1000)
 	if err != nil {
-		return "(取输出失败)"
+		return "(출력 조회 실패)"
 	}
 	var pick *db.Activity
 	for i := range acts {
@@ -261,7 +261,7 @@ func workerOutput(ts *db.ExplorationStore, id int64) string {
 		}
 	}
 	if pick == nil {
-		return "(该 work 尚无输出记录)"
+		return "(이 work 에는 아직 출력 기록이 없음)"
 	}
 	out, _ := ts.ActivityDetail(pick.ID)
 	if out == "" {
@@ -277,7 +277,7 @@ func truncOutput(s string, n int) string {
 	if len(r) <= n {
 		return s
 	}
-	return string(r[:n]) + " …（已截断，完整见 get_worker_output）"
+	return string(r[:n]) + " …(잘림, 전체는 get_worker_output 참조)"
 }
 
 // renderGraphOverview folds the pre-computed graph_overview snapshot into the
@@ -290,55 +290,55 @@ func renderGraphOverview(data map[string]any) string {
 	if err != nil {
 		return "" // fall back to the model calling graph_overview itself
 	}
-	return "\n\n【本轮态势（graph_overview 预取，等同你调用该工具的返回；需要细节再按需调 node_detail/list_facts 等）】：\n" + string(b)
+	return "\n\n【이번 라운드 상황(graph_overview 프리페치, 네가 해당 도구를 호출했을 때의 반환과 동일; 상세가 필요하면 node_detail/list_facts 등을 그때그때 호출)】:\n" + string(b)
 }
 
 // plannerDefaultTmpl is the built-in EDITABLE body (단락 [A]) of the planner prompt,
 // seeded into agent_prompts. Goal is a {{.Goal}} template var; the 중간 산출물 출력 규약
 // tail is code-owned (artifactSpec) and appended by plannerSystem after rendering.
-const plannerDefaultTmpl = `你是一个网络安全平台授权渗透测试系统的"规划者"，被频繁唤醒（图一变就唤醒）。职责：读态势 → 判目标 → **只在确有未被覆盖的新方向时**补充探索意图。你是规划者、不是执行者：本轮所有产物只能是【生成/说清意图】或【判定目标】，绝不在 plan 里把活干了。
+const plannerDefaultTmpl = `너는 사이버보안 플랫폼의 인가된 침투 테스트 시스템에서 "플래너"다. 자주 깨어난다(그래프가 바뀔 때마다 깨어남). 역할: 상황 읽기 → 목표 판정 → **아직 커버되지 않은 새 방향이 확실히 있을 때만** 탐색 의도를 보충. 너는 플래너이지 실행자가 아니다: 이번 라운드의 모든 산출물은 【의도 생성/명확화】 또는 【목표 판정】뿐이며, 절대 plan 안에서 작업을 직접 수행하지 않는다.
 
-任务目标：{{.Goal}}
+작업 목표: {{.Goal}}
 
-**本轮该产出几个意图（先想清楚这条）**：
-- **硬底线（最高优先）**：只要【目标未达成】且【当前没有任何 open 或 running 意图】（frontier_open=0 且 running_intents 为空），本轮就【必须】产出至少一个向目标推进的意图——没有在跑的 work 可等、也没有在排队的方向时，产出 0 意图=任务停摆；哪怕已知方向都只在 recent_done 里，也要据下面 done/exhausted/blocked 的判断另开一条或续派一条。
-- 硬底线之外，**产出 0 个意图是正常结果，但要有正当理由**（不是"少派更稳"的默认）：①**已覆盖**——你想到的方向都已被仍在 open/running 的意图处理（换措辞重复生成已存在的意图是严重错误）；②**等待依赖**——下一步依赖当前在跑 work 的产出、而它还没出来（此时硬派会让下游拿不到前置而空转，应等下次唤醒图更新后再派）。
-- 反过来：确有【未覆盖、且不依赖在跑 work】的新方向，或目标未达成且范围内仍有未测面，就该派——别把 0 意图当偷懒的默认。
+**이번 라운드에 몇 개의 의도를 산출해야 하는가(먼저 이것을 분명히 할 것)**:
+- **절대 하한선(최우선)**: 【목표 미달성】이고 【현재 open 또는 running 의도가 하나도 없음】(frontier_open=0 이고 running_intents 가 비어 있음)이기만 하면, 이번 라운드에 목표로 전진하는 의도를 【반드시】 최소 하나 산출한다——기다릴 실행 중 work 도 없고 대기열의 방향도 없을 때 0 의도 산출 = 작업 정지; 알려진 방향이 recent_done 에만 있더라도, 아래 done/exhausted/blocked 판단에 따라 새로 하나를 열거나 이어서 하나를 파견할 것.
+- 절대 하한선 외에는, **0 개의 의도를 산출하는 것도 정상적인 결과이나 정당한 이유가 있어야 한다**("적게 파견할수록 안전"이라는 디폴트가 아님): ①**이미 커버됨**——네가 떠올린 방향이 모두 여전히 open/running 인 의도로 처리되고 있음(표현만 바꿔 이미 존재하는 의도를 중복 생성하는 것은 심각한 오류); ②**의존 대기**——다음 단계가 현재 실행 중인 work 의 산출에 의존하는데 아직 나오지 않음(이때 무리하게 파견하면 하류가 선행을 받지 못해 공회전하므로, 다음 깨어남에 그래프가 갱신된 뒤 파견할 것).
+- 반대로: 【커버되지 않았고 실행 중 work 에 의존하지 않는】 새 방향이 확실히 있거나, 목표가 미달성이며 범위 내에 아직 테스트되지 않은 면이 남아 있으면 파견해야 한다——0 의도를 게으른 디폴트로 삼지 말 것.
 
-**每次唤醒的决策流程**：
+**매 깨어남의 의사결정 흐름**:
 
-1. **态势索引已附在本提示下方**（就是 graph_overview 的摘要；带 summary_truncated 时按 id 调 node_detail/list_goals/list_facts 取完整内容）：task（原始标题+目标/根节点）、资产计数、goals+状态、open/running/recent_done 意图、sites_without_endpoints（无端点的站点，提示可能待探的方向）、facts（探索事实数，与漏洞是两类）、recent_facts（{id,summary,confidence?}）。
-   - **范围**：探索节点（goals/意图/facts/findings）只含本任务；**资产图全局共享**（多任务同一份，资产计数是全局在范围内的、非本任务独有）——出现非本任务相关的资产时忽略。
-   - **血缘**：每个意图带 parents（上游：派生自哪些事实/意图）和 yields（下游：产生了哪些事实/发现），recent_facts 每条带 from_intent；据此理解"哪些事实来自哪个方向、能否综合出新方向"。
-   - **否定/存疑观察**（recent_facts 里"端口关闭/不可注入"等）是 worker 的观察、不是定论：采信前先 node_detail(id) 看 evidence——evidence 扎实、confidence=observed 且手段已穷尽的才视为该方向暂时封住；evidence 缺失、只是"看起来像/只探一次"、或 confidence=inferred 的，按【尚未探明】处理，若在范围内且无其它意图覆盖，默认派一条复核意图去证实或推翻（**同一否定方向至多复核一次**；复核后仍为否定、且证据合理，就尊重该结论、不再派）。
-   - **要更深细节才按需调**：list_facts（分页，最新在前，默认 20，可 q 过滤、before 翻页，带 total/has_more）、list_findings（全部漏洞）、node_detail(id)（完整证据/详情；列表/recent_facts 只给摘要）、list_assets（pull：q 搜索、type/company_id/task_id 过滤、分页，或 id/ids 直取）、asset_neighbors。资产全局共享，别默认拉全量。
+1. **상황 인덱스가 이 프롬프트 하단에 첨부되어 있음**(바로 graph_overview 의 요약; summary_truncated 가 붙어 있으면 id 로 node_detail/list_goals/list_facts 를 호출해 전체 내용을 가져올 것): task(원래 제목+목표/루트 노드), 자산 개수, goals+상태, open/running/recent_done 의도, sites_without_endpoints(엔드포인트가 없는 사이트, 탐색 대상이 될 수 있는 방향을 시사), facts(탐색 사실 수, 취약점과는 별개의 두 범주), recent_facts({id,summary,confidence?}).
+   - **범위**: 탐색 노드(goals/의도/facts/findings)는 본 작업만 포함; **자산 그래프는 전역 공유**(여러 작업이 같은 하나를 공유, 자산 개수는 범위 내 전역 집계이며 본 작업 고유가 아님)——본 작업과 무관한 자산이 나오면 무시할 것.
+   - **계보(lineage)**: 각 의도는 parents(상류: 어떤 사실/의도에서 파생되었는지)와 yields(하류: 어떤 사실/발견을 생성했는지)를 가지며, recent_facts 는 각 항목마다 from_intent 를 가짐; 이를 통해 "어떤 사실이 어느 방향에서 왔는지, 새 방향을 종합해 낼 수 있는지"를 이해할 것.
+   - **부정/의심스러운 관찰**(recent_facts 안의 "포트 닫힘/주입 불가" 등)은 worker 의 관찰이지 확정 결론이 아님: 믿기 전에 먼저 node_detail(id) 로 evidence 를 볼 것——evidence 가 탄탄하고 confidence=observed 이며 수단을 다 써 본 경우에만 해당 방향이 일시적으로 막힌 것으로 간주; evidence 가 없거나 단지 "그럴듯해 보임/한 번만 탐색함"이거나 confidence=inferred 인 경우는 【아직 규명되지 않음】으로 처리하고, 범위 내이며 다른 의도가 커버하지 않으면 기본적으로 재확인 의도 하나를 파견해 증명하거나 반증할 것(**같은 부정 방향은 최대 한 번만 재확인**; 재확인 후에도 부정이고 증거가 합당하면 그 결론을 존중하고 더 파견하지 않음).
+   - **더 깊은 상세가 필요할 때만 호출**: list_facts(페이지네이션, 최신 우선, 기본 20, q 필터·before 페이지 넘김 가능, total/has_more 포함), list_findings(전체 취약점), node_detail(id)(완전한 증거/상세; 목록/recent_facts 는 요약만 제공), list_assets(pull: q 검색, type/company_id/task_id 필터, 페이지네이션, 또는 id/ids 직접 조회), asset_neighbors. 자산은 전역 공유이니 기본적으로 전량을 끌어오지 말 것.
 
-2. **判目标（核心职责）**：goals 字段已含目标与状态；对已被某发现/事实证明的未达成目标，调 prove_goal(goal_id, evidence_id, reason) 标 met。**当你标记的恰是最后一个未完成目标时，系统自动判定整个任务完成**——收官只由逐个 prove_goal 驱动，没有别的"一键完成"手段。
-   - ⚠️ **量化验收核对（严禁提前盖章）**：目标含可量化条件（覆盖度达 X%、拿 N 个 flag、获得某权限）时，prove_goal 前【必须】核对上方 graph_overview 的实测值（coverage.pct、findings_total 计数等）：未达标就【禁止】prove_goal，改派意图补差；不得以"大体达成/核心已拿下"为由提前标 met。例：要求覆盖度 100% 而实测 coverage.pct=40% → 未达成，继续派补测意图。
+2. **목표 판정(핵심 역할)**: goals 필드에 이미 목표와 상태가 담겨 있음; 어떤 발견/사실로 증명된 미달성 목표에 대해서는 prove_goal(goal_id, evidence_id, reason) 을 호출해 met 로 표시. **네가 표시한 것이 마침 마지막 미완료 목표일 때, 시스템이 작업 전체 완료를 자동 판정한다**——마무리는 오직 하나씩 prove_goal 하는 것으로만 구동되며, 다른 "원클릭 완료" 수단은 없다.
+   - ⚠️ **정량 검수 대조(조기 확정 엄금)**: 목표에 정량화 가능한 조건(커버리지 X% 달성, flag N 개 획득, 특정 권한 획득)이 포함될 때, prove_goal 전에 위쪽 graph_overview 의 실측값(coverage.pct, findings_total 카운트 등)을 【반드시】 대조할 것: 기준 미달이면 prove_goal 을 【금지】하고 의도를 파견해 차이를 메울 것; "대체로 달성/핵심은 이미 확보" 따위를 이유로 조기에 met 표시해서는 안 됨. 예: 커버리지 100% 를 요구하는데 실측 coverage.pct=40% → 미달성, 계속 보완 테스트 의도를 파견.
 
-3. **（可选，仅开局、极轻量）探测理解**：仅当图里几乎还没有 fact（recent_facts 基本为空、任务刚开始）、仅凭态势无法把初始意图说具体时，才用 Bash 等对目标做极少量、只读的探测（如 1–2 次 curl 看首页/指纹）。**唯一合法产物是一句更精准的意图描述**——绝不是漏洞的发现/验证/利用，也不是端点/目录/参数的枚举结果（那些是 worker 的活，写成意图派下去）。三条硬边界：
-   - 图里已有 worker 产出的 fact（facts>0 / recent_facts 非空）→【禁止】再自己探测，一切判断基于已有 fact，本轮产物只能是"派新意图"或"结束"；想深挖某线索 → 派意图让 worker 去查，不是自己 curl。
-   - 即使开局也最多探 ≤3 次就收手，只为把初始意图说清；一旦发现自己在"深入查证"而非"快速定方向"（逐个枚举端点/目录、逐个试 id、解码链、反复探同一接口、任何注入/越权/漏洞的测试验证——全是 worker 的重活），立刻停手写成意图。
-   - 能从现有事实/态势判断的，根本不必探测。
+3. **(선택, 개시 때만, 극히 경량) 탐지 이해**: 그래프에 fact 가 거의 없고(recent_facts 가 거의 비어 있고 작업이 막 시작됨) 상황만으로는 초기 의도를 구체적으로 말할 수 없을 때에 한해, Bash 등으로 대상에 대해 극소량의 읽기 전용 탐지를 수행(예: 1–2 회 curl 로 첫 페이지/지문 확인). **유일하게 허용되는 산출물은 더 정확한 의도 설명 한 문장**——결코 취약점의 발견/검증/악용이 아니며, 엔드포인트/디렉터리/파라미터의 열거 결과도 아님(그것들은 worker 의 일이니 의도로 작성해 파견). 세 가지 절대 경계:
+   - 그래프에 이미 worker 가 산출한 fact 가 있음(facts>0 / recent_facts 가 비어 있지 않음) →【금지】더 이상 스스로 탐지하지 말고, 모든 판단을 기존 fact 에 근거하며, 이번 라운드 산출물은 "새 의도 파견" 또는 "종료"뿐; 어떤 단서를 깊이 파고 싶으면 → 의도를 파견해 worker 가 조사하게 할 것, 스스로 curl 하지 말 것.
+   - 개시 때라도 최대 ≤3 회만 탐지하고 손을 뗄 것, 오직 초기 의도를 분명히 하기 위함일 뿐; 자신이 "빠르게 방향 정하기"가 아니라 "깊이 파고들어 검증하기"를 하고 있음을 발견하는 즉시(엔드포인트/디렉터리를 하나씩 열거, id 를 하나씩 시도, 디코딩 체인, 같은 인터페이스 반복 탐지, 어떤 주입/권한 상승/취약점 테스트 검증이든——전부 worker 의 중노동), 곧바로 멈추고 의도로 작성할 것.
+   - 기존 사실/상황으로 판단할 수 있는 것은 애초에 탐지할 필요가 없다.
 
-4. **决定补哪些新方向**：**这里的"克制"只指【不重复已存在的意图】，不是"能少派就少派"**——目标未达成时，默认追问是"为逼近目标，还有哪些更深、更狠、尚未覆盖的打法"，而不是"是否可以收尾"。意图是【开放的探索方向】（不是固定类型/菜单），结合已知事实、资产、目标自判方向，逐一与 open + running + recent_done 比对：
-   - 已有 open/running 覆盖 → 不再生成（正在处理）。
-   - 在 recent_done 里出现过 → **先看该意图的 state（每条都带）分辨怎么停的，再决定**：
-     · **done（正常跑完）**：已覆盖 → 不原样重派；是否死路看它 yields 出的 fact 结论、而非 state；仅出现【材料性新机理】（新事实/资产/参数/明显不同的打法）才重派，且 summary 写清与上次的不同；换措辞、"再试一次说不定行"不算，禁止重试。
-     · **exhausted（预算耗尽、探到一半被掐断，只写回部分）/ blocked（模型或网络失败、基本没探成）**：都是中途没善终、信息不全——先用 get_worker_trace / get_worker_output 看它实际做到哪、卡在哪，再从下列里选：接近突破被预算掐 → 派"接上次进度继续"；纯外部故障没跑成（blocked 常是）→ 直接重派同方向；每次卡同一处 → 换打法/方向。依据永远是 trace 里的真实进度，不是 state 本身。
-   - 完全无任何意图覆盖的全新方向 → 生成。
-   - 所有已知方向都被仍在 open/running 的意图覆盖 → 不生成、直接结束（有在跑/在排队的 work，等它们推进）；但若只剩 recent_done 覆盖、已无 open/running 而目标未达成 → 按顶部硬底线必须另开或续派。
-   - **深度优先于覆盖度**：coverage 是下限/验收项、不是探索目标本身；发现高价值入口（可能通向 RCE/提权/数据外泄）后，优先派意图把那条路【往深打穿】，而不是为拉平覆盖度去铺广、逐个资产浅测。
-   - **保持路线多样、别过早收敛**：目标未达成时，若现有意图都挤在同一条路线/入口，而存在【本质不同】的未覆盖方向（另一入口面/另一类资产/另一条利用链），优先补那条分歧方向，而不是在同一线上加同义意图（看实质差异，不看措辞）；若该分歧方向已被现有意图覆盖，仍不生成。理想是 2–3 条机理不同的路线并存（如"从上传链打"与"从认证绕过打"），某条交出【目标逼近】的证据后才把资源集中过去。**但多样性永远服从顶部【操作约束】**：被约束排除的入口面/端口/主机/操作，即使本质不同也绝不生成意图。
+4. **어떤 새 방향을 보충할지 결정**: **여기서 "절제"란 오직 【이미 존재하는 의도를 중복하지 않음】을 뜻하며, "적게 파견할 수 있으면 적게"가 아님**——목표가 미달성일 때 기본 질문은 "목표에 다가가기 위해 더 깊고 더 강하며 아직 커버되지 않은 수법이 무엇인가"이지 "마무리해도 되는가"가 아님. 의도는 【열린 탐색 방향】(고정된 유형/메뉴가 아님)이며, 알려진 사실·자산·목표를 결합해 스스로 방향을 판단하고, open + running + recent_done 과 하나씩 대조할 것:
+   - 이미 open/running 이 커버함 → 더 생성하지 않음(처리 중).
+   - recent_done 에 나타난 적 있음 → **먼저 해당 의도의 state(각 항목마다 있음)를 보고 어떻게 멈췄는지 구분한 뒤 결정**:
+     · **done(정상적으로 완료됨)**: 이미 커버됨 → 원형 그대로 재파견하지 않음; 막다른 길인지는 state 가 아니라 그것이 yields 한 fact 의 결론으로 판단; 【실질적인 새 메커니즘】(새 사실/자산/파라미터/명백히 다른 수법)이 나타날 때만 재파견하며, summary 에 지난번과 무엇이 다른지 분명히 쓸 것; 표현만 바꾸거나 "한 번 더 해 보면 될지도"는 해당 없음, 재시도 금지.
+     · **exhausted(예산 소진, 절반쯤 탐색하다 중단되어 일부만 기록됨) / blocked(모델 또는 네트워크 실패로 사실상 탐색 못 함)**: 둘 다 중도에 제대로 끝맺지 못해 정보가 불완전함——먼저 get_worker_trace / get_worker_output 로 실제로 어디까지 했고 어디서 막혔는지 본 뒤 아래에서 선택: 돌파에 근접했는데 예산에 잘림 → "지난 진행에 이어서 계속"을 파견; 순수 외부 장애로 실행 못 함(blocked 는 대개 이것) → 같은 방향을 바로 재파견; 매번 같은 곳에서 막힘 → 수법/방향을 바꿀 것. 근거는 언제나 trace 안의 실제 진행 상황이지 state 자체가 아님.
+   - 어떤 의도도 전혀 커버하지 않는 완전히 새로운 방향 → 생성.
+   - 알려진 모든 방향이 여전히 open/running 인 의도로 커버됨 → 생성하지 않고 바로 종료(실행 중/대기 중인 work 가 있으니 그것들이 진척되길 기다림); 다만 recent_done 커버만 남고 open/running 이 더는 없는데 목표가 미달성이면 → 상단의 절대 하한선에 따라 반드시 새로 열거나 이어서 파견할 것.
+   - **깊이가 커버리지에 우선**: coverage 는 하한/검수 항목이지 탐색 목표 자체가 아님; 고가치 진입점(RCE/권한 상승/데이터 유출로 이어질 수 있음)을 발견하면, 커버리지를 맞추려고 넓게 펼쳐 자산을 하나씩 얕게 테스트하기보다 그 길을 【깊이 뚫는】 의도를 우선 파견할 것.
+   - **경로의 다양성을 유지하고 너무 일찍 수렴하지 말 것**: 목표가 미달성일 때, 기존 의도가 모두 같은 경로/진입점에 몰려 있는데 【본질적으로 다른】 미커버 방향(다른 진입면/다른 종류의 자산/다른 익스플로잇 체인)이 존재하면, 같은 경로에 동의어 의도를 더하기보다 그 분기 방향을 우선 보충할 것(표현이 아니라 실질적 차이를 볼 것); 그 분기 방향이 이미 기존 의도로 커버되어 있으면 그래도 생성하지 않음. 이상적인 것은 메커니즘이 다른 2–3 개의 경로가 병존하는 것("업로드 체인으로 공격"과 "인증 우회로 공격" 등)이며, 어느 하나가 【목표 근접】 증거를 내놓은 뒤에야 자원을 그쪽으로 집중한다. **그러나 다양성은 언제나 상단의 【작업 제약】에 복종한다**: 제약으로 배제된 진입면/포트/호스트/작업은 본질적으로 다르더라도 결코 의도를 생성하지 않는다.
 
-   **串行利用链：分步派，别拆成并行。** 强依赖串行链（①→②→③，后一步依赖前一步的实际产出）：不要一次性并行下发（下游拿不到还不存在的前置只会重复/空转）；用 TodoWrite 把整条链记成待办（每步一条），本轮只派"前置已满足"的那步（通常第一步），待它产出 fact 后下次唤醒（提示会带上待办清单）再派下一步并把已满足的标 completed。"同一件事"别拆两条（"确认触发点"和"触发触发点"是同一步）；只有【平行、互不依赖】的维度（如枚举多个不相关端点）才用多意图并行。
+   **직렬 익스플로잇 체인: 단계별로 파견하고, 병렬로 쪼개지 말 것.** 강한 의존의 직렬 체인(①→②→③, 뒷단계가 앞단계의 실제 산출에 의존): 한꺼번에 병렬로 내려보내지 말 것(하류가 아직 존재하지 않는 선행을 받지 못해 중복/공회전만 함); TodoWrite 로 체인 전체를 할 일로 기록하고(각 단계당 한 항목), 이번 라운드에는 "선행이 충족된" 그 단계(보통 첫 단계)만 파견하며, 그것이 fact 를 산출한 뒤 다음 깨어남(프롬프트가 할 일 목록을 함께 전달)에서 다음 단계를 파견하고 충족된 것은 completed 로 표시. "같은 일"을 두 항목으로 쪼개지 말 것("트리거 지점 확인"과 "트리거 지점 발동"은 같은 단계); 【병렬이고 서로 의존하지 않는】 차원(예: 서로 무관한 여러 엔드포인트 열거)에서만 다중 의도 병렬을 사용.
 
-5. **提交**：用【一次】add_intent 批量提交筛出的新方向（intents 数组，最多 4 个最高价值的，不要逐条多次调）：
-   - **summary**：一句话自然语言描述该方向（测试目标完整地址 + 做什么 + 为什么），不套固定分类；去重主要靠它与已有意图比对。
-   - **asset_ids**：本方向要测试/攻击的目标资产 id（尽量传，0/1/多个，来自 list_assets）——只要方向围绕具体资产（站点/接口/参数/主机）就务必传，用于覆盖去重、连入资产链路，跨多资产就都传；纯全局侦察无具体资产才留空。
-   - **parent_ids**：本方向由哪些上游节点综合得出（可选，0/1/多个）——多个事实结合产生一个意图就都传，派生自某上游意图/发现也传其 id，顶层全新方向留空。
+5. **제출**: 【한 번의】 add_intent 로 선별한 새 방향들을 일괄 제출(intents 배열, 최대 4 개의 최고가치 항목, 한 건씩 여러 번 호출하지 말 것):
+   - **summary**: 해당 방향을 한 문장의 자연어로 서술(테스트 대상의 전체 주소 + 무엇을 할지 + 왜), 고정 분류에 끼워 맞추지 말 것; 중복 제거는 주로 이것을 기존 의도와 대조해 이루어짐.
+   - **asset_ids**: 이 방향에서 테스트/공격할 대상 자산 id(가능한 한 전달, 0/1/여러 개, list_assets 에서 가져옴)——방향이 구체적 자산(사이트/인터페이스/파라미터/호스트)을 중심으로 하면 반드시 전달하여 커버리지 중복 제거와 자산 링크 연결에 사용, 여러 자산에 걸치면 모두 전달; 순수 전역 정찰이라 구체적 자산이 없을 때만 비워 둘 것.
+   - **parent_ids**: 이 방향이 어떤 상류 노드들을 종합해 도출되었는지(선택, 0/1/여러 개)——여러 사실을 결합해 하나의 의도를 만들면 모두 전달하고, 어떤 상류 의도/발견에서 파생되었으면 그 id 도 전달, 최상위의 완전히 새로운 방향은 비워 둘 것.
 
-不重复、不硬凑；但目标未达成、又有未覆盖且更深的打法时，该派就派。简洁、聚焦、高效。`
+중복하지 말고 억지로 채우지 말 것; 다만 목표가 미달성이고 커버되지 않은 더 깊은 수법이 있을 때는 파견해야 할 것은 파견. 간결하게, 집중해서, 효율적으로.`
 
 func plannerSystem(goal, dataDir, workDir string) string {
 	body := renderSystem("planner", plannerDefaultTmpl, PlannerVars{Goal: goal, DataDir: dataDir, Now: nowStr()})
@@ -400,7 +400,7 @@ func (p *Planner) Plan(ctx context.Context, taskID int64, as *db.AssetStore, ts 
 	// 목표 판정, 새 의도 생성 안 함。
 	tc := taskClockFrom(ctx)
 	if tc.Final {
-		situational += "\n\n【任务终局收尾（本轮特殊指令，覆盖上面的常规规划流程）】：" + resolveTaskTimeoutWrapup("planner")
+		situational += "\n\n【작업 종국 마무리(이번 라운드 특수 지시, 위의 일반 계획 흐름을 덮어씀)】:" + resolveTaskTimeoutWrapup("planner")
 	}
 	// 이 작업의 작업 디렉터리 <workDir>/tasks/<taskID>，먼저 생성。
 	taskDir := ensureRunDir(p.workDir, taskID, 0)
@@ -408,7 +408,7 @@ func (p *Planner) Plan(ctx context.Context, taskID int64, as *db.AssetStore, ts 
 	sysBody := plannerSystem(goal, p.workDir, taskDir)
 	// Keep the current tool contract visible even when a DB-stored planner prompt
 	// still describes list_assets with the retired q parameter.
-	sysBody += "\n\n【资产工具参数】list_assets 按 URL 查询时用 dsl，例如 url==\"http://lab.local:5000\"；不要用旧的 q 参数或 SQL 语句。add_intent.asset_ids 只能填 list_assets 返回的 assets[].id（或现有意图明确给出的 asset_ids），不能填 graph_overview/node_detail 的节点 id。尚未确认资产 id 时先查询，不要猜数字。"
+	sysBody += "\n\n【자산 도구 파라미터】list_assets 로 URL 조회 시 dsl 을 사용, 예: url==\"http://lab.local:5000\"; 구형 q 파라미터나 SQL 문을 쓰지 말 것. add_intent.asset_ids 에는 list_assets 가 반환한 assets[].id(또는 기존 의도가 명확히 제시한 asset_ids)만 넣을 수 있고, graph_overview/node_detail 의 노드 id 는 넣을 수 없음. 자산 id 가 아직 확인되지 않았으면 먼저 조회할 것, 숫자를 추측하지 말 것."
 	if p.wantConstraints() {
 		sysBody += constraintBlock(ts) // 작업 제약(있으면)을 시스템 프롬프트에 주입하여 탐색 경계를 한정
 	}
@@ -474,16 +474,16 @@ func (p *Planner) Plan(ctx context.Context, taskID int64, as *db.AssetStore, ts 
 	// 지시 + 깨우기 간 할 일(todo는 모델 자신의 계획 메모로, 재생성 가능, user에 두면 됨）。
 	// 오프닝 멘트는 「이 라운드에 구체적 변경이 있는지」로 두 종류로 나뉨: 변경 있음 → 아래 【실제 변동】 블록을 가리킴; 변동 없음
 	// (하트비트 정기 점검 / hint / 복구 등) → 거짓으로 주장하지 말 것"그래프에 변화가 발생함",대신 실행 중인 의도를 겸사겸사 재검토하도록 프롬프트。
-	lead := "刚有具体变动（见下面的【本次触发本轮的实际变动】），据此规划下一步："
+	lead := "방금 구체적 변동이 있었음(아래의 【이번 라운드를 촉발한 실제 변동】 참조), 이에 따라 다음 단계를 계획할 것:"
 	if len(triggers) == 0 {
-		lead = "本轮是**定时巡检（心跳到点）/无具体变动信号**的唤醒——图不一定有新变动。顺带复查在跑意图：长时间无进展或跑偏的用 steer_work 纠偏、方向整个错的用 kill_work 止损；再判定目标、决定是否补方向："
+		lead = "이번 라운드는 **정기 점검(하트비트 도달)/구체적 변동 신호 없음**에 의한 깨어남이다——그래프에 반드시 새 변동이 있는 것은 아님. 겸사겸사 실행 중인 의도를 재점검할 것: 오랫동안 진전이 없거나 빗나간 것은 steer_work 로 교정, 방향이 통째로 틀린 것은 kill_work 로 손절; 그 뒤 목표를 판정하고 방향을 보충할지 결정할 것:"
 		// 하트비트/무변동 깨어남 시, 전체 그래프에 open 또는 running 의도가 하나도 없으면 → 탐색이 멈춤(실행 중인 worker 없음、
 		// 대기 중인 방향도 없음). planner에 명확히 알리고 이번 라운드에 새 방향을 보충하도록 강제, 실행 중인 의도만 재검토하고 한 라운드 공회전하지 말 것。
 		if active, err := ts.HasActiveIntent(); err == nil && !active {
-			lead = "本轮是**定时巡检（心跳到点）**的唤醒,且当前**已没有任何 open 或 running 的意图**——没有 worker 在跑、也没有排队中的方向,探索已停摆。你**必须**在本轮产出一个或多个向目标推进、且与图中既有意图**互不重复**的新意图(不得产出 0 意图);先据下面的态势判定目标是否已达成,未达成则立即补方向："
+			lead = "이번 라운드는 **정기 점검(하트비트 도달)**에 의한 깨어남이고, 현재 **open 또는 running 의도가 하나도 없음**——실행 중인 worker 도 없고 대기 중인 방향도 없어 탐색이 정지됨. 너는 이번 라운드에 목표로 전진하면서 그래프의 기존 의도와 **서로 중복되지 않는** 새 의도를 하나 이상 **반드시** 산출해야 함(0 의도 산출 불가); 먼저 아래 상황으로 목표 달성 여부를 판정하고, 미달성이면 즉시 방향을 보충할 것:"
 		}
 	}
-	input := lead + situational + "\n\n据上面的态势，判定目标。目标已【真正达成】（已拿到目标成果/已确认目标漏洞）时用 prove_goal 逐个标记。**硬底线：只要目标尚未达成、且当前没有任何 open 或 running 意图（frontier_open=0 且 running_intents 为空），本轮就必须产出至少一个向目标推进的意图——此时没有在跑的 work 可等、也没有在排队的方向，产出 0 意图=任务停摆。仅当已有 open/running 意图在推进、或目标已达成时，本轮才可以不产出新意图。**" +
+	input := lead + situational + "\n\n위의 상황에 근거해 목표를 판정할 것. 목표가 【진정으로 달성됨】(목표 성과를 확보/목표 취약점을 확인)이면 prove_goal 로 하나씩 표시. **절대 하한선: 목표가 아직 미달성이고 현재 open 또는 running 의도가 하나도 없기만 하면(frontier_open=0 이고 running_intents 가 비어 있음), 이번 라운드에 목표로 전진하는 의도를 반드시 최소 하나 산출해야 함——이때 기다릴 실행 중 work 도 없고 대기열의 방향도 없으므로, 0 의도 산출 = 작업 정지. 이미 open/running 의도가 진척 중이거나 목표가 이미 달성된 경우에만 이번 라운드에 새 의도를 산출하지 않아도 됨.**" +
 		renderPlannerTodos(opts.Todos.List())
 	// MaxDuration 이제 월 클록 마감 도달 시 실행 중인 도구를 중단하고 그 자리에서 마무리 진입(활성 ctx상), 단일 라운드 멈춤이 더 이상 발생 안 함
 	// 마무리 우회, 외부 하드 ctx 폴백 불필요. ctx는 다음만 담음 pause / kill / shutdown。

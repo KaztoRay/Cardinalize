@@ -18,6 +18,28 @@ func (a *App) Handler() http.Handler {
 	mux.HandleFunc("GET /gateway/health", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, 200, a.Status()) })
 	mux.HandleFunc("GET /gateway/models", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, 200, Models()) })
 
+	// Model discovery on each inference mount: the LLM profile editor's "load
+	// models" hits {mount}/v1/models (anthropic) or {mount}/models (openai), so
+	// serve the full selectable catalog there in the standard list shape
+	// ({"data":[{"id":...}]}) instead of forwarding to the backend. This makes
+	// every Claude and every Codex/GPT model appear for selection.
+	for _, m := range []struct{ path, provider string }{
+		{a.cfg.ClaudeMount + "/v1/models", claudeProvider},
+		{a.cfg.ClaudeMount + "/models", claudeProvider},
+		{a.cfg.ChatGPTMount + "/v1/models", "chatgpt"},
+		{a.cfg.ChatGPTMount + "/models", "chatgpt"},
+	} {
+		provider := m.provider
+		mux.HandleFunc("GET "+m.path, func(w http.ResponseWriter, r *http.Request) {
+			ids := Models()[provider]
+			data := make([]map[string]any, 0, len(ids))
+			for _, id := range ids {
+				data = append(data, map[string]any{"id": id, "object": "model"})
+			}
+			writeJSON(w, 200, map[string]any{"object": "list", "data": data})
+		})
+	}
+
 	mux.HandleFunc("POST /gateway/login/{provider}/start", func(w http.ResponseWriter, r *http.Request) {
 		p := r.PathValue("provider")
 		if p != claudeProvider && p != "chatgpt" {

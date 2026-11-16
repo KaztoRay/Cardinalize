@@ -161,8 +161,16 @@ func Models() map[string][]string {
 		}
 		return out
 	}
+	// Full selectable catalog per provider. The operator picks any of these in the
+	// LLM profile editor; the lists stay env-overridable for new releases.
 	return map[string][]string{
-		"claude":  split(env("CARDINALIZE_CLAUDE_MODELS", "claude-opus-5-5,claude-sonnet-5-5,claude-haiku-5-5")),
-		"chatgpt": split(env("CARDINALIZE_CHATGPT_MODELS", "gpt-5.5,gpt-5.5-codex,gpt-5.5-mini")),
+		"claude": split(env("CARDINALIZE_CLAUDE_MODELS",
+			"claude-opus-5-5,claude-opus-5,claude-opus-4-8,"+
+				"claude-sonnet-5-5,claude-sonnet-5,claude-sonnet-4-6,"+
+				"claude-haiku-5-5,claude-haiku-4-5,"+
+				"claude-fable-5-2")),
+		"chatgpt": split(env("CARDINALIZE_CHATGPT_MODELS",
+			"gpt-5.5,gpt-5.5-codex,gpt-5.5-mini,"+
+				"gpt-5.4,gpt-5.4-codex,gpt-5.4-mini")),
 	}
 }

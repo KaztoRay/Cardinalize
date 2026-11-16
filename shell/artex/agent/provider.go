@@ -635,6 +635,8 @@ func IsQuotaExhaustedMessage(message string) bool {
 		"exceeded your current quota", "billing_hard_limit_reached",
 		"billing hard limit", "billing_not_active", "credit balance", "insufficient credit",
 		"insufficient balance", "balance is too low", "payment required", "status 402",
+		// 중국어 LLM 제공자(DeepSeek/Moonshot/Zhipu 등)가 반환하는 과금 에러 본문과
+		// 매칭하기 위한 외부 응답 매처이므로 번역하지 않고 원문을 유지한다.
 		"余额不足", "额度不足", "额度已用尽", "欠费",
 	}
 	for _, marker := range markers {
@@ -861,7 +863,7 @@ func logTestConnection(c Config, capt *llmrec.Capture) {
 func clipBody(s string) string {
 	s = strings.TrimSpace(s)
 	if s == "" {
-		return "(空)"
+		return "(비어 있음)"
 	}
 	const max = 4096
 	if len(s) > max {
@@ -922,7 +924,7 @@ func TestConnection(ctx context.Context, c Config) (time.Duration, string, error
 	// EscalateMaxTokens false 유지: 잘림으로 인해 쿼터를 올려 재시도하지 않음, resume 루프의 공회전 소모 방지。
 	reply, err := agentcore.Run(ctx, agentcore.Options{
 		Provider:       prov,
-		SystemPrompt:   []string{"你是连接测试。直接输出两个字符 OK 即可，不要思考、不要解释、不要别的。"},
+		SystemPrompt:   []string{"당신은 연결 테스트입니다. 두 글자 OK만 바로 출력하면 되며, 생각하지도, 설명하지도, 그 밖의 어떤 것도 하지 마세요."},
 		PermissionMode: acperm.ModeBypass,
 		MaxTurns:       1,
 		MaxTokens:      testMaxTokens,

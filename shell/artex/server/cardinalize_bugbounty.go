@@ -1,0 +1,305 @@
+package server
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"log"
+	"net/http"
+	"regexp"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/Autumn-27/artex/db"
+)
+
+// Cardinalize bug-bounty intake: paste a program's policy page URL (or its text)
+// and the configured LLM derives the scope, out-of-scope list and testing rules.
+// The derived IN-SCOPE assets become a hard task scope (the safety guard then
+// physically blocks anything outside it), and the full policy — out-of-scope and
+// every prohibition (no DoS, no social engineering, rate limits, test-accounts-only…)
+// — is written into the task goal so the agent works WITHIN the rules.
+//
+// The LLM is the one configured in LLM settings (the active profile): the same model
+// basis as everything else in Cardinalize.
+
+// bbProgram is the structured policy the LLM extracts from a program page.
+type bbProgram struct {
+	Platform        string   `json:"platform"`
+	Name            string   `json:"name"`
+	Handle          string   `json:"handle"`
+	InScope         []string `json:"in_scope"`
+	OutOfScope      []string `json:"out_of_scope"`
+	Prohibitions    []string `json:"prohibitions"`
+	RateLimit       string   `json:"rate_limit"`
+	TestAccountsOnly bool    `json:"test_accounts_only"`
+	PolicySummary   string   `json:"policy_summary"`
+	Notes           []string `json:"notes"`
+}
+
+var htmlTagRe = regexp.MustCompile(`(?s)<(script|style)[^>]*>.*?</\s*(script|style)\s*>`)
+var anyTagRe = regexp.MustCompile(`(?s)<[^>]+>`)
+var wsRe = regexp.MustCompile(`[ \t\r\f\v]+`)
+var blankLinesRe = regexp.MustCompile(`\n{3,}`)
+
+// htmlToText strips an HTML page down to readable text, bounded for the LLM.
+func htmlToText(raw string, maxChars int) string {
+	s := htmlTagRe.ReplaceAllString(raw, " ")
+	s = anyTagRe.ReplaceAllString(s, "\n")
+	// minimal entity decode for the common ones
+	rep := strings.NewReplacer("&amp;", "&", "&lt;", "<", "&gt;", ">", "&quot;", `"`, "&#39;", "'", "&nbsp;", " ")
+	s = rep.Replace(s)
+	s = wsRe.ReplaceAllString(s, " ")
+	s = blankLinesRe.ReplaceAllString(s, "\n\n")
+	s = strings.TrimSpace(s)
+	if maxChars > 0 && len(s) > maxChars {
+		s = s[:maxChars]
+	}
+	return s
+}
+
+// fetchProgramText downloads a program policy page and reduces it to text.
+func fetchProgramText(ctx context.Context, rawURL string) (string, error) {
+	if !strings.HasPrefix(rawURL, "http://") && !strings.HasPrefix(rawURL, "https://") {
+		return "", fmt.Errorf("http(s) URL이 필요합니다")
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
+	if err != nil {
+		return "", err
+	}
+	req.Header.Set("User-Agent", "Cardinalize-BugBountyIntake/1.0")
+	req.Header.Set("Accept", "text/html,application/xhtml+xml")
+	client := &http.Client{Timeout: 25 * time.Second}
+	resp, err := client.Do(req)
+	if err != nil {
+		return "", err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return "", fmt.Errorf("프로그램 페이지 응답 코드 %d", resp.StatusCode)
+	}
+	body, _ := io.ReadAll(io.LimitReader(resp.Body, 3<<20))
+	text := htmlToText(string(body), 24000)
+	if len(strings.TrimSpace(text)) < 200 {
+		return text, fmt.Errorf("페이지에서 본문을 거의 추출하지 못했습니다(자바스크립트 렌더링일 수 있음) — 정책 본문을 직접 붙여넣어 주세요")
+	}
+	return text, nil
+}
+
+const bbAnalyzeSystem = `너는 버그바운티 프로그램 정책 분석가다. 주어진 프로그램 정책/스코프 문서에서 범위와 규정을 추출해 STRICT JSON 하나만 출력한다.
+원칙:
+- 문서에 IN-SCOPE로 명시된 자산만 in_scope에 넣는다. 추측하거나 새 자산을 만들지 않는다.
+- 범위가 불확실하면 in_scope가 아니라 out_of_scope에 넣는다(보수적으로).
+- in_scope/out_of_scope 항목은 문서에 적힌 그대로의 도메인/와일드카드/IP/CIDR/URL 문자열로 적는다.
+- prohibitions에는 금지된 기법·행위를 간결한 항목으로 담는다(예: "DoS/부하 테스트 금지", "자동화 스캐너 금지", "사회공학 금지", "실제 사용자 데이터 접근 금지", "레이트리밋 준수").
+설명 없이 JSON만 출력한다.`
+
+const bbAnalyzeUserTmpl = `아래는 버그바운티 프로그램 정책 문서다. 다음 키를 가진 JSON 하나만 출력하라:
+{
+  "platform": "hackerone|bugcrowd|intigriti|self|... (아는 경우)",
+  "name": "프로그램/대상 조직 이름",
+  "handle": "프로그램 핸들(있으면)",
+  "in_scope": ["문서에 적힌 그대로의 in-scope 자산들"],
+  "out_of_scope": ["out-of-scope 자산/영역들"],
+  "prohibitions": ["금지된 기법/행위 항목들"],
+  "rate_limit": "명시된 요청 속도 제한(없으면 빈 문자열)",
+  "test_accounts_only": true/false,
+  "policy_summary": "정책 핵심 2~3문장 요약",
+  "notes": ["주의/특이사항"]
+}
+
+문서:
+"""
+%s
+"""`
+
+// cleanScopeToken normalizes a bounty in-scope line into something classifyTarget
+// can read: strips wildcards, schemes-in-text, trailing notes in parentheses, and
+// surrounding punctuation. Returns "" when there's no host-like token.
+func cleanScopeToken(raw string) string {
+	s := strings.TrimSpace(raw)
+	if s == "" {
+		return ""
+	}
+	// drop trailing parenthetical notes: "example.com (web)" -> "example.com"
+	if i := strings.IndexAny(s, "("); i > 0 {
+		s = strings.TrimSpace(s[:i])
+	}
+	// take the first whitespace-separated token (handles "example.com - main site")
+	s = strings.Fields(s)[0]
+	s = strings.Trim(s, "`*,;\"'")
+	s = strings.TrimPrefix(s, "*.")
+	return s
+}
+
+// cardinalizeBugBountyAnalyze fetches/parses a program policy, derives a hard scope
+// and a rules-constrained task. Body: {url?, text?, start?, resolve_ips?}.
+func (s *Server) cardinalizeBugBountyAnalyze(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		URL        string `json:"url"`
+		Text       string `json:"text"`
+		Start      bool   `json:"start"`
+		ResolveIPs bool   `json:"resolve_ips"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&body); err != nil {
+		writeErr(w, 400, "bad json: "+err.Error())
+		return
+	}
+	body.URL = strings.TrimSpace(body.URL)
+	body.Text = strings.TrimSpace(body.Text)
+
+	// Resolve the policy text: explicit text wins, else fetch the URL.
+	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Minute)
+	defer cancel()
+	policyText := body.Text
+	var fetchNote string
+	if policyText == "" {
+		if body.URL == "" {
+			writeErr(w, 400, "프로그램 URL 또는 정책 본문이 필요합니다")
+			return
+		}
+		txt, err := fetchProgramText(ctx, body.URL)
+		if err != nil {
+			writeErr(w, 422, err.Error())
+			return
+		}
+		policyText = txt
+		fetchNote = "URL에서 정책 본문을 가져와 분석했습니다"
+	} else {
+		fetchNote = "붙여넣은 정책 본문을 분석했습니다"
+	}
+
+	// Analyze with the active LLM profile (the LLM-settings model is the basis).
+	profID := s.activeProfileID()
+	if !s.validProfileID(profID) {
+		writeErr(w, 400, "먼저 LLM 설정에서 모델을 연결하고 활성화해 주세요")
+		return
+	}
+	complete := s.profileCompleter(profID)
+	out, err := complete(ctx, bbAnalyzeSystem, fmt.Sprintf(bbAnalyzeUserTmpl, policyText))
+	if err != nil {
+		writeErr(w, 502, "LLM 분석 실패: "+err.Error())
+		return
+	}
+	var prog bbProgram
+	if err := json.Unmarshal([]byte(extractJSONObjectStr(out)), &prog); err != nil {
+		writeErr(w, 502, "LLM 응답을 해석하지 못했습니다(JSON 아님). 정책 본문을 직접 붙여넣어 다시 시도해 주세요")
+		return
+	}
+
+	// Map in-scope assets to enforceable task-scope entries (the hard gate).
+	var scope []scopeEntry
+	var unmapped []string
+	seen := map[string]bool{}
+	for _, raw := range prog.InScope {
+		tok := cleanScopeToken(raw)
+		if tok == "" {
+			unmapped = append(unmapped, raw)
+			continue
+		}
+		e, err := classifyTarget(tok)
+		if err != nil {
+			unmapped = append(unmapped, raw)
+			continue
+		}
+		key := e.Kind + "|" + e.Value
+		if seen[key] {
+			continue
+		}
+		seen[key] = true
+		scope = append(scope, e)
+	}
+	if len(scope) == 0 {
+		writeJSON(w, 200, map[string]any{
+			"ok":       false,
+			"program":  prog,
+			"fetch":    fetchNote,
+			"error":    "in-scope 자산에서 가드가 강제할 수 있는 웹 범위(도메인/IP/CIDR)를 찾지 못했습니다. 정책을 확인하거나 범위를 직접 지정해 주세요",
+			"unmapped": unmapped,
+		})
+		return
+	}
+
+	// Build a goal that carries the full rules so the agent stays compliant.
+	goal := buildBountyGoal(prog)
+	name := "bounty:" + firstNonEmptyStr(prog.Name, prog.Handle, scope[0].Value)
+	description := "Cardinalize 버그바운티 작업 — " + firstNonEmptyStr(prog.Name, body.URL, scope[0].Value)
+
+	t, err := s.m.CreateTaskWithOptions(description, goal, db.TaskCreateOptions{Name: name})
+	if err != nil {
+		writeErr(w, 500, "작업 생성 실패: "+err.Error())
+		return
+	}
+	taskID, _ := strconv.ParseInt(t.ID, 10, 64)
+
+	var added []scopeEntry
+	var warnings []string
+	for _, e := range scope {
+		if _, err := s.m.Assets().AddAgentScope(taskID, e.Kind, e.Value, "버그바운티 프로그램 스코프에서 도출", "auto"); err != nil {
+			warnings = append(warnings, fmt.Sprintf("%s %s: %v", e.Kind, e.Value, err))
+			continue
+		}
+		added = append(added, e)
+	}
+	if len(unmapped) > 0 {
+		warnings = append(warnings, fmt.Sprintf("가드로 강제할 수 없어 범위에서 제외한 in-scope 항목 %d개(모바일 앱/소스 등일 수 있음): %s",
+			len(unmapped), strings.Join(unmapped, ", ")))
+	}
+
+	started := false
+	if body.Start && len(added) > 0 {
+		s.launchTask(t, description+" "+goal, false)
+		started = true
+	}
+	log.Printf("[bounty] #%s %s, 범위 %d개, 시작=%v", t.ID, firstNonEmptyStr(prog.Name, body.URL), len(added), started)
+
+	writeJSON(w, 201, map[string]any{
+		"ok":       true,
+		"program":  prog,
+		"fetch":    fetchNote,
+		"task":     taskDTO(t, s.resolvedTaskStatus(t)),
+		"scope":    added,
+		"warnings": warnings,
+		"started":  started,
+	})
+}
+
+// buildBountyGoal renders the program rules into a task goal the agent must honor.
+func buildBountyGoal(p bbProgram) string {
+	var b strings.Builder
+	name := firstNonEmptyStr(p.Name, p.Handle, "대상 프로그램")
+	fmt.Fprintf(&b, "버그바운티 프로그램 '%s'에 대한 인가된 보안 평가. 반드시 아래 프로그램 규정 안에서만 수행한다.\n\n", name)
+	if strings.TrimSpace(p.PolicySummary) != "" {
+		fmt.Fprintf(&b, "[정책 요약]\n%s\n\n", strings.TrimSpace(p.PolicySummary))
+	}
+	if len(p.InScope) > 0 {
+		fmt.Fprintf(&b, "[In-Scope]\n- %s\n\n", strings.Join(p.InScope, "\n- "))
+	}
+	if len(p.OutOfScope) > 0 {
+		fmt.Fprintf(&b, "[Out-of-Scope — 절대 건드리지 말 것]\n- %s\n\n", strings.Join(p.OutOfScope, "\n- "))
+	}
+	prohib := append([]string{}, p.Prohibitions...)
+	if strings.TrimSpace(p.RateLimit) != "" {
+		prohib = append(prohib, "요청 속도 제한 준수: "+strings.TrimSpace(p.RateLimit))
+	}
+	if p.TestAccountsOnly {
+		prohib = append(prohib, "테스트 계정만 사용(실제 사용자 데이터/계정 접근 금지)")
+	}
+	if len(prohib) > 0 {
+		fmt.Fprintf(&b, "[금지 규정 — 위반 시 즉시 중단]\n- %s\n\n", strings.Join(prohib, "\n- "))
+	}
+	b.WriteString("목표: 범위 내에서 취약점을 발견하고 비파괴적 증거로 입증한다. 규정에 어긋나는 행위(파괴적 테스트, DoS, 사회공학, 범위 밖 접근)는 수행하지 않는다.")
+	return b.String()
+}
+
+// extractJSONObjectStr returns the first {...} JSON object substring in s, or s.
+func extractJSONObjectStr(s string) string {
+	start := strings.Index(s, "{")
+	end := strings.LastIndex(s, "}")
+	if start >= 0 && end > start {
+		return s[start : end+1]
+	}
+	return s
+}

@@ -34,7 +34,7 @@ func TestPlannerCannotReportFindingBeforeIntentProducesFact(t *testing.T) {
 		}
 		return result.IsError, result.Flatten()
 	}
-	if isError, body := call(); !isError || !strings.Contains(body, "尚无已确认事实") {
+	if isError, body := call(); !isError || !strings.Contains(body, "아직 확인된 사실이나 검증된 트래픽 증거가 없음") {
 		t.Fatalf("unverified planner report was accepted: is_error=%v body=%q", isError, body)
 	}
 	if findings, err := store.ListByKind(db.KindFinding, 10); err != nil || len(findings) != 0 {

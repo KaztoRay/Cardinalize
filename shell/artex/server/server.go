@@ -1086,6 +1086,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/cardinalize/findings/{id}/report", s.cardinalizeFindingReport)
 	mux.HandleFunc("GET /api/cardinalize/tasks/{id}/report", s.cardinalizeTaskReport)
 
+	// 버그바운티 프로그램 URL/정책 → LLM 스코프·규정 분석 → 규정 내 안전 작업 생성
+	mux.HandleFunc("POST /api/cardinalize/bugbounty/analyze", s.cardinalizeBugBountyAnalyze)
+
 	// 차단 규칙 관리
 	mux.HandleFunc("GET /api/intercept/rules", s.interceptListRules)
 	mux.HandleFunc("POST /api/intercept/rules", s.interceptCreateRule)

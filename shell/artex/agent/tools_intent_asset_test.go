@@ -31,7 +31,7 @@ func TestAddIntentRejectsUnknownAssetIDWithoutCreatingIntent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !result.IsError || !strings.Contains(result.Flatten(), "asset_ids 必须使用 list_assets") {
+	if !result.IsError || !strings.Contains(result.Flatten(), "asset_ids는 반드시 list_assets") {
 		t.Fatalf("missing actionable asset ID error: is_error=%v result=%q", result.IsError, result.Flatten())
 	}
 	after, err := store.ListByKind(db.KindIntent, 100)

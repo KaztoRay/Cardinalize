@@ -47,6 +47,7 @@ import { toast } from "sonner";
 
 import { AssetInterceptRulesEditor } from "@/components/asset-intercept-rules-editor";
 import { AutoTaskCard } from "@/components/auto-task-card";
+import { BugBountyCard } from "@/components/bug-bounty-card";
 import { StatusBadge } from "@/components/status-badge";
 import { TablePagination } from "@/components/table-pagination";
 import { TaskLLMProfileChain } from "@/components/task-llm-profile-chain";
@@ -799,6 +800,7 @@ export default function TasksPage() {
       </TabsList>
       <TabsContent value="current" className="flex flex-col gap-4">
         <AutoTaskCard onCreated={load} />
+        <BugBountyCard onCreated={load} />
         <Card>
           <CardContent className="flex flex-col gap-4 px-0 pt-6">
             <div className="flex flex-wrap items-center gap-2 px-4 lg:px-6">

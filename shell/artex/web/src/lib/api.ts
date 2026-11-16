@@ -98,6 +98,7 @@ import type {
   TrafficDetail,
   TrafficEvidenceRef,
   BenchmarkStatus,
+  BountyProgram,
   CardinalizeModelRoles,
   CodeReviewStatus,
   FindingVerdict,
@@ -291,6 +292,19 @@ export const api = {
       scope_warnings: string[];
       started: boolean;
     }>("/cardinalize/autotask", body),
+  // Cardinalize 버그바운티: 프로그램 URL/정책 → LLM 스코프·규정 분석 → 규정 내 안전 작업
+  analyzeBounty: (body: { url?: string; text?: string; start?: boolean; resolve_ips?: boolean }) =>
+    post<{
+      ok: boolean;
+      program?: BountyProgram;
+      fetch?: string;
+      task?: Task;
+      scope?: { kind: string; value: string }[];
+      warnings?: string[];
+      unmapped?: string[];
+      started?: boolean;
+      error?: string;
+    }>("/cardinalize/bugbounty/analyze", body),
   createTask: (input: {
     name?: string;
     categoryId?: number;

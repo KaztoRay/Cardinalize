@@ -119,11 +119,11 @@ func (t *ToolSet) resolveDigest(id int64) (*db.Node, *db.ExplorationStore, int64
 // node's full detail.
 func (t *ToolSet) expandDigest() actool.CoreTool {
 	return t.writeExpTool("expand_digest",
-		"展开一个 cold digest：返回它折叠的成员紧凑列表（id/summary/state/confidence），与概览 recent_facts/recent_done_intents 同形状。要某条完整细节/证据用 node_detail(member_id)。",
+		"cold digest 하나를 펼침: 그것이 접어 둔 멤버의 간결 목록(id/summary/state/confidence)을 반환하며, 개요의 recent_facts/recent_done_intents와 같은 형태. 특정 항목의 완전한 세부/증거는 node_detail(member_id) 사용.",
 		map[string]any{
 			"type": "object",
 			"properties": map[string]any{
-				"id": map[string]any{"type": "integer", "description": "digest 节点 id（来自概览 cold_digests）"},
+				"id": map[string]any{"type": "integer", "description": "digest 노드 id(개요의 cold_digests에서)"},
 			},
 			"required": []any{"id"},
 		},

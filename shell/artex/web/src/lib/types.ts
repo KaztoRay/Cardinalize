@@ -1703,6 +1703,19 @@ export interface CardinalizeModelRoles {
   detection_profile_id: number;
   verification_profile_id: number;
 }
+// 버그바운티 프로그램 정책(LLM이 URL/본문에서 추출)
+export interface BountyProgram {
+  platform: string;
+  name: string;
+  handle: string;
+  in_scope: string[];
+  out_of_scope: string[];
+  prohibitions: string[];
+  rate_limit: string;
+  test_accounts_only: boolean;
+  policy_summary: string;
+  notes: string[];
+}
 export interface CodeFinding {
   file: string;
   line: number;
