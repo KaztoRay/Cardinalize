@@ -48,6 +48,7 @@ import type {
   FindingsPage,
   FindingTraffic,
   FindingTrafficDetail,
+  HackerOneScope,
   SubmissionDraft,
   SubmissionSubmitBody,
   IntentAsset,
@@ -761,6 +762,11 @@ export const api = {
     get<{ hackerone_configured: boolean; hackerone_username: string }>("/cardinalize/submit/creds"),
   setSubmitCreds: (creds: { hackerone_username: string; hackerone_token: string }) =>
     post<{ ok: boolean; hackerone_configured: boolean }>("/cardinalize/submit/creds", creds),
+  // HackerOne 프로그램의 제출 가능 자산(structured scope) 목록 — 자산 필수 프로그램용
+  hackerOneScopes: (handle: string) =>
+    get<{ scopes: HackerOneScope[] }>(
+      `/cardinalize/submit/hackerone-scopes?handle=${encodeURIComponent(handle)}`,
+    ).then((r) => arr(r.scopes)),
   // 제출문 + PoC 재생성(선택한 LLM 프로필, 플랫폼별 양식)
   composeSubmission: (id: string, profileId?: number, platform?: string) =>
     post<SubmissionDraft>(`/exploration/findings/${encodeURIComponent(id)}/submission/compose`, {

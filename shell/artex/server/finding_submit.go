@@ -3,6 +3,7 @@ package server
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -275,12 +276,13 @@ func (s *Server) cardinalizeSubmitFinding(w http.ResponseWriter, r *http.Request
 		return
 	}
 	var in struct {
-		Platform string `json:"platform"`
-		Handle   string `json:"handle"`
-		Title    string `json:"title"`
-		Severity string `json:"severity_rating"`
-		Impact   string `json:"impact"`
-		VulnInfo string `json:"vulnerability_information"`
+		Platform          string `json:"platform"`
+		Handle            string `json:"handle"`
+		Title             string `json:"title"`
+		Severity          string `json:"severity_rating"`
+		Impact            string `json:"impact"`
+		VulnInfo          string `json:"vulnerability_information"`
+		StructuredScopeID int64  `json:"structured_scope_id"` // HackerOne 대상 자산(필수인 프로그램용)
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&in); err != nil {
 		writeErr(w, 400, "bad json: "+err.Error())
@@ -306,7 +308,7 @@ func (s *Server) cardinalizeSubmitFinding(w http.ResponseWriter, r *http.Request
 			writeErr(w, 409, "HackerOne API 자격증명이 설정되지 않았습니다. 제출 연동 설정에서 API username·token을 저장해 주세요")
 			return
 		}
-		reportID, reportURL, serr := submitToHackerOne(r.Context(), creds, in.Handle, in.Title, in.VulnInfo, in.Impact, validSeverityRating(in.Severity))
+		reportID, reportURL, serr := submitToHackerOne(r.Context(), creds, in.Handle, in.Title, in.VulnInfo, in.Impact, validSeverityRating(in.Severity), in.StructuredScopeID)
 		status := "submitted"
 		detail := ""
 		if serr != nil {
@@ -377,20 +379,25 @@ func manualSubmitGuidance(platform string) string {
 // submitToHackerOne posts a report to HackerOne's hacker submission API
 // (POST /v1/hackers/reports, HTTP Basic auth). Returns the created report id and a
 // public URL, or an error carrying the platform's message.
-func submitToHackerOne(ctx context.Context, creds bbSubmitCreds, handle, title, vulnInfo, impact, severity string) (reportID, reportURL string, err error) {
+func submitToHackerOne(ctx context.Context, creds bbSubmitCreds, handle, title, vulnInfo, impact, severity string, structuredScopeID int64) (reportID, reportURL string, err error) {
 	if strings.TrimSpace(impact) == "" {
 		impact = "제출 본문 참조." // impact is required by the API
 	}
+	attrs := map[string]any{
+		"team_handle":               handle,
+		"title":                     title,
+		"vulnerability_information": vulnInfo,
+		"impact":                    impact,
+		"severity_rating":           severity,
+	}
+	// 일부 프로그램(예: WordPress)은 제출 시 대상 자산(structured scope)을 요구한다.
+	if structuredScopeID > 0 {
+		attrs["structured_scope_id"] = structuredScopeID
+	}
 	payload := map[string]any{
 		"data": map[string]any{
-			"type": "report",
-			"attributes": map[string]any{
-				"team_handle":               handle,
-				"title":                     title,
-				"vulnerability_information": vulnInfo,
-				"impact":                    impact,
-				"severity_rating":           severity,
-			},
+			"type":       "report",
+			"attributes": attrs,
 		},
 	}
 	buf, _ := json.Marshal(payload)
@@ -420,6 +427,12 @@ func submitToHackerOne(ctx context.Context, creds bbSubmitCreds, handle, title, 
 			return "", "", fmt.Errorf("요청 거부(400): %s — 이 프로그램('%s')은 API로 채울 수 없는 필수 커스텀 필드가 있습니다. 다이얼로그에서 플랫폼을 바꿔 '수동 제출(페이지 열기)'로 진행하거나 HackerOne 웹에서 직접 제출하세요", msg, handle)
 		}
 		return "", "", fmt.Errorf("요청 거부(400): %s", msg)
+	case http.StatusUnprocessableEntity:
+		msg := hackerOneErrText(raw)
+		if strings.Contains(strings.ToLower(msg), "asset") {
+			return "", "", fmt.Errorf("자산 미지정(422): %s — 이 프로그램은 제출 시 대상 자산(scope)을 지정해야 합니다. 다이얼로그에서 '대상 자산'을 선택한 뒤 다시 제출하세요", msg)
+		}
+		return "", "", fmt.Errorf("검증 실패(422): %s", msg)
 	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		return "", "", fmt.Errorf("status %d: %s", resp.StatusCode, hackerOneErrText(raw))
@@ -439,6 +452,104 @@ func submitToHackerOne(ctx context.Context, creds bbSubmitCreds, handle, title, 
 		reportURL = "https://hackerone.com/reports/" + reportID
 	}
 	return reportID, reportURL, nil
+}
+
+// hackerOneScope is one submittable structured scope (asset) of a program, with the
+// integer structured_scope_id the report-submission API needs.
+type hackerOneScope struct {
+	ID         int64  `json:"id"`
+	Identifier string `json:"identifier"`
+	Eligible   bool   `json:"eligible"`
+}
+
+// decodeHackerOneGlobalID extracts the integer id from a HackerOne GraphQL relay
+// global id, which base64-decodes to "gid://hackerone/StructuredScope/<id>".
+func decodeHackerOneGlobalID(gid string) int64 {
+	dec, err := base64.StdEncoding.DecodeString(gid)
+	if err != nil {
+		if d2, e2 := base64.RawStdEncoding.DecodeString(gid); e2 == nil {
+			dec = d2
+		} else {
+			return 0
+		}
+	}
+	s := string(dec)
+	i := strings.LastIndex(s, "/")
+	if i < 0 || i+1 >= len(s) {
+		return 0
+	}
+	n, err := strconv.ParseInt(s[i+1:], 10, 64)
+	if err != nil {
+		return 0
+	}
+	return n
+}
+
+// fetchHackerOneScopes returns a program's submittable structured scopes (public
+// GraphQL, no auth), with the integer structured_scope_id decoded from each scope's
+// relay global id — used to satisfy programs that require an asset ("Asset can't be
+// blank", 422), e.g. WordPress.
+func fetchHackerOneScopes(ctx context.Context, handle string) ([]hackerOneScope, error) {
+	query := `query{team(handle:"` + handle + `"){structured_scopes(first:100,archived:false){edges{node{id asset_identifier eligible_for_submission}}}}}`
+	reqBody, _ := json.Marshal(map[string]string{"query": query})
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, "https://hackerone.com/graphql", strings.NewReader(string(reqBody)))
+	if err != nil {
+		return nil, err
+	}
+	setBrowserHeaders(req, "application/json")
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := (&http.Client{Timeout: 20 * time.Second}).Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 2<<20))
+	var r struct {
+		Data struct {
+			Team *struct {
+				StructuredScopes struct {
+					Edges []struct {
+						Node struct {
+							ID         string `json:"id"`
+							Identifier string `json:"asset_identifier"`
+							Eligible   bool   `json:"eligible_for_submission"`
+						} `json:"node"`
+					} `json:"edges"`
+				} `json:"structured_scopes"`
+			} `json:"team"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(raw, &r); err != nil {
+		return nil, err
+	}
+	if r.Data.Team == nil {
+		return nil, fmt.Errorf("hackerone: %q 는 공개 프로그램이 아니거나 스코프를 읽을 수 없습니다", handle)
+	}
+	var out []hackerOneScope
+	for _, e := range r.Data.Team.StructuredScopes.Edges {
+		id := decodeHackerOneGlobalID(e.Node.ID)
+		if id <= 0 {
+			continue
+		}
+		out = append(out, hackerOneScope{ID: id, Identifier: e.Node.Identifier, Eligible: e.Node.Eligible})
+	}
+	return out, nil
+}
+
+// cardinalizeHackerOneScopes serves a program's submittable assets so the submit
+// dialog can offer an asset selector (structured_scope_id).
+func (s *Server) cardinalizeHackerOneScopes(w http.ResponseWriter, r *http.Request) {
+	handle := strings.TrimSpace(r.URL.Query().Get("handle"))
+	if handle == "" {
+		writeErr(w, 400, "handle이 필요합니다")
+		return
+	}
+	scopes, err := fetchHackerOneScopes(r.Context(), handle)
+	if err != nil {
+		writeErr(w, 502, err.Error())
+		return
+	}
+	writeJSON(w, 200, map[string]any{"scopes": scopes})
 }
 
 // hackerOneErrText pulls human-readable messages out of a JSON:API error body.

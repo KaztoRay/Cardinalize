@@ -1081,6 +1081,7 @@ func (s *Server) Handler() http.Handler {
 	// 버그바운티 제출: 제출 자격증명(write-only), 제출문·PoC 재생성(compose), 직접 제출, 제출 이력
 	mux.HandleFunc("GET /api/cardinalize/submit/creds", s.cardinalizeSubmitCredsStatus)
 	mux.HandleFunc("POST /api/cardinalize/submit/creds", s.cardinalizeSubmitCredsSet)
+	mux.HandleFunc("GET /api/cardinalize/submit/hackerone-scopes", s.cardinalizeHackerOneScopes)
 	mux.HandleFunc("POST /api/exploration/findings/{id}/submission/compose", s.cardinalizeComposeSubmission)
 	mux.HandleFunc("POST /api/exploration/findings/{id}/submission/submit", s.cardinalizeSubmitFinding)
 	mux.HandleFunc("POST /api/exploration/findings/{id}/submission/handoff", s.cardinalizeSubmissionHandoff)

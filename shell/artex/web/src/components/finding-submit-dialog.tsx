@@ -27,7 +27,7 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { api } from "@/lib/api";
-import type { Finding, LLMProfile, SubmissionDraft } from "@/lib/types";
+import type { Finding, HackerOneScope, LLMProfile, SubmissionDraft } from "@/lib/types";
 
 type Platform = "hackerone" | "bugcrowd" | "intigriti" | "kisa";
 
@@ -53,6 +53,8 @@ export function FindingSubmitDialog({
     finding.worker === "source-review" ? "kisa" : "hackerone",
   );
   const [handle, setHandle] = React.useState("");
+  const [scopes, setScopes] = React.useState<HackerOneScope[]>([]);
+  const [scopeId, setScopeId] = React.useState<number>(0);
   const [profiles, setProfiles] = React.useState<LLMProfile[]>([]);
   const [profileId, setProfileId] = React.useState<number>(0);
 
@@ -87,6 +89,26 @@ export function FindingSubmitDialog({
       }
     })();
   }, [open]);
+
+  // HackerOne 프로그램의 제출 가능 자산을 불러온다(자산 필수 프로그램용). 핸들 입력 디바운스.
+  React.useEffect(() => {
+    if (!open || !isHackerOne || !handle.trim()) {
+      setScopes([]);
+      setScopeId(0);
+      return;
+    }
+    const h = handle.trim();
+    const t = setTimeout(() => {
+      api
+        .hackerOneScopes(h)
+        .then((sc) => {
+          setScopes(sc);
+          setScopeId(0);
+        })
+        .catch(() => setScopes([]));
+    }, 500);
+    return () => clearTimeout(t);
+  }, [open, isHackerOne, handle]);
 
   async function saveCreds() {
     setCredBusy(true);
@@ -175,6 +197,7 @@ export function FindingSubmitDialog({
         severity_rating: draft.severity_rating,
         impact: draft.impact,
         vulnerability_information: draft.vulnerability_information,
+        structured_scope_id: scopeId || undefined,
       });
       if (r.ok && r.report_url) {
         setResult({ url: r.report_url });
@@ -304,6 +327,30 @@ export function FindingSubmitDialog({
                 hackerone.com/settings/api_token/edit 에서 "Generate API token"으로 발급한 값(한 번만 표시). 토큰은
                 저장만 되고 다시 표시되지 않습니다.
               </p>
+            </div>
+          )}
+
+          {/* 대상 자산(structured scope) — 자산 지정이 필수인 프로그램(예: WordPress)용 */}
+          {isHackerOne && scopes.length > 0 && (
+            <div className="grid gap-1.5">
+              <Label className="text-xs">대상 자산 (scope)</Label>
+              <Select value={scopeId ? String(scopeId) : undefined} onValueChange={(v) => setScopeId(Number(v))}>
+                <SelectTrigger>
+                  <SelectValue placeholder="이 취약점이 해당하는 자산 선택" />
+                </SelectTrigger>
+                <SelectContent>
+                  {scopes
+                    .filter((sc) => sc.eligible)
+                    .map((sc) => (
+                      <SelectItem key={sc.id} value={String(sc.id)}>
+                        {sc.identifier}
+                      </SelectItem>
+                    ))}
+                </SelectContent>
+              </Select>
+              <span className="text-[11px] text-muted-foreground">
+                일부 프로그램은 제출 시 대상 자산이 필수입니다("Asset can't be blank").
+              </span>
             </div>
           )}
 

@@ -589,6 +589,13 @@ export interface SubmissionSubmitBody {
   severity_rating: string;
   impact: string;
   vulnerability_information: string;
+  structured_scope_id?: number; // HackerOne 대상 자산(필수인 프로그램용)
+}
+// HackerOne 프로그램의 제출 가능 자산(structured scope)
+export interface HackerOneScope {
+  id: number;
+  identifier: string;
+  eligible: boolean;
 }
 // 저장된 제출 이력 한 건
 export interface FindingSubmission {
