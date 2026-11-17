@@ -15,6 +15,7 @@ import {
   Network,
   Plug,
   Radar,
+  RadioTower,
   Radio,
   ScanSearch,
   ScrollText,
@@ -91,6 +92,7 @@ export const sidebarItems: NavGroup[] = [
         icon: ShieldAlert,
         subItems: [
           { id: "defensive-overview", title: "SOC overview", url: "/defensive", icon: LayoutDashboard },
+          { id: "defensive-ids", title: "IDS", url: "/defensive/ids", icon: RadioTower },
           { id: "defensive-forensics", title: "Forensics", url: "/defensive/forensics", icon: Fingerprint },
           { id: "defensive-hunting", title: "Autonomous hunting", url: "/defensive/hunting", icon: Radar },
           { id: "security-sources", title: "Log connections", url: "/function/purple/sources", icon: Plug },

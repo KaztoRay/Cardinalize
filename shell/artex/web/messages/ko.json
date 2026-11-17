@@ -4411,6 +4411,7 @@
       "offensive-overview": "진단 현황",
       "defensive": "Defensive",
       "defensive-overview": "SOC 현황",
+      "defensive-ids": "IDS",
       "defensive-forensics": "포렌식",
       "defensive-hunting": "자율헌팅",
       "security-sources": "로그 연결",
@@ -5021,6 +5022,50 @@
     },
     "quick": {
       "forensics": "포렌식 콘솔"
+    }
+  },
+  "ids": {
+    "title": "침입 탐지 (IDS)",
+    "subtitle": "Cardinalize 가로채기 엔진을 침입 탐지 관점으로 보여줍니다 — 탐지 규칙, IOC 워치리스트, 실시간 침입 알림. 규칙 편집은 시스템 → 가로채기 화면에서 합니다.",
+    "manageRules": "규칙 관리",
+    "approvals": "승인 대기",
+    "summary": {
+      "rules": "탐지 규칙(활성/전체)",
+      "blocking": "차단 규칙",
+      "watchlist": "IOC 워치리스트",
+      "alerts": "활성 알림"
+    },
+    "alerts": {
+      "title": "실시간 침입 알림",
+      "desc": "가로채기 엔진이 검토·차단한 도구 실행입니다.",
+      "empty": "활성 알림이 없습니다."
+    },
+    "rules": {
+      "title": "탐지 규칙",
+      "desc": "명령·도구 실행을 검사하는 가로채기 규칙입니다.",
+      "empty": "탐지 규칙이 없습니다."
+    },
+    "watchlist": {
+      "title": "IOC 워치리스트",
+      "desc": "자산 차단 규칙(IP·도메인 등)으로 관리되는 지표입니다.",
+      "empty": "워치리스트 항목이 없습니다."
+    },
+    "status": {
+      "pending": "대기",
+      "allowed": "허용",
+      "denied": "차단",
+      "timeout": "시간초과"
+    },
+    "action": {
+      "deny": "차단",
+      "ask": "확인",
+      "allow": "허용",
+      "block": "차단"
+    },
+    "source": {
+      "rule": "규칙",
+      "model": "모델",
+      "unknown": "미상"
     }
   },
   "forensics": {
