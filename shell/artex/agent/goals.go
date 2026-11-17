@@ -117,14 +117,14 @@ func DecomposeGoals(ctx context.Context, prov llm.Provider, dataDir, goalText, d
 	if prov == nil {
 		return nil
 	}
-	return DecomposeGoalsWithProvider(ctx, prov, dataDir, goalText, desc, as, ts, taskID, false, 0, emit)
+	return DecomposeGoalsWithProvider(ctx, prov, dataDir, goalText, desc, as, ts, taskID, false, 0, 0, emit)
 }
 
 // DecomposeGoalsWithProvider is the task-runtime variant used when a task has an
 // ordered provider chain. It preserves the same tools and write behavior while
 // letting the caller own provider selection/failover. maxTokens is the profile's
 // per-reply output cap (0 = send none).
-func DecomposeGoalsWithProvider(ctx context.Context, prov llm.Provider, dataDir, goalText, desc string, as *db.AssetStore, ts *db.ExplorationStore, taskID int64, nonStreaming bool, maxTokens int, emit func(db.Activity)) []GoalSpec {
+func DecomposeGoalsWithProvider(ctx context.Context, prov llm.Provider, dataDir, goalText, desc string, as *db.AssetStore, ts *db.ExplorationStore, taskID int64, nonStreaming bool, maxTokens, targetGoals int, emit func(db.Activity)) []GoalSpec {
 	if prov == nil {
 		return nil
 	}
@@ -157,6 +157,9 @@ func DecomposeGoalsWithProvider(ctx context.Context, prov llm.Provider, dataDir,
 	userMsg := "작업 목표:\n" + goalText
 	if d := strings.TrimSpace(desc); d != "" {
 		userMsg += "\n\n작업 설명(배경 정보, 타깃 범위/flag 개수/교전 규정이 포함될 수 있음; 참고용일 뿐이며 여기에 언급되지 않은 내용을 억측하지 말 것):\n" + d
+	}
+	if targetGoals > 0 {
+		userMsg += fmt.Sprintf("\n\n요청: 이 작업을 가능하면 약 %d개의 서로 독립적인 목표로 분해하라. 단, 실제로 구분되는 목표만 나열하고 중복·동의어·억측은 금지하며, 자연스러운 목표 수가 더 적으면 그만큼만 출력한다.", targetGoals)
 	}
 	// Use captureRun so every LLM step is emitted as an activity record (visible in
 	// the plan tab under the round-0 marker). Falls back gracefully when emit is nil.

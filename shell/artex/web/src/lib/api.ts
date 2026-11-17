@@ -372,6 +372,11 @@ export const api = {
   deleteTask: (id: string, options: DeleteTaskOptions) => del<DeleteTaskResult>(`/tasks/${id}`, options),
   controlTask: (id: string, action: "pause" | "resume") =>
     post<{ id: string; paused: boolean; queued: boolean; status: string }>(`/tasks/${id}/control`, { action }),
+  // 작전 재시작: goalCount>0 이면 목표를 그 개수만큼 다시 분해해 추가한 뒤 작업을 재활성화한다.
+  restartTask: (id: string, goalCount?: number) =>
+    post<{ id: string; restarting: boolean; goal_count?: number }>(`/tasks/${id}/restart`, {
+      goal_count: goalCount && goalCount > 0 ? goalCount : 0,
+    }),
   controlTasksBatch: (taskIds: string[], action: "pause" | "resume") =>
     post<{ items: BatchControlItem[] }>("/tasks/control/batch", { task_ids: taskIds, action }),
   taskArchives: (input?: { page?: number; size?: number; q?: string; state?: string }) => {

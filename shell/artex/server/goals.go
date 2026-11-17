@@ -4,9 +4,11 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"net/http"
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/Autumn-27/artex/agent"
 	"github.com/Autumn-27/artex/db"
@@ -73,7 +75,7 @@ func (s *Server) startTaskEngine(t *Task) {
 	}
 	s.engine.emitActivity(t, db.Activity{Worker: "planner", Kind: "round",
 		Summary: goalBreakdownRound0Summary})
-	goals := s.createGoals(ctx, t, func(r db.Activity) {
+	goals := s.createGoals(ctx, t, 0, func(r db.Activity) {
 		s.engine.emitActivity(t, r)
 	})
 	if ctx.Err() != nil || s.engine.IsDeleting(t.ID) {
@@ -388,6 +390,43 @@ func (s *Server) reviveTask(t *Task) {
 	}
 }
 
+// restartTask restarts an operation (task): when goal_count > 0 it re-decomposes
+// the task goal into about that many goals and adds them, then revives the task so
+// the engine re-evaluates. Decomposition is an LLM call, so it runs in the
+// background and the request returns immediately. Non-destructive: existing goals
+// and progress are kept; new goals are added (set_goals semantics).
+func (s *Server) restartTask(w http.ResponseWriter, r *http.Request) {
+	t, ok := s.m.Task(r.PathValue("id"))
+	if !ok {
+		writeErr(w, 404, "task not found")
+		return
+	}
+	var body struct {
+		GoalCount int `json:"goal_count"`
+	}
+	_ = decode(r, &body) // goal_count is optional; a missing/invalid body means resume only
+	n := body.GoalCount
+	if n < 0 {
+		n = 0
+	}
+	if n > 100 {
+		n = 100
+	}
+	if n > 0 {
+		go func() {
+			ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+			defer cancel()
+			s.engine.emitActivity(t, db.Activity{Worker: "planner", Kind: "round", Summary: goalBreakdownRound0Summary})
+			s.createGoals(ctx, t, n, func(rec db.Activity) { s.engine.emitActivity(t, rec) })
+			s.reviveTask(t)
+		}()
+		writeJSON(w, 200, map[string]any{"id": t.ID, "restarting": true, "goal_count": n})
+		return
+	}
+	s.reviveTask(t)
+	writeJSON(w, 200, map[string]any{"id": t.ID, "restarting": true})
+}
+
 // createGoals materializes the goal node(s) under the task root (rel objective).
 // Decomposition is done ENTIRELY by the LLM (the project requires an LLM). There is
 // no rule-based fallback splitter — it only ever produced garbage (shredded URLs,
@@ -395,7 +434,7 @@ func (s *Server) reviveTask(t *Task) {
 // is used verbatim as a single goal so the task still has something to judge against.
 // Returns the seeded specs so callers can emit activity records for them.
 // emit, when non-nil, is forwarded to DecomposeGoals so LLM steps are visible in the UI.
-func (s *Server) createGoals(ctx context.Context, t *Task, emit func(db.Activity)) []goalSpec {
+func (s *Server) createGoals(ctx context.Context, t *Task, targetGoals int, emit func(db.Activity)) []goalSpec {
 	if t == nil {
 		return nil
 	}
@@ -411,7 +450,7 @@ func (s *Server) createGoals(ctx context.Context, t *Task, emit func(db.Activity
 	taskID, _ := strconv.ParseInt(t.ID, 10, 64)
 	s.engine.BeginLLMCall(t.ID)
 	goalRuntime := s.agentsForTask(t).runtime
-	decomposed := agent.DecomposeGoalsWithProvider(ctx, goalRuntime, s.m.dir, t.Goal, t.Description, as, t.Store, taskID, goalRuntime.nonStreaming(), goalRuntime.maxTokens(), emit)
+	decomposed := agent.DecomposeGoalsWithProvider(ctx, goalRuntime, s.m.dir, t.Goal, t.Description, as, t.Store, taskID, goalRuntime.nonStreaming(), goalRuntime.maxTokens(), targetGoals, emit)
 	s.engine.EndLLMCall(t.ID)
 	for _, g := range decomposed {
 		if strings.TrimSpace(g.Text) != "" {

@@ -4,13 +4,32 @@ import * as React from "react";
 
 import Link from "next/link";
 
-import { ArrowUpRightIcon, CrosshairIcon, PlayIcon, ShieldCheckIcon, SwordsIcon, TargetIcon } from "lucide-react";
+import {
+  ArrowUpRightIcon,
+  CrosshairIcon,
+  PlayIcon,
+  RotateCcwIcon,
+  ShieldCheckIcon,
+  SwordsIcon,
+  TargetIcon,
+} from "lucide-react";
 import { useTranslations } from "next-intl";
+import { toast } from "sonner";
 
 import { StatusBadge } from "@/components/status-badge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { api } from "@/lib/api";
@@ -40,6 +59,9 @@ export default function OperationsPage() {
   const [tasks, setTasks] = React.useState<Task[]>([]);
   const [bench, setBench] = React.useState<BenchmarkStatus | null>(null);
   const [running, setRunning] = React.useState(false);
+  const [restartId, setRestartId] = React.useState<string | null>(null);
+  const [goalCount, setGoalCount] = React.useState("");
+  const [restartBusy, setRestartBusy] = React.useState(false);
 
   const load = React.useCallback(async () => {
     const [tr, bs] = await Promise.all([
@@ -175,22 +197,28 @@ export default function OperationsPage() {
           <table className="w-full border-collapse text-sm">
             <thead>
               <tr className="border-b">
-                {[t("table.operation"), t("table.status"), t("table.engine"), t("table.goals"), t("table.findings"), t("table.last")].map(
-                  (h) => (
-                    <th
-                      key={h}
-                      className="px-4 py-2 text-left text-[9px] font-semibold uppercase tracking-widest text-muted-foreground"
-                    >
-                      {h}
-                    </th>
-                  ),
-                )}
+                {[
+                  t("table.operation"),
+                  t("table.status"),
+                  t("table.engine"),
+                  t("table.goals"),
+                  t("table.findings"),
+                  t("table.last"),
+                  t("table.action"),
+                ].map((h) => (
+                  <th
+                    key={h}
+                    className="px-4 py-2 text-left text-[9px] font-semibold uppercase tracking-widest text-muted-foreground"
+                  >
+                    {h}
+                  </th>
+                ))}
               </tr>
             </thead>
             <tbody>
               {sorted.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-4 py-8 text-center text-sm text-muted-foreground">
+                  <td colSpan={7} className="px-4 py-8 text-center text-sm text-muted-foreground">
                     {t("table.empty")}
                   </td>
                 </tr>
@@ -241,6 +269,19 @@ export default function OperationsPage() {
                       <td className="px-4 py-3 tabular-nums text-muted-foreground">
                         {fmtRel(task.last_activity_unix ?? task.created_unix)}
                       </td>
+                      <td className="px-4 py-3 text-right">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => {
+                            setRestartId(task.id);
+                            setGoalCount("");
+                          }}
+                        >
+                          <RotateCcwIcon data-icon="inline-start" />
+                          {t("table.restart")}
+                        </Button>
+                      </td>
                     </tr>
                   );
                 })
@@ -249,6 +290,53 @@ export default function OperationsPage() {
           </table>
         </Card>
       </div>
+
+      <Dialog open={restartId !== null} onOpenChange={(open) => !open && !restartBusy && setRestartId(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t("restart.title")}</DialogTitle>
+            <DialogDescription>{t("restart.desc")}</DialogDescription>
+          </DialogHeader>
+          <Field>
+            <FieldLabel htmlFor="op-goal-count">{t("restart.goalLabel")}</FieldLabel>
+            <Input
+              id="op-goal-count"
+              type="number"
+              min={0}
+              max={100}
+              value={goalCount}
+              onChange={(e) => setGoalCount(e.target.value)}
+              placeholder={t("restart.goalPlaceholder")}
+            />
+            <FieldDescription>{t("restart.goalHint")}</FieldDescription>
+          </Field>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setRestartId(null)} disabled={restartBusy}>
+              {t("restart.cancel")}
+            </Button>
+            <Button
+              disabled={restartBusy}
+              onClick={async () => {
+                if (!restartId) return;
+                setRestartBusy(true);
+                try {
+                  const n = Number.parseInt(goalCount, 10);
+                  await api.restartTask(restartId, Number.isFinite(n) ? n : 0);
+                  toast.success(t("restart.done"));
+                  setRestartId(null);
+                  void load();
+                } catch (e) {
+                  toast.error(t("restart.failed", { error: (e as Error).message }));
+                } finally {
+                  setRestartBusy(false);
+                }
+              }}
+            >
+              {t("restart.confirm")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
