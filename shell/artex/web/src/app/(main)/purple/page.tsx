@@ -12,7 +12,6 @@ import {
   NetworkIcon,
   PlugIcon,
   RadarIcon,
-  ScanSearchIcon,
   ShieldCheckIcon,
   SwordsIcon,
   TargetIcon,
@@ -43,7 +42,6 @@ const RED_LINKS: readonly QuickLink[] = [
   { id: "tasks", href: "/function/tasks", icon: TargetIcon },
   { id: "findings", href: "/function/findings", icon: BugIcon },
   { id: "assets", href: "/function/assets", icon: NetworkIcon },
-  { id: "sourceReview", href: "/offensive/code-review", icon: ScanSearchIcon },
   { id: "traffic", href: "/function/traffic", icon: ActivityIcon },
 ];
 

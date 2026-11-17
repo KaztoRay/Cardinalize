@@ -1733,6 +1733,7 @@ export interface CodeReviewStatus {
   source?: string;
   ran_at?: string;
   last_error?: string;
+  persisted?: number; // 취약점 목록에 저장된 소스리뷰 취약점 수
   result?: {
     source: string;
     files_scanned: number;

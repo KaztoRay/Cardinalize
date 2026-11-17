@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/Autumn-27/artex/cardinalize/codereview"
+	"github.com/Autumn-27/artex/db"
 	"github.com/Autumn-27/norma/llm"
 )
 
@@ -102,12 +103,13 @@ func (s *Server) cardinalizeModelsSet(w http.ResponseWriter, r *http.Request) {
 // --- code review (async) ---
 
 type codeReviewState struct {
-	mu      sync.Mutex
-	running bool
-	source  string
-	ranAt   time.Time
-	result  *codereview.ReviewResult
-	lastErr string
+	mu        sync.Mutex
+	running   bool
+	source    string
+	ranAt     time.Time
+	result    *codereview.ReviewResult
+	lastErr   string
+	persisted int // findings written into the 취약점 목록 on the last run
 }
 
 var codeReview codeReviewState
@@ -137,7 +139,7 @@ func (s *Server) profileCompleter(id int64) codereview.Completer {
 
 func (s *Server) cardinalizeCodeReviewStatus(w http.ResponseWriter, r *http.Request) {
 	codeReview.mu.Lock()
-	out := map[string]any{"running": codeReview.running, "source": codeReview.source, "ran_at": codeReview.ranAt, "last_error": codeReview.lastErr}
+	out := map[string]any{"running": codeReview.running, "source": codeReview.source, "ran_at": codeReview.ranAt, "last_error": codeReview.lastErr, "persisted": codeReview.persisted}
 	if codeReview.result != nil {
 		out["result"] = codeReview.result
 	}
@@ -188,6 +190,14 @@ func (s *Server) cardinalizeCodeReviewRun(w http.ResponseWriter, r *http.Request
 			Enumerate:    codereview.EnumerateOptions{MaxFiles: 150},
 			CloneTimeout: 5 * time.Minute,
 		})
+		// Source-review vulnerabilities flow into the shared 취약점 목록(findings)
+		// just like engine-discovered ones, so the whole engagement reviews them
+		// in one place. Done before publishing the result so the status that first
+		// shows findings also reports how many were persisted.
+		persisted := 0
+		if err == nil {
+			persisted = s.persistCodeReviewFindings(&res)
+		}
 		codeReview.mu.Lock()
 		codeReview.running = false
 		codeReview.ranAt = time.Now().UTC()
@@ -195,9 +205,58 @@ func (s *Server) cardinalizeCodeReviewRun(w http.ResponseWriter, r *http.Request
 			codeReview.lastErr = err.Error()
 		} else {
 			codeReview.result = &res
+			codeReview.persisted = persisted
 		}
 		codeReview.mu.Unlock()
 	}(body.Source)
 
 	writeJSON(w, 200, map[string]any{"ok": true})
+}
+
+// persistCodeReviewFindings writes each real (non-refuted) source-code finding into
+// the standalone findings table so it appears in the 취약점 목록 alongside
+// engine-discovered findings. A confirmed finding lands as 'confirmed'; an
+// uncertain/unverified one stays 'pending' for an operator to triage. Returns the
+// number inserted.
+func (s *Server) persistCodeReviewFindings(res *codereview.ReviewResult) int {
+	if res == nil || s.m == nil || s.m.pg == nil {
+		return 0
+	}
+	n := 0
+	for _, f := range res.Findings {
+		if f.Status == "refuted" {
+			continue // the verifier rejected it as a false positive
+		}
+		severity := strings.ToLower(strings.TrimSpace(f.Severity))
+		switch severity {
+		case db.SeverityCritical, db.SeverityHigh, db.SeverityMedium, db.SeverityLow:
+		default:
+			severity = db.SeverityMedium
+		}
+		name := strings.TrimSpace(f.Title)
+		if name == "" {
+			name = f.VulnClass
+		}
+		var ev strings.Builder
+		fmt.Fprintf(&ev, "소스: %s\n위치: %s:%d\n", res.Source, f.File, f.Line)
+		if f.CWE != "" {
+			fmt.Fprintf(&ev, "CWE: %s\n", f.CWE)
+		}
+		fmt.Fprintf(&ev, "검증: %s\n", f.Status)
+		if f.Snippet != "" {
+			fmt.Fprintf(&ev, "\n```\n%s\n```\n", f.Snippet)
+		}
+		if f.VerifierNote != "" {
+			fmt.Fprintf(&ev, "\n검증 근거: %s\n", f.VerifierNote)
+		}
+		id, err := s.m.pg.AddFinding(0, 0, f.VulnClass, name, severity, f.Description, ev.String(), "source-review", nil)
+		if err != nil {
+			continue
+		}
+		if f.Status == "confirmed" {
+			_, _ = s.m.pg.SetFindingStatus(id, db.FindingConfirmed)
+		}
+		n++
+	}
+	return n
 }
