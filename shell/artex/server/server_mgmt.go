@@ -1916,9 +1916,12 @@ func (s *Server) pgSaveProfile(w http.ResponseWriter, r *http.Request) {
 	}
 	id, err := pg.SaveProfile(&p)
 	if err != nil {
-		if errors.Is(err, db.ErrBedrockAPIKeyRequired) || errors.Is(err, db.ErrRemoteOllamaProfile) {
+		switch {
+		case errors.Is(err, db.ErrLLMProfileNameConflict):
+			writeErr(w, 409, errLLMProfileNameConflict)
+		case errors.Is(err, db.ErrBedrockAPIKeyRequired) || errors.Is(err, db.ErrRemoteOllamaProfile):
 			writeErr(w, 400, err.Error())
-		} else {
+		default:
 			writeErr(w, 500, err.Error())
 		}
 		return

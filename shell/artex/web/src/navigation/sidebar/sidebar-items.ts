@@ -6,6 +6,7 @@ import {
   Brain,
   Bug,
   ClipboardList,
+  Fingerprint,
   FolderOpen,
   FolderSync,
   LayoutDashboard,
@@ -89,6 +90,8 @@ export const sidebarItems: NavGroup[] = [
         title: "Defensive",
         icon: ShieldAlert,
         subItems: [
+          { id: "defensive-overview", title: "SOC overview", url: "/defensive", icon: LayoutDashboard },
+          { id: "defensive-forensics", title: "Forensics", url: "/defensive/forensics", icon: Fingerprint },
           { id: "defensive-hunting", title: "Autonomous hunting", url: "/defensive/hunting", icon: Radar },
           { id: "security-sources", title: "Log connections", url: "/function/purple/sources", icon: Plug },
         ],

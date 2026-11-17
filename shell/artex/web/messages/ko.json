@@ -4410,6 +4410,8 @@
       "offensive": "Offensive",
       "offensive-overview": "진단 현황",
       "defensive": "Defensive",
+      "defensive-overview": "SOC 현황",
+      "defensive-forensics": "포렌식",
       "defensive-hunting": "자율헌팅",
       "security-sources": "로그 연결",
       "closed-loop": "Closed-loop",
@@ -4940,6 +4942,11 @@
     "openBoard": "검증 보드 열기",
     "loopTitle": "공격·방어 검증",
     "loopDesc": "레드팀이 확정한 취약점을 블루팀 관점에서 재현해 탐지·차단되는지 검증합니다.",
+    "execTitle": "자동 실행 결과",
+    "execDesc": "공격·방어 검증을 자동 실행한 결과 집계입니다.",
+    "recentTitle": "최근 검증",
+    "recentDesc": "가장 최근에 갱신된 공격·방어 검증 항목입니다.",
+    "recentEmpty": "아직 검증 항목이 없습니다.",
     "metrics": {
       "total_findings": "전체 발견",
       "validated": "검증 완료",
@@ -4969,9 +4976,74 @@
       "detected": "탐지됨",
       "missed": "미탐지",
       "links": {
+        "forensics": "포렌식 콘솔",
         "hunting": "자율 헌팅",
         "logSources": "로그 연결"
       }
+    }
+  },
+  "soc": {
+    "title": "SOC 현황",
+    "subtitle": "위협 인텔 피드, 자율 헌팅, 로그 연결, 공격·방어 탐지를 하나의 블루팀 SOC 콘솔로 통합합니다.",
+    "intel": {
+      "title": "위협 인텔 피드",
+      "cve": "CVE",
+      "cwe": "CWE",
+      "kev": "KEV",
+      "lastRefresh": "마지막 갱신 {value} 전",
+      "refresh": "인텔 갱신",
+      "disabled": "피드가 비활성화되어 있습니다"
+    },
+    "coverage": {
+      "title": "탐지 커버리지",
+      "detectRate": "탐지율",
+      "detected": "탐지",
+      "missed": "미탐지",
+      "blocked": "차단"
+    },
+    "hunting": {
+      "title": "자율 헌팅",
+      "total": "전체 헌팅",
+      "running": "{count}건 실행 중",
+      "recent": "헌팅 활동",
+      "recentDesc": "최근 실행된 자율 헌팅입니다.",
+      "empty": "헌팅 기록이 없습니다.",
+      "view": "헌팅 열기"
+    },
+    "sources": {
+      "title": "로그 소스",
+      "view": "소스 관리"
+    },
+    "recent": {
+      "title": "최근 탐지",
+      "desc": "가장 최근의 공격·방어 탐지 결과입니다.",
+      "empty": "최근 탐지 항목이 없습니다."
+    },
+    "quick": {
+      "forensics": "포렌식 콘솔"
+    }
+  },
+  "forensics": {
+    "title": "포렌식 콘솔",
+    "subtitle": "공격·방어 탐지 결과를 시간순 증거로 재구성하고, 확정된 발견에서 침해 지표(IOC)를 추출합니다.",
+    "logSources": "로그 소스",
+    "summary": {
+      "evidence": "증거 항목",
+      "detected": "탐지됨",
+      "missed": "미탐지",
+      "iocs": "IOC 지표"
+    },
+    "timeline": {
+      "title": "탐지 증거 타임라인",
+      "desc": "공격·방어 검증의 탐지·차단 결과를 최신순으로 보여줍니다.",
+      "empty": "증거 항목이 없습니다."
+    },
+    "ioc": {
+      "title": "지표 (IOC)",
+      "desc": "확정된 발견에 연결된 자산에서 추출한 고유 지표입니다.",
+      "empty": "추출된 지표가 없습니다.",
+      "more": "외 {count}개",
+      "viewFindings": "발견 목록 보기"
     }
   }
 }

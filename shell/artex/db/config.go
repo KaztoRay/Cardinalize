@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/Autumn-27/artex/ollamaendpoint"
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 // ---------- LLM profiles ----------
@@ -192,6 +193,26 @@ var ErrBedrockAPIKeyRequired = errors.New("Bedrock 프로필에는 API Key가 �
 
 var ErrRemoteOllamaProfile = errors.New("invalid remote Ollama profile")
 
+// ErrLLMProfileNameConflict is returned by SaveProfile when the chosen name
+// collides with an existing profile (unique constraint llm_profiles_name_key),
+// so the handler can show a clear message instead of the raw SQLSTATE 23505.
+var ErrLLMProfileNameConflict = errors.New("llm profile name already exists")
+
+// llmProfileNameConflict reports whether err is the name-uniqueness violation.
+func llmProfileNameConflict(err error) bool {
+	var pgErr *pgconn.PgError
+	return errors.As(err, &pgErr) && pgErr.Code == "23505" && pgErr.ConstraintName == "llm_profiles_name_key"
+}
+
+// wrapProfileName maps the name-uniqueness violation to ErrLLMProfileNameConflict,
+// leaving every other error untouched.
+func wrapProfileName(err error) error {
+	if llmProfileNameConflict(err) {
+		return ErrLLMProfileNameConflict
+	}
+	return err
+}
+
 func (d *DB) SaveProfile(p *LLMProfile) (int64, error) {
 	if p.Format == ollamaendpoint.Remote {
 		normalized, err := ollamaendpoint.NormalizeURL(p.BaseURL)
@@ -265,24 +286,24 @@ func (d *DB) SaveProfile(p *LLMProfile) (int64, error) {
 VALUES ($1,$2,NULLIF($3,''),NULLIF($4,''),$5,NULLIF($6,''),NULLIF($7,''),$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28) RETURNING id`,
 			p.Name, p.Format, p.BaseURL, p.Proxy, p.Model, p.APIKey, hint, p.RatePerSecond, p.RatePerMinute, p.ContextWindowK, p.ReasoningEffort, p.Priority, p.PoolExclude, p.ThinkingType, p.Streaming, p.MaxTokens, p.MaxTokensField, p.SessionHeaderKey,
 			r.Connect.Attempts, r.Connect.IntervalMS, r.Empty.Attempts, r.Empty.IntervalMS, r.Stream.Attempts, r.Stream.IntervalMS, p.CyberAccessProgram, p.InvokeSchema, p.PromptStyle, string(remoteJSON)).Scan(&id)
-		return id, err
+		return id, wrapProfileName(err)
 	}
 	if p.Format == "ollama" || (p.Format == ollamaendpoint.Remote && p.OllamaRemote.AuthMode == "none") {
 		_, err := d.Exec(`UPDATE llm_profiles SET name=$1,format=$2,base_url=NULLIF($3,''),proxy=NULLIF($4,''),model=$5,api_key=NULL,api_key_hint=NULL,rate_per_second=$6,rate_per_minute=$7,context_window_k=$8,reasoning_effort=$9,priority=$10,pool_exclude=$11,thinking_type=$12,streaming=$13,max_tokens=$14,max_tokens_field=$15,session_header_key=$16,retry_connect_attempts=$17,retry_connect_interval_ms=$18,retry_empty_attempts=$19,retry_empty_interval_ms=$20,retry_stream_attempts=$21,retry_stream_interval_ms=$22,cyber_access_program=$23,invoke_schema=$24,prompt_style=$25,ollama_remote=$26 WHERE id=$27`,
 			p.Name, p.Format, p.BaseURL, p.Proxy, p.Model, p.RatePerSecond, p.RatePerMinute, p.ContextWindowK, p.ReasoningEffort, p.Priority, p.PoolExclude, p.ThinkingType, p.Streaming, p.MaxTokens, p.MaxTokensField, p.SessionHeaderKey,
 			r.Connect.Attempts, r.Connect.IntervalMS, r.Empty.Attempts, r.Empty.IntervalMS, r.Stream.Attempts, r.Stream.IntervalMS, p.CyberAccessProgram, p.InvokeSchema, p.PromptStyle, string(remoteJSON), p.ID)
-		return p.ID, err
+		return p.ID, wrapProfileName(err)
 	}
 	if p.APIKey == "" {
 		_, err := d.Exec(`UPDATE llm_profiles SET name=$1,format=$2,base_url=NULLIF($3,''),proxy=NULLIF($4,''),model=$5,rate_per_second=$6,rate_per_minute=$7,context_window_k=$8,reasoning_effort=$9,priority=$10,pool_exclude=$11,thinking_type=$12,streaming=$13,max_tokens=$14,max_tokens_field=$15,session_header_key=$16,retry_connect_attempts=$17,retry_connect_interval_ms=$18,retry_empty_attempts=$19,retry_empty_interval_ms=$20,retry_stream_attempts=$21,retry_stream_interval_ms=$22,cyber_access_program=$23,invoke_schema=$24,prompt_style=$25,ollama_remote=$26 WHERE id=$27`,
 			p.Name, p.Format, p.BaseURL, p.Proxy, p.Model, p.RatePerSecond, p.RatePerMinute, p.ContextWindowK, p.ReasoningEffort, p.Priority, p.PoolExclude, p.ThinkingType, p.Streaming, p.MaxTokens, p.MaxTokensField, p.SessionHeaderKey,
 			r.Connect.Attempts, r.Connect.IntervalMS, r.Empty.Attempts, r.Empty.IntervalMS, r.Stream.Attempts, r.Stream.IntervalMS, p.CyberAccessProgram, p.InvokeSchema, p.PromptStyle, string(remoteJSON), p.ID)
-		return p.ID, err
+		return p.ID, wrapProfileName(err)
 	}
 	_, err := d.Exec(`UPDATE llm_profiles SET name=$1,format=$2,base_url=NULLIF($3,''),proxy=NULLIF($4,''),model=$5,api_key=$6,api_key_hint=$7,rate_per_second=$8,rate_per_minute=$9,context_window_k=$10,reasoning_effort=$11,priority=$12,pool_exclude=$13,thinking_type=$14,streaming=$15,max_tokens=$16,max_tokens_field=$17,session_header_key=$18,retry_connect_attempts=$19,retry_connect_interval_ms=$20,retry_empty_attempts=$21,retry_empty_interval_ms=$22,retry_stream_attempts=$23,retry_stream_interval_ms=$24,cyber_access_program=$25,invoke_schema=$26,prompt_style=$27,ollama_remote=$28 WHERE id=$29`,
 		p.Name, p.Format, p.BaseURL, p.Proxy, p.Model, p.APIKey, hint, p.RatePerSecond, p.RatePerMinute, p.ContextWindowK, p.ReasoningEffort, p.Priority, p.PoolExclude, p.ThinkingType, p.Streaming, p.MaxTokens, p.MaxTokensField, p.SessionHeaderKey,
 		r.Connect.Attempts, r.Connect.IntervalMS, r.Empty.Attempts, r.Empty.IntervalMS, r.Stream.Attempts, r.Stream.IntervalMS, p.CyberAccessProgram, p.InvokeSchema, p.PromptStyle, string(remoteJSON), p.ID)
-	return p.ID, err
+	return p.ID, wrapProfileName(err)
 }
 
 var (

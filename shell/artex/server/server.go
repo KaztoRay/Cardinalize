@@ -89,6 +89,9 @@ const (
 	// LLM 연결 테스트·웹 검색 프로브 (writeJSON {ok:false, error:…}, 설정 화면 점검 결과)
 	errLLMTestNoAPIKey         = "API Key가 제공되지 않았습니다"
 	errWebSearchProbeNoResults = "검색 결과가 0건입니다(요청이 제한되었거나 프록시가 연결되지 않았을 수 있습니다)"
+
+	// 프로필 저장: 이름 중복(unique 제약) 시 사용자에게 보이는 메시지
+	errLLMProfileNameConflict = "이미 같은 이름의 LLM 프로필이 있습니다. 다른 이름을 사용해 주세요"
 )
 
 // 규칙 모드 채팅(LLM 미설정 시 사람이 직접 조종하는 fallbackChat) 사용자 응답(한국어).
