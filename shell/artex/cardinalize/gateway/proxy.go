@@ -2,10 +2,12 @@ package gateway
 
 import (
 	"bufio"
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -345,13 +347,7 @@ func forceStreamBody(body []byte) ([]byte, bool) {
 func (a *App) proxyChatGPTCoalesced(w http.ResponseWriter, r *http.Request, upstream string, headers http.Header, body []byte) {
 	headers = headers.Clone()
 	headers.Set("accept", "text/event-stream")
-	req, err := http.NewRequestWithContext(r.Context(), r.Method, upstream, strings.NewReader(string(body)))
-	if err != nil {
-		writeGatewayError(w, oerr("bad_request", err.Error()), http.StatusBadGateway)
-		return
-	}
-	req.Header = headers
-	resp, err := a.client.Do(req)
+	resp, err := a.doUpstream(r.Context(), r.Method, upstream, headers, body)
 	if err != nil {
 		writeGatewayError(w, oerr("upstream_error", err.Error()), http.StatusBadGateway)
 		return
@@ -510,18 +506,73 @@ func (a *App) enrichChatGPTError(status int, body []byte) []byte {
 	return out
 }
 
+// doUpstream sends the request to the upstream backend, retrying on 429 (rate
+// limit) and 503 (overloaded) with Retry-After-aware exponential backoff. The body
+// is re-sent on each attempt. Returns the final response — which may still be a
+// 429/503 once retries are exhausted, so the caller surfaces the real status — or a
+// transport error. Honors request-context cancellation during the backoff wait.
+func (a *App) doUpstream(ctx context.Context, method, upstream string, headers http.Header, body []byte) (*http.Response, error) {
+	const maxAttempts = 4
+	for attempt := 1; ; attempt++ {
+		req, err := http.NewRequestWithContext(ctx, method, upstream, strings.NewReader(string(body)))
+		if err != nil {
+			return nil, err
+		}
+		req.Header = headers
+		resp, err := a.client.Do(req)
+		if err != nil {
+			return nil, err
+		}
+		if resp.StatusCode != http.StatusTooManyRequests && resp.StatusCode != http.StatusServiceUnavailable {
+			return resp, nil
+		}
+		if attempt >= maxAttempts {
+			return resp, nil // exhausted — let the caller return the 429/503
+		}
+		wait := retryAfterDelay(resp.Header, attempt)
+		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 1<<16))
+		_ = resp.Body.Close()
+		select {
+		case <-time.After(wait):
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
+	}
+}
+
+// retryAfterDelay computes the backoff before the next retry: the server's
+// Retry-After header when present (delta-seconds or HTTP-date), otherwise
+// exponential backoff (2s, 4s, 8s…), capped at 30s.
+func retryAfterDelay(h http.Header, attempt int) time.Duration {
+	const maxWait = 30 * time.Second
+	if ra := strings.TrimSpace(h.Get("Retry-After")); ra != "" {
+		if secs, err := strconv.Atoi(ra); err == nil && secs >= 0 {
+			if d := time.Duration(secs) * time.Second; d <= maxWait {
+				return d
+			}
+			return maxWait
+		}
+		if t, err := http.ParseTime(ra); err == nil {
+			if d := time.Until(t); d > 0 {
+				if d > maxWait {
+					return maxWait
+				}
+				return d
+			}
+		}
+	}
+	if d := time.Duration(1<<uint(attempt)) * time.Second; d <= maxWait {
+		return d
+	}
+	return maxWait
+}
+
 // proxyTo forwards the request upstream and streams the response back. A non-nil
 // enrich is applied to small (buffered) 4xx/5xx error bodies before they are
 // written; successful responses — including SSE streams — always stream through
 // untouched.
 func (a *App) proxyTo(w http.ResponseWriter, r *http.Request, upstream string, headers http.Header, body []byte, enrich func(status int, body []byte) []byte) {
-	req, err := http.NewRequestWithContext(r.Context(), r.Method, upstream, strings.NewReader(string(body)))
-	if err != nil {
-		writeGatewayError(w, oerr("bad_request", err.Error()), http.StatusBadGateway)
-		return
-	}
-	req.Header = headers
-	resp, err := a.client.Do(req)
+	resp, err := a.doUpstream(r.Context(), r.Method, upstream, headers, body)
 	if err != nil {
 		writeGatewayError(w, oerr("upstream_error", err.Error()), http.StatusBadGateway)
 		return
