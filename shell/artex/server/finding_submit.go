@@ -99,7 +99,7 @@ Output ONLY a single STRICT JSON object (no code fences, no prose):
   "impact": "the security impact an attacker could achieve (one paragraph)",
   "vulnerability_information": "markdown body: summary, affected asset/endpoint, steps to reproduce (numbered, with real requests/commands), expected result/evidence, remediation"
 }
-Rules: base everything only on the provided evidence/targets; do not invent endpoints, parameters, or values. Write the report in English (keep payloads/commands verbatim). Output ONLY the JSON, nothing else.`
+Rules: base everything only on the provided evidence/targets; do not invent endpoints, parameters, or values. The provided evidence/summary/report may be written in Korean — TRANSLATE ALL prose into fluent, natural English. Every title, sentence, heading, and label in your output MUST be English. Do NOT leave any Korean text except inside literal code, payloads, commands, URLs, parameter names, header names, or quoted HTTP request/response bodies (keep those verbatim). Output ONLY the JSON, nothing else.`
 
 // KISA 신고포상제(한국인터넷진흥원)는 "최신 버전 소프트웨어의 신규 취약점"만 대상이며 운영 중
 // 서비스/웹사이트는 제외된다. 소프트웨어·오픈소스 취약점을 KISA 양식으로 작성한다.
@@ -131,7 +131,7 @@ func submissionComposeSystemFor(platform string) string {
 // pocSystemPromptEN is the English PoC author prompt for international platforms.
 const pocSystemPromptEN = `You are a bug bounty PoC author. Using the given vulnerability information, write a submission-ready proof-of-concept as a single Markdown document.
 Include (only from available info, no speculation): Title, Summary (1-2 sentences), Impact, Prerequisites (if any), Steps to Reproduce (numbered, with real requests/commands — copy-pasteable curl/shell where possible), Expected Result (the response/evidence showing the vulnerability), Remediation.
-Rules: base everything only on the provided evidence/targets; do not invent endpoints, parameters, or values. Keep payloads/commands verbatim. Output only the document, no extra commentary.`
+Rules: base everything only on the provided evidence/targets; do not invent endpoints, parameters, or values. The provided evidence may be written in Korean — write the ENTIRE document in fluent English; do not leave any Korean text except inside literal code, payloads, commands, URLs, parameter/header names, or quoted HTTP request/response bodies (keep those verbatim). Output only the document, no extra commentary.`
 
 // pocPromptFor picks the PoC prompt language for the target platform: Korean for
 // KISA, English for the international platforms.
@@ -190,16 +190,18 @@ func (s *Server) cardinalizeComposeSubmission(w http.ResponseWriter, r *http.Req
 	if title == "" {
 		title = f.VulnClass
 	}
+	// Input labels are kept language-neutral (English) so they don't prime the model
+	// toward Korean; the system prompt controls the OUTPUT language per platform.
 	var ctxB strings.Builder
-	fmt.Fprintf(&ctxB, "취약점: %s\n분류(vulnclass): %s\n심각도: %s\n", title, f.VulnClass, f.Severity)
+	fmt.Fprintf(&ctxB, "Vulnerability: %s\nClass (vulnclass): %s\nSeverity: %s\n", title, f.VulnClass, f.Severity)
 	if strings.TrimSpace(f.Summary) != "" {
-		fmt.Fprintf(&ctxB, "\n요약:\n%s\n", clip(f.Summary, 3000))
+		fmt.Fprintf(&ctxB, "\nSummary:\n%s\n", clip(f.Summary, 3000))
 	}
 	if strings.TrimSpace(f.Evidence) != "" {
-		fmt.Fprintf(&ctxB, "\n증거(요청/응답·관찰):\n%s\n", clip(f.Evidence, 8000))
+		fmt.Fprintf(&ctxB, "\nEvidence (request/response, observations):\n%s\n", clip(f.Evidence, 8000))
 	}
 	if strings.TrimSpace(f.Report) != "" {
-		fmt.Fprintf(&ctxB, "\n상세 보고서:\n%s\n", clip(f.Report, 6000))
+		fmt.Fprintf(&ctxB, "\nDetailed report:\n%s\n", clip(f.Report, 6000))
 	}
 	context := ctxB.String()
 
@@ -213,7 +215,7 @@ func (s *Server) cardinalizeComposeSubmission(w http.ResponseWriter, r *http.Req
 	// 2) Compose the structured submission.
 	composeInput := context
 	if poc != "" {
-		composeInput += "\n\n생성된 PoC(참고, 재현 절차에 반영):\n" + clip(poc, 6000)
+		composeInput += "\n\nGenerated PoC (reference; reflect in the reproduction steps):\n" + clip(poc, 6000)
 	}
 	raw, cerr := complete(r.Context(), submissionComposeSystemFor(body.Platform), composeInput)
 	if cerr != nil {
