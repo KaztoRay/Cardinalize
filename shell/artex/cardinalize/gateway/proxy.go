@@ -80,6 +80,31 @@ func injectChatGPTHeaders(base http.Header, token, accountID string, cfg ChatGPT
 
 // rewriteClaudeBody ensures the Anthropic request's system prompt leads with the
 // Claude Code identity the OAuth backend requires. Non-JSON or disabled → unchanged.
+// stripClaudeUnsupportedParams removes request parameters that the newer Claude
+// models reject — notably `temperature` (deprecated on Opus 4.6+/5.x, returns a 400
+// "`temperature` is deprecated for this model") and `top_p` — so a request built for
+// older models does not fail. An unparseable body passes through unchanged.
+func stripClaudeUnsupportedParams(body []byte) []byte {
+	var payload map[string]any
+	if err := json.Unmarshal(body, &payload); err != nil {
+		return body
+	}
+	changed := false
+	for _, k := range []string{"temperature", "top_p"} {
+		if _, ok := payload[k]; ok {
+			delete(payload, k)
+			changed = true
+		}
+	}
+	if !changed {
+		return body
+	}
+	if out, err := json.Marshal(payload); err == nil {
+		return out
+	}
+	return body
+}
+
 func rewriteClaudeBody(body []byte, cfg ClaudeConfig) []byte {
 	if !cfg.SpoofSystem {
 		return body
@@ -261,6 +286,7 @@ func (a *App) forwardClaude(w http.ResponseWriter, r *http.Request, subPath stri
 	body, _ := io.ReadAll(r.Body)
 	if strings.HasSuffix(subPath, "/messages") {
 		body = rewriteClaudeBody(body, a.cfg.Claude)
+		body = stripClaudeUnsupportedParams(body)
 	}
 	headers := injectClaudeHeaders(filterRequestHeaders(r.Header), token, a.cfg.Claude)
 	a.proxyTo(w, r, a.cfg.Claude.BackendURL+subPath, headers, body, nil)

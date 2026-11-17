@@ -123,12 +123,13 @@ func (s *Server) profileCompleter(id int64) codereview.Completer {
 		if !ok {
 			return "", fmt.Errorf("선택한 LLM 프로필(#%d)을 사용할 수 없습니다 — 연결 상태와 API 키를 확인해 주세요", id)
 		}
-		temp := 0.1
+		// No Temperature: newer Claude models (Opus 4.6+/5.x) reject `temperature`
+		// with a 400, and the ChatGPT-subscription gateway strips it anyway, so the
+		// param only ever caused failures here.
 		msg, _, _, err := prov.Complete(ctx, llm.CompletionRequest{
-			System:      []string{system},
-			Messages:    []llm.Message{llm.UserText(user)},
-			MaxTokens:   8192, // full submission reports/PoCs can exceed 4096 → truncated JSON
-			Temperature: &temp,
+			System:    []string{system},
+			Messages:  []llm.Message{llm.UserText(user)},
+			MaxTokens: 8192, // full submission reports/PoCs can exceed 4096 → truncated JSON
 		})
 		if err != nil {
 			return "", err
