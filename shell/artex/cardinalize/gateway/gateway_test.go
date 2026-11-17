@@ -248,6 +248,85 @@ func TestEnrichChatGPTError(t *testing.T) {
 	}
 }
 
+func TestSanitizeResponsesBody(t *testing.T) {
+	out := sanitizeResponsesBody([]byte(`{"model":"gpt-6-luna","temperature":0.1,"top_p":0.9,"input":[]}`))
+	m := mustJSON(out)
+	if _, ok := m["temperature"]; ok {
+		t.Fatal("temperature should be stripped")
+	}
+	if _, ok := m["top_p"]; ok {
+		t.Fatal("top_p should be stripped")
+	}
+	if m["model"] != "gpt-6-luna" {
+		t.Fatal("other fields must be kept")
+	}
+	// no unsupported params → unchanged bytes
+	in := []byte(`{"model":"x","input":[]}`)
+	if string(sanitizeResponsesBody(in)) != string(in) {
+		t.Fatal("body without unsupported params should be unchanged")
+	}
+	// non-JSON unchanged
+	if string(sanitizeResponsesBody([]byte("nope"))) != "nope" {
+		t.Fatal("non-json should pass through")
+	}
+}
+
+func TestForceStreamBody(t *testing.T) {
+	// non-streaming body is upgraded to stream:true + store:false
+	out, ok := forceStreamBody([]byte(`{"model":"gpt-6-luna","stream":false,"input":[]}`))
+	if !ok {
+		t.Fatal("non-streaming body should be upgraded")
+	}
+	m := mustJSON(out)
+	if m["stream"] != true || m["store"] != false {
+		t.Fatalf("upgraded body wrong: %v", m)
+	}
+	// absent stream is also upgraded
+	if _, ok := forceStreamBody([]byte(`{"model":"x","input":[]}`)); !ok {
+		t.Fatal("absent-stream body should be upgraded")
+	}
+	// already-streaming passes through (ok=false)
+	if _, ok := forceStreamBody([]byte(`{"stream":true}`)); ok {
+		t.Fatal("already-streaming body should pass through")
+	}
+	// non-JSON passes through
+	if _, ok := forceStreamBody([]byte("not json")); ok {
+		t.Fatal("non-json body should pass through")
+	}
+}
+
+func TestCoalesceResponsesSSE(t *testing.T) {
+	// the response.completed event's response object is returned verbatim
+	sse := "event: response.created\n" +
+		"data: {\"type\":\"response.created\",\"response\":{\"status\":\"in_progress\"}}\n\n" +
+		"event: response.output_text.delta\n" +
+		"data: {\"type\":\"response.output_text.delta\",\"delta\":\"OK\"}\n\n" +
+		"event: response.completed\n" +
+		"data: {\"type\":\"response.completed\",\"response\":{\"status\":\"completed\",\"output\":[{\"type\":\"message\",\"content\":[{\"type\":\"output_text\",\"text\":\"OK\"}]}]}}\n\n" +
+		"data: [DONE]\n\n"
+	out, err := coalesceResponsesSSE(strings.NewReader(sse))
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := mustJSON(out)
+	if m["status"] != "completed" {
+		t.Fatalf("expected completed response object, got %v", m)
+	}
+	// a failure event surfaces as an error body
+	fail := "data: {\"type\":\"response.failed\",\"error\":{\"message\":\"boom\"}}\n\n"
+	out, err = coalesceResponsesSSE(strings.NewReader(fail))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(out), "boom") {
+		t.Fatalf("failure event should surface the message: %s", out)
+	}
+	// a stream with no completed event errors
+	if _, err := coalesceResponsesSSE(strings.NewReader("data: {\"type\":\"response.in_progress\"}\n\n")); err == nil {
+		t.Fatal("stream without completed should error")
+	}
+}
+
 // --- transforms ---
 func TestFilterRequestHeaders(t *testing.T) {
 	in := http.Header{"X-Api-Key": {"secret"}, "Authorization": {"Bearer x"}, "Host": {"h"},

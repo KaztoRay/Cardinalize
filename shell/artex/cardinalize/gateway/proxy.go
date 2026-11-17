@@ -1,7 +1,9 @@
 package gateway
 
 import (
+	"bufio"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"strings"
@@ -270,7 +272,161 @@ func (a *App) forwardChatGPT(w http.ResponseWriter, r *http.Request, subPath str
 	}
 	body, _ := io.ReadAll(r.Body)
 	headers := injectChatGPTHeaders(filterRequestHeaders(r.Header), token, accountID, a.cfg.ChatGPT)
-	a.proxyTo(w, r, a.cfg.ChatGPT.BackendURL+subPath, headers, body, a.enrichChatGPTError)
+	upstream := a.cfg.ChatGPT.BackendURL + subPath
+	// The Codex backend serves streaming responses only: a non-streaming /responses
+	// call is rejected with "Stream must be set to true". Many callers do a one-shot
+	// non-streaming Complete(); transparently upgrade those to streaming and coalesce
+	// the SSE back into the single JSON body they expect, so every caller works
+	// against a ChatGPT subscription without each one having to stream itself.
+	if strings.HasSuffix(subPath, "/responses") {
+		// The Codex backend rejects some OpenAI params the client may send
+		// (e.g. "Unsupported parameter: temperature"); drop them first.
+		body = sanitizeResponsesBody(body)
+		if upgraded, ok := forceStreamBody(body); ok {
+			a.proxyChatGPTCoalesced(w, r, upstream, headers, upgraded)
+			return
+		}
+	}
+	a.proxyTo(w, r, upstream, headers, body, a.enrichChatGPTError)
+}
+
+// codexUnsupportedParams are request fields the ChatGPT-subscription Codex backend
+// rejects (it is stricter than the public OpenAI Responses API). norma emits
+// temperature from a caller's Temperature; the subscription returns 400 for it.
+var codexUnsupportedParams = []string{"temperature", "top_p"}
+
+// sanitizeResponsesBody drops params the Codex backend does not support, leaving a
+// non-JSON body unchanged.
+func sanitizeResponsesBody(body []byte) []byte {
+	var m map[string]any
+	if json.Unmarshal(body, &m) != nil {
+		return body
+	}
+	changed := false
+	for _, k := range codexUnsupportedParams {
+		if _, ok := m[k]; ok {
+			delete(m, k)
+			changed = true
+		}
+	}
+	if !changed {
+		return body
+	}
+	out, err := json.Marshal(m)
+	if err != nil {
+		return body
+	}
+	return out
+}
+
+// forceStreamBody upgrades a non-streaming /responses request body to streaming
+// (stream:true, store:false — both required by the Codex backend). Returns ok=false
+// when the body is not JSON or already streaming, so those pass through untouched.
+func forceStreamBody(body []byte) ([]byte, bool) {
+	var m map[string]any
+	if json.Unmarshal(body, &m) != nil {
+		return nil, false
+	}
+	if s, ok := m["stream"].(bool); ok && s {
+		return nil, false // already streaming — normal passthrough streams it
+	}
+	m["stream"] = true
+	m["store"] = false
+	out, err := json.Marshal(m)
+	if err != nil {
+		return nil, false
+	}
+	return out, true
+}
+
+// proxyChatGPTCoalesced sends an upgraded streaming request and returns the final
+// non-streaming JSON the caller expects, extracted from the SSE response.completed
+// event. Error responses are enriched like the normal path.
+func (a *App) proxyChatGPTCoalesced(w http.ResponseWriter, r *http.Request, upstream string, headers http.Header, body []byte) {
+	headers = headers.Clone()
+	headers.Set("accept", "text/event-stream")
+	req, err := http.NewRequestWithContext(r.Context(), r.Method, upstream, strings.NewReader(string(body)))
+	if err != nil {
+		writeGatewayError(w, oerr("bad_request", err.Error()), http.StatusBadGateway)
+		return
+	}
+	req.Header = headers
+	resp, err := a.client.Do(req)
+	if err != nil {
+		writeGatewayError(w, oerr("upstream_error", err.Error()), http.StatusBadGateway)
+		return
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		raw, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+		raw = a.enrichChatGPTError(resp.StatusCode, raw)
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(resp.StatusCode)
+		_, _ = w.Write(raw)
+		return
+	}
+	final, ferr := coalesceResponsesSSE(resp.Body)
+	if ferr != nil {
+		writeGatewayError(w, oerr("stream_coalesce_error", ferr.Error()), http.StatusBadGateway)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write(final)
+}
+
+// coalesceResponsesSSE reads an OpenAI-Responses SSE stream and returns the final
+// response object — the body of the response.completed event, which has the exact
+// shape a non-streaming /responses call returns (output, usage, status). A failure
+// event is returned as an {"error":{"message":…}} body so the caller surfaces it.
+func coalesceResponsesSSE(r io.Reader) ([]byte, error) {
+	sc := bufio.NewScanner(r)
+	sc.Buffer(make([]byte, 0, 64*1024), 16<<20) // completed event can be large
+	var completed json.RawMessage
+	var failedMsg string
+	for sc.Scan() {
+		line := strings.TrimSpace(sc.Text())
+		if !strings.HasPrefix(line, "data:") {
+			continue
+		}
+		data := strings.TrimSpace(strings.TrimPrefix(line, "data:"))
+		if data == "" || data == "[DONE]" {
+			continue
+		}
+		var ev struct {
+			Type     string          `json:"type"`
+			Response json.RawMessage `json:"response"`
+			Error    *struct {
+				Message string `json:"message"`
+			} `json:"error"`
+		}
+		if json.Unmarshal([]byte(data), &ev) != nil {
+			continue
+		}
+		switch ev.Type {
+		case "response.completed":
+			if len(ev.Response) > 0 {
+				completed = ev.Response
+			}
+		case "response.failed", "error":
+			if len(ev.Response) > 0 {
+				completed = ev.Response // carries the error field for the caller
+			} else if ev.Error != nil {
+				failedMsg = ev.Error.Message
+			}
+		}
+	}
+	if err := sc.Err(); err != nil {
+		return nil, err
+	}
+	if len(completed) > 0 {
+		return completed, nil
+	}
+	if failedMsg != "" {
+		b, _ := json.Marshal(map[string]any{"error": map[string]any{"message": failedMsg}})
+		return b, nil
+	}
+	return nil, fmt.Errorf("stream ended without a response.completed event")
 }
 
 // looksLikeCodexModelUnavailable reports whether a lowercased Codex-backend error
