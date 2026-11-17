@@ -55,7 +55,7 @@ func DefaultModelRoles(gatewayBase string) ModelRoles {
 		gatewayBase = "http://127.0.0.1:8799"
 	}
 	return ModelRoles{
-		Detection:    ModelSpec{Format: norma.FormatOpenAIResponses, Model: "gpt-5.5-codex", BaseURL: gatewayBase + "/chatgpt", APIKey: "cardinalize-gateway-oauth"},
+		Detection:    ModelSpec{Format: norma.FormatOpenAIResponses, Model: "gpt-6-luna", BaseURL: gatewayBase + "/chatgpt", APIKey: "cardinalize-gateway-oauth"},
 		Verification: ModelSpec{Format: norma.FormatAnthropic, Model: "claude-opus-5-5", BaseURL: gatewayBase + "/claude", APIKey: "cardinalize-gateway-oauth"},
 	}
 }

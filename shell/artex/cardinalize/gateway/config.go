@@ -169,8 +169,14 @@ func Models() map[string][]string {
 				"claude-sonnet-5-5,claude-sonnet-5,claude-sonnet-4-6,"+
 				"claude-haiku-5-5,claude-haiku-4-5,"+
 				"claude-fable-5-2")),
+		// ChatGPT-subscription (Codex backend) models currently usable via a
+		// consumer sign-in. The gpt-5.x / *-codex ids were retired from Codex for
+		// ChatGPT accounts (Oct 2026) and now return "model is not supported when
+		// using Codex with a ChatGPT account"; the gpt-6 "luna"/"sol" line replaces
+		// them. gpt-6-luna is the model the ChatGPT Go ("prolite") plan is steered
+		// to. Verified working through the live gateway. Env-overridable for new
+		// releases / other plans.
 		"chatgpt": split(env("CARDINALIZE_CHATGPT_MODELS",
-			"gpt-5.5,gpt-5.5-codex,gpt-5.5-mini,"+
-				"gpt-5.4,gpt-5.4-codex,gpt-5.4-mini")),
+			"gpt-6-luna,gpt-6-sol,gpt-6.1-sol")),
 	}
 }

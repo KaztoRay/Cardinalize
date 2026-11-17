@@ -273,17 +273,13 @@ func (a *App) forwardChatGPT(w http.ResponseWriter, r *http.Request, subPath str
 	a.proxyTo(w, r, a.cfg.ChatGPT.BackendURL+subPath, headers, body, a.enrichChatGPTError)
 }
 
-// looksLikeCodexModelAccessError reports whether a Codex-backend error response
-// is the plan-entitlement rejection: the signed-in ChatGPT plan isn't allowed to
-// use any Codex model, so the backend rejects every model id (gpt-6 and the
-// regular gpt-5-codex alike). Kept broad because the wording has shifted across
-// deployments ("model_not_found", "... not supported when using Codex with a
-// ChatGPT account"). Only consulted for 4xx responses on the /chatgpt mount.
-func looksLikeCodexModelAccessError(status int, body []byte) bool {
-	if status < 400 || status >= 500 {
-		return false
-	}
-	low := strings.ToLower(string(body))
+// looksLikeCodexModelUnavailable reports whether a lowercased Codex-backend error
+// body is the "this model can't be used by this ChatGPT account" rejection. The
+// backend returns the same wording whether the model was retired from Codex for
+// ChatGPT accounts (e.g. the gpt-5.x / *-codex ids, Oct 2026) or simply isn't in
+// the signed-in plan — both are fixed by picking a currently-available model.
+// Only consulted for 4xx responses on the /chatgpt mount.
+func looksLikeCodexModelUnavailable(low string) bool {
 	for _, sig := range []string{
 		"model_not_found",
 		"not supported when using codex",
@@ -297,26 +293,48 @@ func looksLikeCodexModelAccessError(status int, body []byte) bool {
 	return false
 }
 
-// chatGPTCodexPlanNotice is the user-facing Korean explanation surfaced in the LLM
-// profile page when a Codex model is rejected for lack of plan entitlement. It
-// names the detected plan when known. Kept concise and placed first in the error
-// body so it survives downstream truncation of the provider error string.
-func chatGPTCodexPlanNotice(plan string) string {
-	planTag := "플랜"
+// chatGPTModelUnavailableNotice is the user-facing Korean explanation surfaced in
+// the LLM profile page when a Codex model is rejected for this subscription. It
+// names the detected plan and points at a model that works. Kept concise and
+// placed first in the error body so it survives downstream truncation.
+func chatGPTModelUnavailableNotice(plan, recommended string) string {
+	sub := "현재 ChatGPT 구독"
 	if plan != "" {
-		planTag = "플랜(" + plan + ")"
+		sub = "현재 ChatGPT 구독(플랜 " + plan + ")"
 	}
-	return "Cardinalize 안내: 현재 ChatGPT 구독 " + planTag +
-		"은 OpenAI Codex 모델 접근 권한이 없어 이 모델을 사용할 수 없습니다. " +
-		"Codex 가 포함된 ChatGPT 플랜(Plus/Pro 등)으로 업그레이드하거나, " +
-		"Claude 구독 또는 일반 API 키 프로필을 사용하세요."
+	rec := ""
+	if recommended != "" {
+		rec = " 사용 가능한 모델(예: " + recommended + ")을 선택하세요."
+	}
+	return "Cardinalize 안내: " + sub + "으로는 이 Codex 모델을 사용할 수 없습니다" +
+		"(해당 모델이 폐기되었거나 플랜에 포함되지 않음)." + rec +
+		" 모델 목록은 LLM 프로필 편집기의 모델 불러오기로 확인할 수 있습니다."
 }
 
-// enrichChatGPTError rewrites a Codex plan-entitlement rejection into a clear
-// Korean notice (with the detected plan), preserving the original error text for
-// debugging. Any other response body passes through unchanged.
+// chatGPTStreamRequiredNotice: the Codex backend serves streaming responses only,
+// so a profile with streaming disabled fails before any model runs.
+const chatGPTStreamRequiredNotice = "Cardinalize 안내: 이 ChatGPT 구독 연결은 스트리밍 전용입니다. LLM 프로필에서 스트리밍을 켜 주세요."
+
+// enrichChatGPTError rewrites the two subscription-specific Codex rejections —
+// an unavailable model, and the streaming-only requirement — into clear Korean
+// notices, preserving the original error text for debugging. Any other response
+// body passes through unchanged.
 func (a *App) enrichChatGPTError(status int, body []byte) []byte {
-	if !looksLikeCodexModelAccessError(status, body) {
+	if status < 400 || status >= 500 {
+		return body
+	}
+	low := strings.ToLower(string(body))
+	var notice string
+	switch {
+	case strings.Contains(low, "stream must be set to true"):
+		notice = chatGPTStreamRequiredNotice
+	case looksLikeCodexModelUnavailable(low):
+		recommended := ""
+		if ms := Models()["chatgpt"]; len(ms) > 0 {
+			recommended = ms[0]
+		}
+		notice = chatGPTModelUnavailableNotice(a.chatgpt.planType(), recommended)
+	default:
 		return body
 	}
 	orig := strings.TrimSpace(string(body))
@@ -325,9 +343,9 @@ func (a *App) enrichChatGPTError(status int, body []byte) []byte {
 	}
 	out, err := json.Marshal(map[string]any{
 		"error": map[string]any{
-			"type":    "codex_plan_not_entitled",
-			"code":    "codex_plan_not_entitled",
-			"message": chatGPTCodexPlanNotice(a.chatgpt.planType()) + " (원본 오류: " + orig + ")",
+			"type":    "codex_model_unavailable",
+			"code":    "codex_model_unavailable",
+			"message": notice + " (원본 오류: " + orig + ")",
 		},
 	})
 	if err != nil {

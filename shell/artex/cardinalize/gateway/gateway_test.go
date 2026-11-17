@@ -190,22 +190,19 @@ func TestChatGPTPlanType(t *testing.T) {
 	}
 }
 
-func TestLooksLikeCodexModelAccessError(t *testing.T) {
+func TestLooksLikeCodexModelUnavailable(t *testing.T) {
 	cases := []struct {
-		status int
-		body   string
-		want   bool
+		body string
+		want bool
 	}{
-		{400, `{"error":{"code":"model_not_found"}}`, true},
-		{404, `{"detail":"The model is not supported when using Codex with a ChatGPT account"}`, true},
-		{400, `{"error":{"message":"unsupported model with a ChatGPT account"}}`, true},
-		{400, `{"error":{"message":"invalid request: temperature too high"}}`, false},
-		{200, `{"error":{"code":"model_not_found"}}`, false}, // success is never rewritten
-		{500, `{"error":{"code":"model_not_found"}}`, false}, // server errors pass through
+		{`{"error":{"code":"model_not_found"}}`, true},
+		{`{"detail":"the model is not supported when using codex with a chatgpt account"}`, true},
+		{`{"error":{"message":"unsupported model with a chatgpt account"}}`, true},
+		{`{"error":{"message":"invalid request: temperature too high"}}`, false},
 	}
 	for _, c := range cases {
-		if got := looksLikeCodexModelAccessError(c.status, []byte(c.body)); got != c.want {
-			t.Fatalf("looksLike(%d,%q) = %v, want %v", c.status, c.body, got, c.want)
+		if got := looksLikeCodexModelUnavailable(c.body); got != c.want {
+			t.Fatalf("looksLike(%q) = %v, want %v", c.body, got, c.want)
 		}
 	}
 }
@@ -218,25 +215,36 @@ func TestEnrichChatGPTError(t *testing.T) {
 		"access": jwtWithPlan("acct-1", "prolite"), "refresh": "r", "account_id": "acct-1",
 		"expires_at": float64(time.Now().Unix() + 3600),
 	})
-	// a plan-entitlement rejection is rewritten with the plan + a clear notice,
-	// and keeps the original error text for debugging
-	orig := `{"error":{"code":"model_not_found","message":"the model gpt-6 does not exist"}}`
+	// an unavailable-model rejection is rewritten with the plan + a recommended
+	// model (the catalog's first chatgpt id), keeping the original error text
+	orig := `{"error":{"code":"model_not_found","message":"the model gpt-5.5-codex is not supported when using Codex with a ChatGPT account"}}`
 	out := a.enrichChatGPTError(400, []byte(orig))
 	m := mustJSON(out)
 	msg := m["error"].(map[string]any)["message"].(string)
-	if !strings.Contains(msg, "prolite") || !strings.Contains(msg, "Codex") || !strings.Contains(msg, "업그레이드") {
-		t.Fatalf("enriched message missing plan/notice: %q", msg)
+	recommended := Models()["chatgpt"][0]
+	if !strings.Contains(msg, "prolite") || !strings.Contains(msg, recommended) || !strings.Contains(msg, "모델 불러오기") {
+		t.Fatalf("enriched message missing plan/recommended model: %q", msg)
 	}
 	if !strings.Contains(msg, "model_not_found") {
 		t.Fatalf("enriched message should keep the original error: %q", msg)
 	}
-	if m["error"].(map[string]any)["type"] != "codex_plan_not_entitled" {
+	if m["error"].(map[string]any)["type"] != "codex_model_unavailable" {
 		t.Fatalf("enriched error type wrong: %v", m["error"])
+	}
+	// the streaming-only requirement gets its own guidance
+	so := a.enrichChatGPTError(400, []byte(`{"detail":"Stream must be set to true"}`))
+	if !strings.Contains(mustJSON(so)["error"].(map[string]any)["message"].(string), "스트리밍") {
+		t.Fatalf("stream-required notice missing: %s", so)
 	}
 	// an unrelated error is left byte-for-byte unchanged
 	other := []byte(`{"error":{"message":"temperature too high"}}`)
 	if string(a.enrichChatGPTError(400, other)) != string(other) {
 		t.Fatal("unrelated error should pass through untouched")
+	}
+	// server errors (5xx) pass through untouched even if they mention a model
+	srv := []byte(`{"error":{"code":"model_not_found"}}`)
+	if string(a.enrichChatGPTError(500, srv)) != string(srv) {
+		t.Fatal("5xx should pass through untouched")
 	}
 }
 
