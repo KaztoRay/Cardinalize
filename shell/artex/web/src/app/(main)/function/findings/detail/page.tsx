@@ -5,7 +5,7 @@ import * as React from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 
-import { ArrowLeftIcon, ArrowUpRightIcon, ShieldAlertIcon } from "lucide-react";
+import { ArrowLeftIcon, ArrowUpRightIcon, DownloadIcon, ShieldAlertIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 
@@ -55,6 +55,39 @@ function FieldRow({ label, children }: { label: string; children: React.ReactNod
       <div className="flex min-w-0 flex-col items-end gap-1 text-right text-sm">{children}</div>
     </div>
   );
+}
+
+// buildSubmissionMarkdown assembles a bug-bounty-submission-ready PoC report from a
+// finding's existing fields (client-side, no backend): title + metadata, summary,
+// the detailed report, and the evidence as the proof-of-concept block.
+function buildSubmissionMarkdown(f: Finding, title: string): string {
+  const assets = (f.assets ?? []).map((a) => `${a.label} (${a.type})`).join(", ");
+  const parts: string[] = [
+    `# [${f.severity.toUpperCase()}] ${title}`,
+    "",
+    `- Finding ID: #${f.id}`,
+    `- Severity: ${f.severity}`,
+  ];
+  if (f.vulnclass) parts.push(`- Vulnerability class: ${f.vulnclass}`);
+  if (assets) parts.push(`- Affected assets: ${assets}`);
+  if (f.task_description) parts.push(`- Task: ${f.task_description}`);
+  parts.push("", "## Summary", "", f.summary?.trim() || "(none)");
+  if (f.report?.trim()) parts.push("", "## Details", "", f.report.trim());
+  if (f.evidence?.trim()) parts.push("", "## Proof of Concept / Evidence", "", "```", f.evidence.trim(), "```");
+  return `${parts.join("\n")}\n`;
+}
+
+// downloadTextFile saves text as a browser download (no server round-trip).
+function downloadTextFile(name: string, text: string) {
+  const blob = new Blob([text], { type: "text/markdown;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
 }
 
 function FindingDetailInner() {
@@ -236,7 +269,21 @@ function FindingDetailInner() {
               <Card>
                 <CardHeader className="flex-row items-center justify-between">
                   <CardTitle className="text-sm">{t("table.detailReport")}</CardTitle>
-                  {finding.report && <CopyButton text={finding.report} successMessage={t("table.reportCopied")} />}
+                  <div className="flex items-center gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        downloadTextFile(`poc-${finding.id}.md`, buildSubmissionMarkdown(finding, title));
+                        toast.success(t("detail.pocDownloaded"));
+                      }}
+                      title={t("detail.downloadPocHint")}
+                    >
+                      <DownloadIcon data-icon="inline-start" />
+                      {t("detail.downloadPoc")}
+                    </Button>
+                    {finding.report && <CopyButton text={finding.report} successMessage={t("table.reportCopied")} />}
+                  </div>
                 </CardHeader>
                 <CardContent>
                   {finding.report_stale ? (
