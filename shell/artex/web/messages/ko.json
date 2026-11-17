@@ -4409,6 +4409,7 @@
       "dashboard": "통합 현황",
       "offensive": "Offensive",
       "offensive-overview": "진단 현황",
+      "offensive-operations": "작전",
       "defensive": "Defensive",
       "defensive-overview": "SOC 현황",
       "defensive-ids": "IDS",
@@ -5022,6 +5023,37 @@
     },
     "quick": {
       "forensics": "포렌식 콘솔"
+    }
+  },
+  "ops": {
+    "title": "레드팀 작전 (Operations)",
+    "subtitle": "자율 모의침투를 레드팀 작전(engagement)으로 운영하고, 독립 검증기가 발견을 적대적으로 재확인한 품질을 추적합니다.",
+    "newOperation": "새 작전",
+    "summary": {
+      "operations": "전체 작전",
+      "active": "진행 중",
+      "findings": "발견",
+      "precision": "검증 정밀도"
+    },
+    "verifier": {
+      "title": "검증기 품질",
+      "desc": "발견을 적대적으로 재확인하는 Cardinalize 검증기의 벤치마크 성능입니다.",
+      "run": "벤치마크 실행",
+      "running": "실행 중…",
+      "detectRate": "탐지율",
+      "precision": "정밀도",
+      "fpRate": "오탐률"
+    },
+    "table": {
+      "title": "작전 현황",
+      "all": "전체",
+      "operation": "작전",
+      "status": "상태",
+      "engine": "엔진",
+      "goals": "목표",
+      "findings": "발견",
+      "last": "마지막 활동",
+      "empty": "작전이 없습니다."
     }
   },
   "ids": {

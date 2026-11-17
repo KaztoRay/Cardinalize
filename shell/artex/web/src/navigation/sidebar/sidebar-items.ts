@@ -6,6 +6,7 @@ import {
   Brain,
   Bug,
   ClipboardList,
+  Crosshair,
   Fingerprint,
   FolderOpen,
   FolderSync,
@@ -79,6 +80,7 @@ export const sidebarItems: NavGroup[] = [
         icon: Target,
         subItems: [
           { id: "offensive-overview", title: "Offensive overview", url: "/offensive", icon: LayoutDashboard },
+          { id: "offensive-operations", title: "Operations", url: "/offensive/operations", icon: Crosshair },
           { id: "tasks", title: "Tasks", url: "/function/tasks", icon: Target },
           { id: "assets", title: "Assets", url: "/function/assets", icon: Network },
           { id: "findings", title: "Findings", url: "/function/findings", icon: Bug },
