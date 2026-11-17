@@ -94,14 +94,15 @@ export const sidebarItems: NavGroup[] = [
         ],
       },
       {
-        id: "closed-loop",
-        title: "Closed-loop",
-        icon: Workflow,
+        id: "purple-team",
+        title: "Purple Team",
+        icon: ShieldCheck,
         subItems: [
-          { id: "loop-cycles", title: "Improvement cycles", url: "/closed-loop", icon: Workflow },
+          { id: "purple-overview", title: "Purple Team overview", url: "/purple", icon: LayoutDashboard },
           { id: "purple", title: "Attack-defense verification", url: "/function/purple", icon: ShieldCheck },
         ],
       },
+      { id: "closed-loop", title: "Closed-loop", url: "/closed-loop", icon: Workflow },
     ],
   },
   {

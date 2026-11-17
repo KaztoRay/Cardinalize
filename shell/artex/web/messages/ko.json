@@ -4414,7 +4414,9 @@
       "security-sources": "로그 연결",
       "closed-loop": "Closed-loop",
       "loop-cycles": "개선·성능 평가",
-      "purple": "공격·방어 검증"
+      "purple": "공격·방어 검증",
+      "purple-team": "Purple Team",
+      "purple-overview": "퍼플팀 현황"
     },
     "overview": {
       "title": "공격·방어를 연결하는 보안 운영",
@@ -4931,5 +4933,45 @@
       "candidateRule": "실습에 적용할 탐지 프로파일"
     },
     "unknownCycle": "요청한 검증 실행을 열지 못했습니다. 실행 ID와 연결 상태를 확인하세요."
+  },
+  "purpleTeam": {
+    "title": "Purple Team",
+    "subtitle": "레드팀(공격)과 블루팀(방어)을 한 화면에서 운영하고, 공격·방어 검증 루프로 탐지·차단 성과를 추적합니다.",
+    "openBoard": "검증 보드 열기",
+    "loopTitle": "공격·방어 검증",
+    "loopDesc": "레드팀이 확정한 취약점을 블루팀 관점에서 재현해 탐지·차단되는지 검증합니다.",
+    "metrics": {
+      "total_findings": "전체 발견",
+      "validated": "검증 완료",
+      "detected": "탐지됨",
+      "missed": "미탐지",
+      "blocked": "차단됨",
+      "coverage": "검증 커버리지"
+    },
+    "redTitle": "레드팀 (공격)",
+    "redDesc": "자산을 탐색하고 취약점을 발견·공격합니다.",
+    "blueTitle": "블루팀 (방어)",
+    "blueDesc": "위협을 자율 헌팅하고 탐지·차단 규칙을 검증합니다.",
+    "red": {
+      "running": "실행 중 작업",
+      "findings": "발견",
+      "assets": "자산",
+      "links": {
+        "tasks": "진단 작업",
+        "findings": "발견 목록",
+        "assets": "자산",
+        "sourceReview": "소스 코드 리뷰",
+        "traffic": "트래픽"
+      }
+    },
+    "blue": {
+      "detectRate": "탐지율",
+      "detected": "탐지됨",
+      "missed": "미탐지",
+      "links": {
+        "hunting": "자율 헌팅",
+        "logSources": "로그 연결"
+      }
+    }
   }
 }

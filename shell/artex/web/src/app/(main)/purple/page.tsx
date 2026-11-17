@@ -1,0 +1,225 @@
+"use client";
+
+import * as React from "react";
+
+import Link from "next/link";
+
+import {
+  ActivityIcon,
+  ArrowUpRightIcon,
+  BugIcon,
+  NetworkIcon,
+  PlugIcon,
+  RadarIcon,
+  ScanSearchIcon,
+  ShieldCheckIcon,
+  SwordsIcon,
+  TargetIcon,
+} from "lucide-react";
+import { useTranslations } from "next-intl";
+
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { SidebarTrigger } from "@/components/ui/sidebar";
+import { api } from "@/lib/api";
+import { type PurpleOverview, purpleApi } from "@/lib/purple-api";
+import { cn } from "@/lib/utils";
+
+// Purple Team command center: one screen that unites Red Team (offensive) and
+// Blue Team (defensive) operations, with the attack-defense verification loop
+// (purpleApi.overview) as the shared scoreboard. It reuses existing routes and
+// APIs — no new backend — so it is a navigational hub plus live counts.
+
+interface QuickLink {
+  readonly id: string;
+  readonly href: string;
+  readonly icon: React.ElementType;
+}
+
+const RED_LINKS: readonly QuickLink[] = [
+  { id: "tasks", href: "/function/tasks", icon: TargetIcon },
+  { id: "findings", href: "/function/findings", icon: BugIcon },
+  { id: "assets", href: "/function/assets", icon: NetworkIcon },
+  { id: "sourceReview", href: "/offensive/code-review", icon: ScanSearchIcon },
+  { id: "traffic", href: "/function/traffic", icon: ActivityIcon },
+];
+
+const BLUE_LINKS: readonly QuickLink[] = [
+  { id: "hunting", href: "/defensive/hunting", icon: RadarIcon },
+  { id: "logSources", href: "/function/purple/sources", icon: PlugIcon },
+];
+
+export default function PurpleTeamPage() {
+  const t = useTranslations("purpleTeam");
+
+  const [overview, setOverview] = React.useState<PurpleOverview | null>(null);
+  const [runningTasks, setRunningTasks] = React.useState<number | null>(null);
+  const [findingsCount, setFindingsCount] = React.useState<number | null>(null);
+  const [assetCount, setAssetCount] = React.useState<number | null>(null);
+
+  React.useEffect(() => {
+    let alive = true;
+    const load = async () => {
+      try {
+        const [ov, taskRes, findings, counts] = await Promise.all([
+          purpleApi.overview(1, 1).catch(() => null),
+          api.tasks().catch(() => ({ tasks: [], active: "" })),
+          api.findings().catch(() => []),
+          api.assetCounts().catch(() => ({}) as Record<string, number>),
+        ]);
+        if (!alive) return;
+        if (ov) setOverview(ov);
+        setRunningTasks(taskRes.tasks.filter((task) => task.status === "running").length);
+        setFindingsCount(findings.length);
+        setAssetCount(Object.values(counts).reduce((a, b) => a + b, 0));
+      } catch {
+        /* transient errors — next poll retries */
+      }
+    };
+    void load();
+    const timer = setInterval(load, 10000);
+    return () => {
+      alive = false;
+      clearInterval(timer);
+    };
+  }, []);
+
+  const stats = overview?.stats;
+  const coverage = stats?.total_findings ? Math.round((stats.validated / stats.total_findings) * 100) : 0;
+  const detectRate =
+    stats && stats.detected + stats.missed > 0
+      ? Math.round((stats.detected / (stats.detected + stats.missed)) * 100)
+      : 0;
+
+  const num = (n: number | null | undefined) => (n == null ? "—" : n.toLocaleString());
+
+  const loopMetrics = [
+    { id: "total_findings", value: stats?.total_findings },
+    { id: "validated", value: stats?.validated },
+    { id: "detected", value: stats?.detected, tone: "text-emerald-400" },
+    { id: "missed", value: stats?.missed, tone: "text-red-400" },
+    { id: "blocked", value: stats?.blocked, tone: "text-violet-400" },
+  ] as const;
+
+  return (
+    <div className="flex flex-1 flex-col">
+      {/* ── Header ── */}
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3 lg:px-6">
+        <div className="flex items-center gap-3">
+          <SidebarTrigger className="-ml-1" />
+          <ShieldCheckIcon className="size-5 text-violet-500" />
+          <h1 className="font-semibold">{t("title")}</h1>
+          <Badge variant="outline">PURPLE</Badge>
+        </div>
+        <Button variant="outline" size="sm" asChild>
+          <Link href="/function/purple">
+            {t("openBoard")}
+            <ArrowUpRightIcon />
+          </Link>
+        </Button>
+      </header>
+
+      <div className="flex flex-col gap-6 p-4 lg:p-6">
+        <p className="max-w-3xl text-sm leading-relaxed text-muted-foreground">{t("subtitle")}</p>
+
+        {/* ── Attack-defense verification scoreboard ── */}
+        <Card className="border-violet-500/40 bg-violet-500/5">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <ShieldCheckIcon className="size-4 text-violet-500" />
+              {t("loopTitle")}
+            </CardTitle>
+            <CardDescription>{t("loopDesc")}</CardDescription>
+          </CardHeader>
+          <CardContent className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+            {loopMetrics.map((m) => (
+              <div key={m.id} className="rounded-lg bg-background/70 p-3">
+                <p className="text-[11px] text-muted-foreground">{t(`metrics.${m.id}`)}</p>
+                <p className={cn("mt-1 text-2xl font-semibold tabular-nums", "tone" in m ? m.tone : undefined)}>
+                  {num(m.value)}
+                </p>
+              </div>
+            ))}
+            <div className="rounded-lg bg-background/70 p-3">
+              <p className="text-[11px] text-muted-foreground">{t("metrics.coverage")}</p>
+              <p className="mt-1 text-2xl font-semibold tabular-nums">{stats ? `${coverage}%` : "—"}</p>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* ── Red / Blue columns ── */}
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          {/* Red Team */}
+          <Card className="border-red-500/30">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-base">
+                <SwordsIcon className="size-4 text-red-400" />
+                {t("redTitle")}
+              </CardTitle>
+              <CardDescription>{t("redDesc")}</CardDescription>
+            </CardHeader>
+            <CardContent className="flex flex-col gap-4">
+              <div className="grid grid-cols-3 gap-2">
+                <Stat label={t("red.running")} value={num(runningTasks)} />
+                <Stat label={t("red.findings")} value={num(findingsCount)} />
+                <Stat label={t("red.assets")} value={num(assetCount)} />
+              </div>
+              <div className="flex flex-col divide-y">
+                {RED_LINKS.map((link) => (
+                  <NavRow key={link.id} href={link.href} icon={link.icon} label={t(`red.links.${link.id}`)} />
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Blue Team */}
+          <Card className="border-blue-500/30">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-base">
+                <ShieldCheckIcon className="size-4 text-blue-400" />
+                {t("blueTitle")}
+              </CardTitle>
+              <CardDescription>{t("blueDesc")}</CardDescription>
+            </CardHeader>
+            <CardContent className="flex flex-col gap-4">
+              <div className="grid grid-cols-3 gap-2">
+                <Stat label={t("blue.detectRate")} value={stats ? `${detectRate}%` : "—"} />
+                <Stat label={t("blue.detected")} value={num(stats?.detected)} tone="text-emerald-400" />
+                <Stat label={t("blue.missed")} value={num(stats?.missed)} tone="text-red-400" />
+              </div>
+              <div className="flex flex-col divide-y">
+                {BLUE_LINKS.map((link) => (
+                  <NavRow key={link.id} href={link.href} icon={link.icon} label={t(`blue.links.${link.id}`)} />
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Stat({ label, value, tone }: { label: string; value: string; tone?: string }) {
+  return (
+    <div className="rounded-lg border bg-muted/20 p-3">
+      <p className="text-[11px] text-muted-foreground">{label}</p>
+      <p className={cn("mt-1 text-xl font-semibold tabular-nums", tone)}>{value}</p>
+    </div>
+  );
+}
+
+function NavRow({ href, icon: Icon, label }: { href: string; icon: React.ElementType; label: string }) {
+  return (
+    <Link
+      prefetch={false}
+      href={href}
+      className="group flex items-center gap-2.5 py-2.5 text-sm transition-colors hover:text-foreground"
+    >
+      <Icon className="size-4 shrink-0 text-muted-foreground group-hover:text-foreground" />
+      <span className="flex-1">{label}</span>
+      <ArrowUpRightIcon className="size-3.5 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />
+    </Link>
+  );
+}
