@@ -1084,6 +1084,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/exploration/findings/{id}/submission/compose", s.cardinalizeComposeSubmission)
 	mux.HandleFunc("POST /api/exploration/findings/{id}/submission/submit", s.cardinalizeSubmitFinding)
 	mux.HandleFunc("POST /api/exploration/findings/{id}/submission/handoff", s.cardinalizeSubmissionHandoff)
+	mux.HandleFunc("POST /api/exploration/findings/{id}/submission/close", s.cardinalizeCloseSubmittedFinding)
 	mux.HandleFunc("GET /api/exploration/findings/{id}/submissions", s.listFindingSubmissions)
 
 	// Cardinalize 자동 작업 생성(대상 → 자동 스코프 도출 → 범위 지정된 작업 생성)

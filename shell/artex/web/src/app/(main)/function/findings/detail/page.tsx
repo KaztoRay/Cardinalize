@@ -356,7 +356,7 @@ function FindingDetailInner() {
                   </CardContent>
                 </Card>
               ) : null}
-              <FindingSubmitDialog finding={finding} open={submitOpen} onOpenChange={setSubmitOpen} />
+              <FindingSubmitDialog finding={finding} open={submitOpen} onOpenChange={setSubmitOpen} onSubmitted={load} />
             </div>
 
             {/* 우측 칼럼: 상태 영역 */}

@@ -40,10 +40,13 @@ export function FindingSubmitDialog({
   finding,
   open,
   onOpenChange,
+  onSubmitted,
 }: {
   finding: Finding;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  // 제출/종결 후 상위에서 취약점을 다시 로드하도록 알림(상태가 해결됨으로 바뀜).
+  onSubmitted?: () => void;
 }) {
   // 소스리뷰(오픈소스) 발견은 소프트웨어 취약점이라 KISA 신고포상제가 기본 대상.
   const [platform, setPlatform] = React.useState<Platform>(
@@ -114,6 +117,21 @@ export function FindingSubmitDialog({
     }
   }
 
+  const [closeBusy, setCloseBusy] = React.useState(false);
+  async function closeManual() {
+    setCloseBusy(true);
+    try {
+      await api.closeSubmittedFinding(finding.id, platform, handle.trim());
+      toast.success("제출 완료로 종결(해결됨) 처리했습니다");
+      onSubmitted?.();
+      onOpenChange(false);
+    } catch (e) {
+      toast.error(`종결 처리 실패: ${(e as Error).message}`);
+    } finally {
+      setCloseBusy(false);
+    }
+  }
+
   async function buildHandoff() {
     if (!draft) return;
     setHandoffBusy(true);
@@ -160,7 +178,8 @@ export function FindingSubmitDialog({
       });
       if (r.ok && r.report_url) {
         setResult({ url: r.report_url });
-        toast.success("제출 완료");
+        toast.success("제출 완료 — 취약점을 종결(해결됨) 처리했습니다");
+        onSubmitted?.();
       } else if (r.manual) {
         setResult({ manual: r.message, submitUrl: r.submit_url });
         toast.message(r.message ?? "수동 제출이 필요합니다");
@@ -399,6 +418,12 @@ export function FindingSubmitDialog({
 
         <DialogFooter className="flex-wrap gap-2">
           {draft && <CopyButton text={bundleText} successMessage="제출 내용을 복사했습니다" variant="outline" label="복사" />}
+          {!isHackerOne && draft && (
+            <Button variant="outline" onClick={() => void closeManual()} disabled={closeBusy}>
+              {closeBusy ? <Loader2Icon className="animate-spin" /> : null}
+              제출 완료(종결)
+            </Button>
+          )}
           <Button onClick={() => void submit()} disabled={submitting || !draft || (isHackerOne && !h1Configured)}>
             {submitting ? <Loader2Icon className="animate-spin" /> : <SendIcon />}
             {isHackerOne ? "HackerOne에 제출" : "수동 제출 준비(페이지 열기)"}

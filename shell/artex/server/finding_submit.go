@@ -290,7 +290,9 @@ func (s *Server) cardinalizeSubmitFinding(w http.ResponseWriter, r *http.Request
 			writeErr(w, 502, "HackerOne 제출 실패: "+serr.Error())
 			return
 		}
-		writeJSON(w, 200, map[string]any{"ok": true, "report_id": reportID, "report_url": reportURL})
+		// 제출이 성공하면 해당 취약점을 종결(해결됨)로 표시해 활성 목록에서 내린다.
+		_, _ = s.m.pg.SetFindingStatus(id, db.FindingResolved)
+		writeJSON(w, 200, map[string]any{"ok": true, "report_id": reportID, "report_url": reportURL, "closed": true})
 	case "bugcrowd", "intigriti", "kisa":
 		// These platforms have no public researcher create-submission API, so the
 		// server cannot post on the operator's behalf. Return the submission page URL
@@ -450,31 +452,111 @@ func (s *Server) cardinalizeSubmissionHandoff(w http.ResponseWriter, r *http.Req
 		writeErr(w, 400, "제목과 신고 본문을 먼저 생성/입력해 주세요")
 		return
 	}
-	url := manualSubmitURL(in.Platform, in.Handle)
-	prompt := buildAgentHandoffPrompt(in.Platform, url, in.Title, validSeverityRating(in.Severity), in.Impact, in.VulnInfo, in.Poc)
-	writeJSON(w, 200, map[string]any{"submit_url": url, "agent_prompt": prompt})
+	// Load the finding to enrich the brief with the vulnerability type and the
+	// affected target so the agent can fill the asset/type form fields precisely.
+	h := handoffCtx{
+		platform: in.Platform,
+		url:      manualSubmitURL(in.Platform, in.Handle),
+		title:    in.Title,
+		severity: validSeverityRating(in.Severity),
+		impact:   in.Impact,
+		vulnInfo: in.VulnInfo,
+		poc:      in.Poc,
+	}
+	if f, err := s.m.pg.GetFinding(id); err == nil && f != nil {
+		h.vulnClass = f.VulnClass
+		if f.Worker == "source-review" {
+			repo, loc := sourceReviewOrigin(f.Evidence)
+			h.target = strings.TrimSpace(repo + " " + loc)
+		}
+	}
+	writeJSON(w, 200, map[string]any{"submit_url": h.url, "agent_prompt": buildAgentHandoffPrompt(h)})
 }
 
-// platformFormFields returns a human description of the target platform's submission
-// form fields so the agent maps the composed values to the right inputs.
-func platformFormFields(platform string) string {
+// handoffCtx carries everything the handoff prompt needs for one finding.
+type handoffCtx struct {
+	platform, url, title, severity, impact, vulnInfo, poc, vulnClass, target string
+}
+
+// platformSeverity translates the generic severity_rating to the target platform's
+// own severity scale so the agent picks the right dropdown value.
+func platformSeverity(platform, severity string) string {
 	switch platform {
 	case "bugcrowd":
-		return "Bugcrowd 제출 폼 필드: Title, Description(Markdown), Bug URL/Asset, VRT(취약점 분류), Severity(P1~P5)."
+		switch severity {
+		case "critical":
+			return "P1 (Critical)"
+		case "high":
+			return "P2 (High)"
+		case "medium":
+			return "P3 (Medium)"
+		case "low":
+			return "P4 (Low)"
+		default:
+			return "P5 (Informational)"
+		}
 	case "intigriti":
-		return "Intigriti 제출 폼 필드: Title, Domain/Asset, Endpoint(선택), Type(취약점 유형), Severity(CVSS), Description, PoC."
-	case "kisa":
-		return "KNVD 취약점 신고접수 폼 필드: 제목(필요 시 [어플리케이션] 포함), 대상 소프트웨어/버전, 취약점 유형, 상세 설명, 재현 절차(PoC), 영향, 완화 방안. 개인정보는 절대 포함하지 않는다."
+		switch severity {
+		case "critical":
+			return "Critical"
+		case "high":
+			return "High"
+		case "medium":
+			return "Medium"
+		case "low":
+			return "Low"
+		default:
+			return "Informational"
+		}
 	default:
-		return "제출 폼의 제목·심각도·설명·PoC 필드에 맞춰 입력한다."
+		return severity
 	}
 }
 
+// fieldMappingBlock renders the platform-specific "form field: value" list.
+func fieldMappingBlock(h handoffCtx) string {
+	sev := platformSeverity(h.platform, h.severity)
+	vc := strings.TrimSpace(h.vulnClass)
+	if vc == "" {
+		vc = "본문 참조"
+	}
+	tgt := strings.TrimSpace(h.target)
+	if tgt == "" {
+		tgt = "신고 본문의 영향받는 자산/엔드포인트 참조"
+	}
+	var b strings.Builder
+	switch h.platform {
+	case "bugcrowd":
+		fmt.Fprintf(&b, "- Title(제목): %s\n", h.title)
+		fmt.Fprintf(&b, "- Bug URL/Asset(대상): %s\n", tgt)
+		fmt.Fprintf(&b, "- VRT(취약점 분류): %s 에 가장 근접한 항목 선택\n", vc)
+		fmt.Fprintf(&b, "- Severity(심각도): %s\n", sev)
+		fmt.Fprintf(&b, "- Description(설명, Markdown): 아래 [신고 본문] 전체\n")
+	case "intigriti":
+		fmt.Fprintf(&b, "- Title(제목): %s\n", h.title)
+		fmt.Fprintf(&b, "- Domain/Asset(대상): %s\n", tgt)
+		fmt.Fprintf(&b, "- Type(취약점 유형): %s 에 가장 근접한 항목 선택\n", vc)
+		fmt.Fprintf(&b, "- Severity(심각도): %s\n", sev)
+		fmt.Fprintf(&b, "- Description(설명): 아래 [신고 본문] 전체 + [PoC]\n")
+	case "kisa":
+		fmt.Fprintf(&b, "- 제목: %s (필요 시 집중신고 분야 태그 예: [어플리케이션] 포함)\n", h.title)
+		fmt.Fprintf(&b, "- 대상 소프트웨어/버전: %s\n", tgt)
+		fmt.Fprintf(&b, "- 취약점 유형: %s\n", vc)
+		fmt.Fprintf(&b, "- 상세 설명 + 재현 절차(PoC): 아래 [신고 본문] + [PoC]\n")
+		fmt.Fprintf(&b, "- 심각도/영향: %s\n", h.severity)
+	default:
+		fmt.Fprintf(&b, "- 제목: %s\n- 심각도: %s\n- 유형: %s\n- 대상: %s\n", h.title, sev, vc, tgt)
+	}
+	return b.String()
+}
+
 // buildAgentHandoffPrompt renders the copy-paste prompt the operator feeds to an
-// external browser agent.
-func buildAgentHandoffPrompt(platform, url, title, severity, impact, vulnInfo, poc string) string {
-	name := platform
-	switch platform {
+// external browser agent. It is a numbered procedure with an explicit field→value
+// mapping (platform field names + translated severity) so the agent fills the form
+// precisely without guessing, and never submits or bypasses a CAPTCHA itself.
+func buildAgentHandoffPrompt(h handoffCtx) string {
+	name := h.platform
+	switch h.platform {
 	case "bugcrowd":
 		name = "Bugcrowd"
 	case "intigriti":
@@ -483,20 +565,62 @@ func buildAgentHandoffPrompt(platform, url, title, severity, impact, vulnInfo, p
 		name = "KISA 신고포상제(KNVD)"
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "다음 취약점을 %s 제출 폼에 대신 입력해줘. 브라우저 도구로 아래 제출 URL을 열고, 내가 로그인한 상태에서 각 필드를 제공된 값 그대로 채운 뒤 **제출(Submit) 버튼은 누르지 말고 멈춰서** 내 검토를 기다려. 값을 지어내지 말고, CAPTCHA가 나오면 나에게 넘겨. 로그인·CAPTCHA·최종 제출 클릭은 내가 직접 한다. 폼 필드 이름이 다르면 가장 근접한 필드에 매핑하고, 확실치 않으면 멈춰서 물어봐.\n\n", name)
-	if url != "" {
-		fmt.Fprintf(&b, "제출 URL: %s\n\n", url)
+	fmt.Fprintf(&b, "너는 보안 연구자의 버그바운티 제출을 돕는 브라우저 에이전트다. 아래 취약점을 %s 제출 폼에 대신 입력한다.\n\n", name)
+	b.WriteString("## 절차\n")
+	if h.url != "" {
+		fmt.Fprintf(&b, "1. 브라우저로 제출 페이지를 연다: %s\n", h.url)
+	} else {
+		b.WriteString("1. 해당 프로그램의 제출 페이지를 연다.\n")
 	}
-	fmt.Fprintf(&b, "%s\n\n", platformFormFields(platform))
-	fmt.Fprintf(&b, "[제목]\n%s\n\n[심각도]\n%s\n\n", strings.TrimSpace(title), severity)
-	if strings.TrimSpace(impact) != "" {
-		fmt.Fprintf(&b, "[영향]\n%s\n\n", strings.TrimSpace(impact))
+	b.WriteString("2. 로그인 상태를 확인한다. 로그인이 필요하면 멈추고 연구자에게 로그인을 요청한다(자격증명을 직접 입력하지 않는다).\n")
+	b.WriteString("3. 아래 '필드 매핑'의 각 값을 해당 폼 필드에 **그대로** 입력한다. 값을 지어내지 않는다.\n")
+	b.WriteString("4. PoC는 본문 하단에 포함하고, 파일 첨부 필드가 있으면 PoC를 파일로도 첨부한다.\n")
+	b.WriteString("5. **제출(Submit) 버튼은 절대 누르지 않는다.** 모든 필드를 채운 뒤 입력한 내용을 요약해 연구자에게 보여주고 멈춘다.\n")
+	b.WriteString("6. CAPTCHA·본인인증·2FA가 나오면 즉시 연구자에게 넘긴다.\n\n")
+	b.WriteString("## 필드 매핑\n")
+	b.WriteString(fieldMappingBlock(h))
+	fmt.Fprintf(&b, "\n## 신고 본문 (Markdown)\n%s\n", strings.TrimSpace(h.vulnInfo))
+	if strings.TrimSpace(h.impact) != "" {
+		fmt.Fprintf(&b, "\n## 영향\n%s\n", strings.TrimSpace(h.impact))
 	}
-	fmt.Fprintf(&b, "[신고 본문 / 설명 (마크다운)]\n%s\n", strings.TrimSpace(vulnInfo))
-	if strings.TrimSpace(poc) != "" {
-		fmt.Fprintf(&b, "\n[PoC 첨부]\n%s\n", strings.TrimSpace(poc))
+	if strings.TrimSpace(h.poc) != "" {
+		fmt.Fprintf(&b, "\n## PoC\n%s\n", strings.TrimSpace(h.poc))
+	}
+	b.WriteString("\n## 규칙\n- 로그인·CAPTCHA·본인인증·최종 제출 클릭은 연구자가 직접 한다.\n- 폼 필드 이름이 다르면 가장 근접한 필드에 매핑하고, 불확실하면 멈춰서 묻는다.\n- 개인정보(이름·이메일·주민번호 등)를 입력하지 않는다.\n")
+	if h.platform == "kisa" {
+		b.WriteString("- KISA: 최신 버전 소프트웨어의 신규 취약점만 대상이며(운영 서비스 제외), 제조사 패치 후 90일간 외부 공개를 금지한다.\n")
 	}
 	return b.String()
+}
+
+// cardinalizeCloseSubmittedFinding marks a finding as resolved(종결) after the
+// operator has submitted it manually (Bugcrowd/Intigriti/KISA, or via the agent
+// handoff). It records a manual submission entry so the history reflects it. This is
+// operator-confirmed: the GUI calls it only when the operator says they submitted.
+func (s *Server) cardinalizeCloseSubmittedFinding(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil || id <= 0 {
+		writeErr(w, 400, "invalid finding id")
+		return
+	}
+	var in struct {
+		Platform string `json:"platform"`
+		Handle   string `json:"handle"`
+	}
+	_ = json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<16)).Decode(&in)
+	in.Platform = strings.ToLower(strings.TrimSpace(in.Platform))
+	if in.Platform == "" {
+		in.Platform = "manual"
+	}
+	if _, err := s.m.pg.SetFindingStatus(id, db.FindingResolved); err != nil {
+		writeErr(w, 500, err.Error())
+		return
+	}
+	_, _ = s.m.pg.AddFindingSubmission(r.Context(), db.FindingSubmission{
+		FindingID: id, Platform: in.Platform, Handle: strings.TrimSpace(in.Handle),
+		Status: "submitted", Detail: "수동 제출(종결 처리)",
+	})
+	writeJSON(w, 200, map[string]any{"ok": true, "closed": true})
 }
 
 // listFindingSubmissions returns a finding's submission history.

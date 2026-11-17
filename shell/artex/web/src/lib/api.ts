@@ -794,6 +794,12 @@ export const api = {
       `/exploration/findings/${encodeURIComponent(id)}/submission/handoff`,
       body,
     ),
+  // 수동 제출 후 종결(해결됨) 처리
+  closeSubmittedFinding: (id: string, platform: string, handle: string) =>
+    post<{ ok: boolean; closed: boolean }>(`/exploration/findings/${encodeURIComponent(id)}/submission/close`, {
+      platform,
+      handle,
+    }),
   // 제출 이력
   findingSubmissions: (id: string) =>
     get<{ submissions: FindingSubmission[] }>(`/exploration/findings/${encodeURIComponent(id)}/submissions`).then(
