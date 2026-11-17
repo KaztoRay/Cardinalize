@@ -1075,7 +1075,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/exploration/findings/{id}/verify", s.cardinalizeVerifyStatus)
 	mux.HandleFunc("POST /api/exploration/findings/{id}/verify", s.cardinalizeVerifyFinding)
 	mux.HandleFunc("GET /api/exploration/findings/{id}/poc", s.getFindingPoc)                 // 저장된 PoC 조회
-	mux.HandleFunc("POST /api/exploration/findings/{id}/poc/generate", s.cardinalizeGeneratePoc) // LLM PoC 생성
+	mux.HandleFunc("POST /api/exploration/findings/{id}/poc/generate", s.cardinalizeGeneratePoc)      // LLM PoC 생성
+	mux.HandleFunc("POST /api/exploration/findings/{id}/report/regenerate", s.cardinalizeRegenerateReport) // LLM 보고서 재작성
 
 	// Cardinalize 자동 작업 생성(대상 → 자동 스코프 도출 → 범위 지정된 작업 생성)
 	mux.HandleFunc("POST /api/cardinalize/autotask", s.cardinalizeAutoTask)

@@ -747,6 +747,9 @@ export const api = {
   getFindingPoc: (id: string) => get<{ poc: string }>(`/exploration/findings/${encodeURIComponent(id)}/poc`),
   generateFindingPoc: (id: string) =>
     post<{ poc: string }>(`/exploration/findings/${encodeURIComponent(id)}/poc/generate`),
+  // 상세 보고서 LLM 재작성
+  regenerateFindingReport: (id: string) =>
+    post<{ report: string }>(`/exploration/findings/${encodeURIComponent(id)}/report/regenerate`),
   activeFindingRetests: () =>
     get<{ retests: ActiveFindingRetest[] }>("/exploration/findings/retests/active").then((r) => arr(r.retests)),
   startFindingRetest: (id: string, notes: string) =>

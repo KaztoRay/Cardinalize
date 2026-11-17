@@ -5,7 +5,14 @@ import * as React from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 
-import { ArrowLeftIcon, ArrowUpRightIcon, DownloadIcon, ShieldAlertIcon, SparklesIcon } from "lucide-react";
+import {
+  ArrowLeftIcon,
+  ArrowUpRightIcon,
+  DownloadIcon,
+  RefreshCwIcon,
+  ShieldAlertIcon,
+  SparklesIcon,
+} from "lucide-react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 
@@ -66,6 +73,7 @@ function FindingDetailInner() {
   const [pocBusy, setPocBusy] = React.useState(false);
   const [poc, setPoc] = React.useState("");
   const [pocGenBusy, setPocGenBusy] = React.useState(false);
+  const [reportBusy, setReportBusy] = React.useState(false);
   const [tab, setTab] = React.useState(
     ["defense", "investigation"].includes(searchParams.get("tab") ?? "")
       ? (searchParams.get("tab") ?? "overview")
@@ -247,6 +255,27 @@ function FindingDetailInner() {
                 <CardHeader className="flex-row items-center justify-between">
                   <CardTitle className="text-sm">{t("table.detailReport")}</CardTitle>
                   <div className="flex items-center gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={reportBusy}
+                      title={t("detail.regenerateReportHint")}
+                      onClick={async () => {
+                        setReportBusy(true);
+                        try {
+                          await api.regenerateFindingReport(finding.id);
+                          load();
+                          toast.success(t("detail.reportRegenerated"));
+                        } catch (e) {
+                          toast.error(t("detail.reportRegenFailed", { error: (e as Error).message }));
+                        } finally {
+                          setReportBusy(false);
+                        }
+                      }}
+                    >
+                      <RefreshCwIcon data-icon="inline-start" className={reportBusy ? "animate-spin" : undefined} />
+                      {reportBusy ? t("detail.regeneratingReport") : t("detail.regenerateReport")}
+                    </Button>
                     <Button
                       variant="outline"
                       size="sm"

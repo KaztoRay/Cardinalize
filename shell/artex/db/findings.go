@@ -710,6 +710,27 @@ func (d *DB) SetFindingReportByNodeID(nodeID int64, report string) (int64, error
 	return d.SetFindingReportVersionByNodeID(context.Background(), nodeID, report, nil)
 }
 
+// SetFindingReportByID sets the Markdown report on a finding (by id), marks the
+// report fresh (report_evidence_version = evidence_version so it is no longer
+// "stale"), and mirrors the new text into the originating exploration node payload.
+// Returns rows affected (0 when no finding has that id).
+func (d *DB) SetFindingReportByID(id int64, report string) (int64, error) {
+	var nodeID *int64
+	err := d.QueryRow(`UPDATE findings SET report=$1, report_evidence_version=evidence_version WHERE id=$2 RETURNING node_id`, report, id).Scan(&nodeID)
+	if err == sql.ErrNoRows {
+		return 0, nil
+	}
+	if err != nil {
+		return 0, err
+	}
+	if nodeID != nil {
+		_, _ = d.Exec(`UPDATE exploration_nodes
+			SET payload = jsonb_set(payload, '{report}', to_jsonb($1::text))
+			WHERE id = $2`, report, *nodeID)
+	}
+	return 1, nil
+}
+
 // setFindingCol updates one text column on the standalone finding row AND mirrors
 // the new value into the originating exploration node's payload under jsonKey, so the
 // per-task 발견 Tab (which reads the node payload, not this table) stays in sync.
