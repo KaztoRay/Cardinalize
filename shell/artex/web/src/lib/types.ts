@@ -573,6 +573,36 @@ export interface FindingTaskOption {
 }
 
 // FindingQuery 발견 목록의 페이지/필터/정렬 파라미터.
+// 버그바운티 제출: compose가 돌려주는 제출 초안(제목·심각도·영향·본문·PoC)
+export interface SubmissionDraft {
+  title: string;
+  severity_rating: "none" | "low" | "medium" | "high" | "critical";
+  impact: string;
+  vulnerability_information: string;
+  poc: string;
+}
+// 실제 제출 요청 본문
+export interface SubmissionSubmitBody {
+  platform: "hackerone" | "bugcrowd" | "intigriti" | "kisa";
+  handle: string;
+  title: string;
+  severity_rating: string;
+  impact: string;
+  vulnerability_information: string;
+}
+// 저장된 제출 이력 한 건
+export interface FindingSubmission {
+  id: number;
+  finding_id: number;
+  platform: string;
+  handle: string;
+  report_id: string;
+  report_url: string;
+  status: string; // submitted | failed
+  detail: string;
+  created_at: string;
+}
+
 export interface FindingQuery {
   page: number;
   pageSize: number;

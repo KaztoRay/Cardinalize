@@ -44,9 +44,12 @@ import type {
   FindingRetest,
   FindingStats,
   FindingStatus,
+  FindingSubmission,
   FindingsPage,
   FindingTraffic,
   FindingTrafficDetail,
+  SubmissionDraft,
+  SubmissionSubmitBody,
   IntentAsset,
   InterceptApprovalFilter,
   InterceptApprovalRow,
@@ -751,6 +754,51 @@ export const api = {
   // 상세 보고서 LLM 재작성
   regenerateFindingReport: (id: string) =>
     post<{ report: string }>(`/exploration/findings/${encodeURIComponent(id)}/report/regenerate`),
+
+  // ---- 버그바운티 제출 ----
+  // 제출 자격증명 상태(토큰은 반환하지 않음) / 저장
+  submitCredsStatus: () =>
+    get<{ hackerone_configured: boolean; hackerone_username: string }>("/cardinalize/submit/creds"),
+  setSubmitCreds: (creds: { hackerone_username: string; hackerone_token: string }) =>
+    post<{ ok: boolean; hackerone_configured: boolean }>("/cardinalize/submit/creds", creds),
+  // 제출문 + PoC 재생성(선택한 LLM 프로필, 플랫폼별 양식)
+  composeSubmission: (id: string, profileId?: number, platform?: string) =>
+    post<SubmissionDraft>(`/exploration/findings/${encodeURIComponent(id)}/submission/compose`, {
+      profile_id: profileId ?? 0,
+      platform: platform ?? "",
+    }),
+  // 플랫폼에 직접 제출(HackerOne) 또는 수동 제출 안내(Bugcrowd/Intigriti/KISA)
+  submitFinding: (id: string, body: SubmissionSubmitBody) =>
+    post<{
+      ok: boolean;
+      manual?: boolean;
+      message?: string;
+      submit_url?: string;
+      report_id?: string;
+      report_url?: string;
+    }>(`/exploration/findings/${encodeURIComponent(id)}/submission/submit`, body),
+  // 에이전트 핸드오프 브리프(수동 플랫폼용): 외부 브라우저 에이전트가 폼을 채우도록 프롬프트 생성
+  submissionHandoff: (
+    id: string,
+    body: {
+      platform: string;
+      handle: string;
+      title: string;
+      severity_rating: string;
+      impact: string;
+      vulnerability_information: string;
+      poc: string;
+    },
+  ) =>
+    post<{ submit_url: string; agent_prompt: string }>(
+      `/exploration/findings/${encodeURIComponent(id)}/submission/handoff`,
+      body,
+    ),
+  // 제출 이력
+  findingSubmissions: (id: string) =>
+    get<{ submissions: FindingSubmission[] }>(`/exploration/findings/${encodeURIComponent(id)}/submissions`).then(
+      (r) => arr(r.submissions),
+    ),
   activeFindingRetests: () =>
     get<{ retests: ActiveFindingRetest[] }>("/exploration/findings/retests/active").then((r) => arr(r.retests)),
   startFindingRetest: (id: string, notes: string) =>

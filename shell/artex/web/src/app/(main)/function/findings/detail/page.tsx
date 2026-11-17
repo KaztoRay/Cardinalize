@@ -10,6 +10,7 @@ import {
   ArrowUpRightIcon,
   DownloadIcon,
   RefreshCwIcon,
+  SendIcon,
   ShieldAlertIcon,
   SparklesIcon,
 } from "lucide-react";
@@ -18,6 +19,7 @@ import { toast } from "sonner";
 
 import { CopyButton } from "@/components/copy-button";
 import { FindingDefensePanel } from "@/components/finding-defense-panel";
+import { FindingSubmitDialog } from "@/components/finding-submit-dialog";
 import { FindingInvestigationPanel } from "@/components/finding-investigation-panel";
 import { FindingRetestPanel } from "@/components/finding-retest-panel";
 import { FindingTrafficPanel } from "@/components/finding-traffic-panel";
@@ -74,6 +76,7 @@ function FindingDetailInner() {
   const [poc, setPoc] = React.useState("");
   const [pocGenBusy, setPocGenBusy] = React.useState(false);
   const [reportBusy, setReportBusy] = React.useState(false);
+  const [submitOpen, setSubmitOpen] = React.useState(false);
   const [tab, setTab] = React.useState(
     ["defense", "investigation"].includes(searchParams.get("tab") ?? "")
       ? (searchParams.get("tab") ?? "overview")
@@ -317,6 +320,15 @@ function FindingDetailInner() {
                       <DownloadIcon data-icon="inline-start" />
                       {t("detail.downloadPoc")}
                     </Button>
+                    <Button
+                      variant="default"
+                      size="sm"
+                      onClick={() => setSubmitOpen(true)}
+                      title={t("detail.submitHint")}
+                    >
+                      <SendIcon data-icon="inline-start" />
+                      {t("detail.submit")}
+                    </Button>
                     {finding.report && <CopyButton text={finding.report} successMessage={t("table.reportCopied")} />}
                   </div>
                 </CardHeader>
@@ -344,6 +356,7 @@ function FindingDetailInner() {
                   </CardContent>
                 </Card>
               ) : null}
+              <FindingSubmitDialog finding={finding} open={submitOpen} onOpenChange={setSubmitOpen} />
             </div>
 
             {/* 우측 칼럼: 상태 영역 */}

@@ -1461,6 +1461,8 @@
       "reportRegenerated": "보고서를 재작성했습니다",
       "reportRegenFailed": "보고서 재작성 실패: {error}",
       "reportStale": "트래픽 증거가 변경되어 상세 보고서를 갱신해야 합니다.",
+      "submit": "버그바운티 제출",
+      "submitHint": "선택한 모델로 제출 레포트·PoC를 재생성하고 HackerOne에 직접 제출(또는 Bugcrowd 수동 제출)합니다",
       "statusTitle": "상태",
       "fieldId": "취약점 ID",
       "fieldSeverity": "심각도 등급",

@@ -1078,6 +1078,13 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/exploration/findings/{id}/poc", s.getFindingPoc)                 // 저장된 PoC 조회
 	mux.HandleFunc("POST /api/exploration/findings/{id}/poc/generate", s.cardinalizeGeneratePoc)      // LLM PoC 생성
 	mux.HandleFunc("POST /api/exploration/findings/{id}/report/regenerate", s.cardinalizeRegenerateReport) // LLM 보고서 재작성
+	// 버그바운티 제출: 제출 자격증명(write-only), 제출문·PoC 재생성(compose), 직접 제출, 제출 이력
+	mux.HandleFunc("GET /api/cardinalize/submit/creds", s.cardinalizeSubmitCredsStatus)
+	mux.HandleFunc("POST /api/cardinalize/submit/creds", s.cardinalizeSubmitCredsSet)
+	mux.HandleFunc("POST /api/exploration/findings/{id}/submission/compose", s.cardinalizeComposeSubmission)
+	mux.HandleFunc("POST /api/exploration/findings/{id}/submission/submit", s.cardinalizeSubmitFinding)
+	mux.HandleFunc("POST /api/exploration/findings/{id}/submission/handoff", s.cardinalizeSubmissionHandoff)
+	mux.HandleFunc("GET /api/exploration/findings/{id}/submissions", s.listFindingSubmissions)
 
 	// Cardinalize 자동 작업 생성(대상 → 자동 스코프 도출 → 범위 지정된 작업 생성)
 	mux.HandleFunc("POST /api/cardinalize/autotask", s.cardinalizeAutoTask)
