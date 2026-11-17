@@ -41,6 +41,16 @@ func writeFindingsZipEntries(zw *zip.Writer, findings []*db.DBFinding, stage str
 		if _, err = io.WriteString(w, report.SingleFindingMarkdown(f, now)); err != nil {
 			return err
 		}
+		// Ship the LLM-generated submission PoC alongside the report when present.
+		if strings.TrimSpace(f.Poc) != "" {
+			pw, err := zw.Create(fmt.Sprintf("poc/%d.md", f.ID))
+			if err != nil {
+				return err
+			}
+			if _, err = io.WriteString(pw, f.Poc); err != nil {
+				return err
+			}
+		}
 		for _, b := range f.TrafficBindings {
 			prefix := fmt.Sprintf("evidence/%d/%d/", f.ID, b.ID)
 			w, err := zw.Create(prefix + "manifest.json")

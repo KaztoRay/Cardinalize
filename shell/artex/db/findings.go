@@ -32,6 +32,7 @@ type DBFinding struct {
 	AssetIDs        []int64
 	Status          string
 	Report          string // 상세 리포트(Markdown);GetFinding만 채움, 목록 조회는 포함 안 함
+	Poc             string // LLM 생성 제출용 PoC(finding_pocs 테이블; PopulateFindingPocs로 채움)
 	CreatedAt       time.Time
 	TaskDescription string // populated via LEFT JOIN on tasks
 }

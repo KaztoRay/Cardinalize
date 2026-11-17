@@ -5,7 +5,7 @@ import * as React from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 
-import { ArrowLeftIcon, ArrowUpRightIcon, DownloadIcon, ShieldAlertIcon } from "lucide-react";
+import { ArrowLeftIcon, ArrowUpRightIcon, DownloadIcon, ShieldAlertIcon, SparklesIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 
@@ -64,6 +64,8 @@ function FindingDetailInner() {
   const [finding, setFinding] = React.useState<Finding | null>(null);
   const [loaded, setLoaded] = React.useState(false);
   const [pocBusy, setPocBusy] = React.useState(false);
+  const [poc, setPoc] = React.useState("");
+  const [pocGenBusy, setPocGenBusy] = React.useState(false);
   const [tab, setTab] = React.useState(
     ["defense", "investigation"].includes(searchParams.get("tab") ?? "")
       ? (searchParams.get("tab") ?? "overview")
@@ -85,6 +87,13 @@ function FindingDetailInner() {
       .catch(() => setFinding(null))
       .finally(() => setLoaded(true));
   }, [contextTaskId, id]);
+  React.useEffect(() => {
+    if (!id) return;
+    api
+      .getFindingPoc(id)
+      .then((r) => setPoc(r.poc || ""))
+      .catch(() => setPoc(""));
+  }, [id]);
   React.useEffect(() => {
     load();
   }, [load]);
@@ -241,6 +250,27 @@ function FindingDetailInner() {
                     <Button
                       variant="outline"
                       size="sm"
+                      disabled={pocGenBusy}
+                      title={t("detail.generatePocHint")}
+                      onClick={async () => {
+                        setPocGenBusy(true);
+                        try {
+                          const res = await api.generateFindingPoc(finding.id);
+                          setPoc(res.poc || "");
+                          toast.success(t("detail.pocGenerated"));
+                        } catch (e) {
+                          toast.error(t("detail.pocGenFailed", { error: (e as Error).message }));
+                        } finally {
+                          setPocGenBusy(false);
+                        }
+                      }}
+                    >
+                      <SparklesIcon data-icon="inline-start" />
+                      {pocGenBusy ? t("detail.generatingPoc") : t("detail.generatePoc")}
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
                       disabled={pocBusy}
                       onClick={async () => {
                         setPocBusy(true);
@@ -274,6 +304,17 @@ function FindingDetailInner() {
                   )}
                 </CardContent>
               </Card>
+              {poc ? (
+                <Card>
+                  <CardHeader className="flex-row items-center justify-between">
+                    <CardTitle className="text-sm">{t("detail.pocTitle")}</CardTitle>
+                    <CopyButton text={poc} successMessage={t("detail.pocCopied")} />
+                  </CardHeader>
+                  <CardContent>
+                    <Markdown text={poc} />
+                  </CardContent>
+                </Card>
+              ) : null}
             </div>
 
             {/* 우측 칼럼: 상태 영역 */}

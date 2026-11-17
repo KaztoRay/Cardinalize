@@ -1074,6 +1074,8 @@ func (s *Server) Handler() http.Handler {
 	// Cardinalize 발견 자동 검증(결정적 검증기로 익스플로잇 재현 → CONFIRMED/REFUTED)
 	mux.HandleFunc("GET /api/exploration/findings/{id}/verify", s.cardinalizeVerifyStatus)
 	mux.HandleFunc("POST /api/exploration/findings/{id}/verify", s.cardinalizeVerifyFinding)
+	mux.HandleFunc("GET /api/exploration/findings/{id}/poc", s.getFindingPoc)                 // 저장된 PoC 조회
+	mux.HandleFunc("POST /api/exploration/findings/{id}/poc/generate", s.cardinalizeGeneratePoc) // LLM PoC 생성
 
 	// Cardinalize 자동 작업 생성(대상 → 자동 스코프 도출 → 범위 지정된 작업 생성)
 	mux.HandleFunc("POST /api/cardinalize/autotask", s.cardinalizeAutoTask)
@@ -2381,6 +2383,8 @@ func (s *Server) findingsExport(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 500, err.Error())
 		return
 	}
+	// Attach any LLM-generated submission PoC so the ZIP bundles it with the report.
+	s.m.pg.PopulateFindingPocs(r.Context(), fs)
 
 	stage, err := os.MkdirTemp("", "artex-finding-export-")
 	if err != nil {

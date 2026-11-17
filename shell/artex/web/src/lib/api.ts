@@ -743,6 +743,10 @@ export const api = {
     get<{ retests: FindingRetest[] }>(`/exploration/findings/${encodeURIComponent(id)}/retests`).then((r) =>
       arr(r.retests),
     ),
+  // 제출용 PoC: LLM 생성 / 저장된 값 조회
+  getFindingPoc: (id: string) => get<{ poc: string }>(`/exploration/findings/${encodeURIComponent(id)}/poc`),
+  generateFindingPoc: (id: string) =>
+    post<{ poc: string }>(`/exploration/findings/${encodeURIComponent(id)}/poc/generate`),
   activeFindingRetests: () =>
     get<{ retests: ActiveFindingRetest[] }>("/exploration/findings/retests/active").then((r) => arr(r.retests)),
   startFindingRetest: (id: string, notes: string) =>
