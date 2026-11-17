@@ -33,7 +33,7 @@ import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { api } from "@/lib/api";
-import type { BenchmarkStatus, Task } from "@/lib/types";
+import type { BenchmarkStatus, Finding, Task } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 // Red Team Operations console. Frames Cardinalize's autonomous pentests as red-team
@@ -58,19 +58,38 @@ export default function OperationsPage() {
 
   const [tasks, setTasks] = React.useState<Task[]>([]);
   const [bench, setBench] = React.useState<BenchmarkStatus | null>(null);
+  const [findings, setFindings] = React.useState<Finding[]>([]);
   const [running, setRunning] = React.useState(false);
   const [restartId, setRestartId] = React.useState<string | null>(null);
   const [goalCount, setGoalCount] = React.useState("");
   const [restartBusy, setRestartBusy] = React.useState(false);
 
   const load = React.useCallback(async () => {
-    const [tr, bs] = await Promise.all([
+    const [tr, bs, fs] = await Promise.all([
       api.tasks().catch(() => ({ tasks: [], active: "" })),
       api.benchmarkStatus().catch(() => null),
+      api.findings().catch(() => [] as Finding[]),
     ]);
     setTasks(tr.tasks);
     if (bs) setBench(bs);
+    setFindings(fs);
   }, []);
+
+  // Live false-positive rate from actual findings: detection creates findings, the
+  // verifier marks each confirmed (true positive) or false_positive (오탐). FP rate
+  // = 오탐 / (확정 + 오탐) over findings that reached a verdict.
+  const live = React.useMemo(() => {
+    let tp = 0;
+    let fp = 0;
+    let pending = 0;
+    for (const f of findings) {
+      if (f.status === "confirmed" || f.status === "resolved" || f.status === "fixed") tp += 1;
+      else if (f.status === "false_positive") fp += 1;
+      else if (f.status === "pending" || f.status === "in_progress") pending += 1;
+    }
+    const verified = tp + fp;
+    return { tp, fp, pending, verified, fpRate: verified > 0 ? Math.round((fp / verified) * 100) : null };
+  }, [findings]);
 
   React.useEffect(() => {
     void load();
@@ -177,6 +196,28 @@ export default function OperationsPage() {
             <Metric label="TP" value={num(summary?.tp)} />
             <Metric label="FP" value={num(summary?.fp)} tone="text-red-400" />
             <Metric label="FN" value={num(summary?.fn)} tone="text-amber-400" />
+          </CardContent>
+        </Card>
+
+        {/* ── Live false-positive rate (detection vs verification) ── */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <ShieldCheckIcon className="size-4 text-red-400" />
+              {t("live.title")}
+            </CardTitle>
+            <CardDescription>{t("live.desc")}</CardDescription>
+          </CardHeader>
+          <CardContent className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-5">
+            <Metric
+              label={t("live.fpRate")}
+              value={live.fpRate == null ? "—" : `${live.fpRate}%`}
+              tone={live.fpRate != null && live.fpRate > 0 ? "text-red-400" : "text-emerald-400"}
+            />
+            <Metric label={t("live.verified")} value={num(live.verified)} />
+            <Metric label={t("live.tp")} value={num(live.tp)} tone="text-emerald-400" />
+            <Metric label={t("live.fp")} value={num(live.fp)} tone="text-red-400" />
+            <Metric label={t("live.pending")} value={num(live.pending)} tone="text-amber-400" />
           </CardContent>
         </Card>
 
