@@ -597,6 +597,14 @@ export interface HackerOneScope {
   identifier: string;
   eligible: boolean;
 }
+// 발견의 중복(duplicate) 위험 평가 결과
+export interface DupRiskResult {
+  assessed?: boolean;
+  risk?: "high" | "medium" | "low";
+  score?: number; // 0..100, 높을수록 중복 가능성↑
+  reasons?: string[];
+  novelty_tips?: string[];
+}
 // 저장된 제출 이력 한 건
 export interface FindingSubmission {
   id: number;

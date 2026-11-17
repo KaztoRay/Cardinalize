@@ -33,6 +33,8 @@ type DBFinding struct {
 	Status          string
 	Report          string // 상세 리포트(Markdown);GetFinding만 채움, 목록 조회는 포함 안 함
 	Poc             string // LLM 생성 제출용 PoC(finding_pocs 테이블; PopulateFindingPocs로 채움)
+	DupRisk         string // 중복(duplicate) 위험 등급 high|medium|low(finding_dup_risk; PopulateFindingDupRisk로 채움)
+	DupScore        int    // 중복 위험 점수 0..100(높을수록 중복 가능성↑)
 	CreatedAt       time.Time
 	TaskDescription string // populated via LEFT JOIN on tasks
 }

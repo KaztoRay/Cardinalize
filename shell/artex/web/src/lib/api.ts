@@ -44,6 +44,7 @@ import type {
   FindingRetest,
   FindingStats,
   FindingStatus,
+  DupRiskResult,
   FindingSubmission,
   FindingsPage,
   FindingTraffic,
@@ -762,6 +763,9 @@ export const api = {
     get<{ hackerone_configured: boolean; hackerone_username: string }>("/cardinalize/submit/creds"),
   setSubmitCreds: (creds: { hackerone_username: string; hackerone_token: string }) =>
     post<{ ok: boolean; hackerone_configured: boolean }>("/cardinalize/submit/creds", creds),
+  // 중복(duplicate) 위험도: 저장값 조회 / LLM 재평가
+  getDupRisk: (id: string) => get<DupRiskResult>(`/exploration/findings/${encodeURIComponent(id)}/dup-risk`),
+  assessDupRisk: (id: string) => post<DupRiskResult>(`/exploration/findings/${encodeURIComponent(id)}/dup-risk`, {}),
   // HackerOne 프로그램의 제출 가능 자산(structured scope) 목록 — 자산 필수 프로그램용
   hackerOneScopes: (handle: string) =>
     get<{ scopes: HackerOneScope[] }>(

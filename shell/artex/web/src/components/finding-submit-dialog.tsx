@@ -27,7 +27,7 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { api } from "@/lib/api";
-import type { Finding, HackerOneScope, LLMProfile, SubmissionDraft } from "@/lib/types";
+import type { DupRiskResult, Finding, HackerOneScope, LLMProfile, SubmissionDraft } from "@/lib/types";
 
 type Platform = "hackerone" | "bugcrowd" | "intigriti" | "kisa";
 
@@ -55,6 +55,8 @@ export function FindingSubmitDialog({
   const [handle, setHandle] = React.useState("");
   const [scopes, setScopes] = React.useState<HackerOneScope[]>([]);
   const [scopeId, setScopeId] = React.useState<number>(0);
+  const [dup, setDup] = React.useState<DupRiskResult | null>(null);
+  const [dupBusy, setDupBusy] = React.useState(false);
   const [profiles, setProfiles] = React.useState<LLMProfile[]>([]);
   const [profileId, setProfileId] = React.useState<number>(0);
 
@@ -88,7 +90,23 @@ export function FindingSubmitDialog({
         /* ignore */
       }
     })();
-  }, [open]);
+    api
+      .getDupRisk(finding.id)
+      .then((d) => setDup(d.assessed ? d : null))
+      .catch(() => setDup(null));
+  }, [open, finding.id]);
+
+  async function assessDup() {
+    setDupBusy(true);
+    try {
+      const d = await api.assessDupRisk(finding.id);
+      setDup(d);
+    } catch (e) {
+      toast.error(`중복 위험 평가 실패: ${(e as Error).message}`);
+    } finally {
+      setDupBusy(false);
+    }
+  }
 
   // HackerOne 프로그램의 제출 가능 자산을 불러온다(자산 필수 프로그램용). 핸들 입력 디바운스.
   React.useEffect(() => {
@@ -353,6 +371,62 @@ export function FindingSubmitDialog({
               </span>
             </div>
           )}
+
+          {/* 중복(duplicate) 위험도 — 제출 전에 이미 신고됐을 확률을 점검 */}
+          <div className="grid gap-2 rounded-lg border p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="font-medium text-sm">중복 위험도</span>
+                {dup?.risk ? (
+                  <Badge
+                    variant="outline"
+                    className={
+                      dup.risk === "high"
+                        ? "border-destructive/50 text-destructive"
+                        : dup.risk === "medium"
+                          ? "border-amber-500/50 text-amber-600 dark:text-amber-400"
+                          : "border-emerald-500/50 text-emerald-600 dark:text-emerald-400"
+                    }
+                  >
+                    {dup.risk === "high" ? "높음" : dup.risk === "medium" ? "중간" : "낮음"}
+                    {typeof dup.score === "number" ? ` · ${dup.score}` : ""}
+                  </Badge>
+                ) : (
+                  <span className="text-muted-foreground text-xs">미평가</span>
+                )}
+              </div>
+              <Button size="sm" variant="outline" onClick={() => void assessDup()} disabled={dupBusy}>
+                {dupBusy ? <Loader2Icon className="animate-spin" /> : null}
+                {dup?.assessed ? "다시 평가" : "중복 위험 평가"}
+              </Button>
+            </div>
+            {dup?.risk === "high" && (
+              <p className="text-destructive text-xs">
+                ⚠ 이미 신고됐을 확률이 높습니다 — 제출 시 duplicate로 거절될 수 있습니다. 아래 신규성 팁을 반영하거나 다른
+                발견을 우선하세요.
+              </p>
+            )}
+            {dup?.reasons && dup.reasons.length > 0 && (
+              <div className="text-xs">
+                <span className="text-muted-foreground">근거:</span>
+                <ul className="ml-4 list-disc text-muted-foreground">
+                  {dup.reasons.slice(0, 5).map((x, i) => (
+                    <li key={i}>{x}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {dup?.novelty_tips && dup.novelty_tips.length > 0 && (
+              <div className="text-xs">
+                <span className="text-muted-foreground">신규성 팁:</span>
+                <ul className="ml-4 list-disc text-muted-foreground">
+                  {dup.novelty_tips.slice(0, 5).map((x, i) => (
+                    <li key={i}>{x}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
 
           {/* 생성 */}
           <Button onClick={() => void compose()} disabled={composing} className="w-fit">
