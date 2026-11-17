@@ -259,7 +259,7 @@ func (a *App) forwardClaude(w http.ResponseWriter, r *http.Request, subPath stri
 		body = rewriteClaudeBody(body, a.cfg.Claude)
 	}
 	headers := injectClaudeHeaders(filterRequestHeaders(r.Header), token, a.cfg.Claude)
-	a.proxyTo(w, r, a.cfg.Claude.BackendURL+subPath, headers, body)
+	a.proxyTo(w, r, a.cfg.Claude.BackendURL+subPath, headers, body, nil)
 }
 
 func (a *App) forwardChatGPT(w http.ResponseWriter, r *http.Request, subPath string) {
@@ -270,10 +270,77 @@ func (a *App) forwardChatGPT(w http.ResponseWriter, r *http.Request, subPath str
 	}
 	body, _ := io.ReadAll(r.Body)
 	headers := injectChatGPTHeaders(filterRequestHeaders(r.Header), token, accountID, a.cfg.ChatGPT)
-	a.proxyTo(w, r, a.cfg.ChatGPT.BackendURL+subPath, headers, body)
+	a.proxyTo(w, r, a.cfg.ChatGPT.BackendURL+subPath, headers, body, a.enrichChatGPTError)
 }
 
-func (a *App) proxyTo(w http.ResponseWriter, r *http.Request, upstream string, headers http.Header, body []byte) {
+// looksLikeCodexModelAccessError reports whether a Codex-backend error response
+// is the plan-entitlement rejection: the signed-in ChatGPT plan isn't allowed to
+// use any Codex model, so the backend rejects every model id (gpt-6 and the
+// regular gpt-5-codex alike). Kept broad because the wording has shifted across
+// deployments ("model_not_found", "... not supported when using Codex with a
+// ChatGPT account"). Only consulted for 4xx responses on the /chatgpt mount.
+func looksLikeCodexModelAccessError(status int, body []byte) bool {
+	if status < 400 || status >= 500 {
+		return false
+	}
+	low := strings.ToLower(string(body))
+	for _, sig := range []string{
+		"model_not_found",
+		"not supported when using codex",
+		"codex with a chatgpt account",
+		"with a chatgpt account",
+	} {
+		if strings.Contains(low, sig) {
+			return true
+		}
+	}
+	return false
+}
+
+// chatGPTCodexPlanNotice is the user-facing Korean explanation surfaced in the LLM
+// profile page when a Codex model is rejected for lack of plan entitlement. It
+// names the detected plan when known. Kept concise and placed first in the error
+// body so it survives downstream truncation of the provider error string.
+func chatGPTCodexPlanNotice(plan string) string {
+	planTag := "플랜"
+	if plan != "" {
+		planTag = "플랜(" + plan + ")"
+	}
+	return "Cardinalize 안내: 현재 ChatGPT 구독 " + planTag +
+		"은 OpenAI Codex 모델 접근 권한이 없어 이 모델을 사용할 수 없습니다. " +
+		"Codex 가 포함된 ChatGPT 플랜(Plus/Pro 등)으로 업그레이드하거나, " +
+		"Claude 구독 또는 일반 API 키 프로필을 사용하세요."
+}
+
+// enrichChatGPTError rewrites a Codex plan-entitlement rejection into a clear
+// Korean notice (with the detected plan), preserving the original error text for
+// debugging. Any other response body passes through unchanged.
+func (a *App) enrichChatGPTError(status int, body []byte) []byte {
+	if !looksLikeCodexModelAccessError(status, body) {
+		return body
+	}
+	orig := strings.TrimSpace(string(body))
+	if len([]rune(orig)) > 400 {
+		orig = string([]rune(orig)[:400]) + "…"
+	}
+	out, err := json.Marshal(map[string]any{
+		"error": map[string]any{
+			"type":    "codex_plan_not_entitled",
+			"code":    "codex_plan_not_entitled",
+			"message": chatGPTCodexPlanNotice(a.chatgpt.planType()) + " (원본 오류: " + orig + ")",
+		},
+	})
+	if err != nil {
+		return body
+	}
+	return out
+}
+
+// proxyTo forwards the request upstream and streams the response back. A non-nil
+// enrich is applied to small (buffered) 4xx/5xx error bodies before they are
+// written; successful responses — including SSE streams — always stream through
+// untouched.
+func (a *App) proxyTo(w http.ResponseWriter, r *http.Request, upstream string, headers http.Header, body []byte, enrich func(status int, body []byte) []byte) {
 	req, err := http.NewRequestWithContext(r.Context(), r.Method, upstream, strings.NewReader(string(body)))
 	if err != nil {
 		writeGatewayError(w, oerr("bad_request", err.Error()), http.StatusBadGateway)
@@ -286,14 +353,31 @@ func (a *App) proxyTo(w http.ResponseWriter, r *http.Request, upstream string, h
 		return
 	}
 	defer resp.Body.Close()
-	for k, vs := range resp.Header {
-		if hopByHop[strings.ToLower(k)] {
-			continue
-		}
-		for _, v := range vs {
-			w.Header().Add(k, v)
+
+	copyHeaders := func() {
+		for k, vs := range resp.Header {
+			if hopByHop[strings.ToLower(k)] {
+				continue
+			}
+			for _, v := range vs {
+				w.Header().Add(k, v)
+			}
 		}
 	}
+
+	// Error responses are small; buffer so an enricher can rewrite a known
+	// rejection. content-length is hop-by-hop above, so Go recomputes it.
+	if enrich != nil && resp.StatusCode >= 400 {
+		raw, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+		raw = enrich(resp.StatusCode, raw)
+		copyHeaders()
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(resp.StatusCode)
+		_, _ = w.Write(raw)
+		return
+	}
+
+	copyHeaders()
 	w.WriteHeader(resp.StatusCode)
 	flusher, _ := w.(http.Flusher)
 	buf := make([]byte, 4096)

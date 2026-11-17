@@ -245,6 +245,33 @@ func (o *chatGPTOAuth) accountID(token string) string {
 	return ""
 }
 
+// planType returns the ChatGPT subscription plan tag (e.g. "plus", "pro",
+// "prolite") read from the current access token's auth claim, or "" if unknown.
+// OpenAI gates Codex model access by plan: a plan without Codex entitlement (seen
+// as "prolite" on ChatGPT Go) rejects every Codex model id — gpt-6 and the regular
+// gpt-5-codex alike — so the gateway reads this to explain the rejection clearly
+// instead of surfacing the backend's cryptic model_not_found.
+func (o *chatGPTOAuth) planType() string {
+	rec := o.readRecord()
+	if rec == nil {
+		return ""
+	}
+	access, _ := rec["access"].(string)
+	payload := decodeJWTPayload(access)
+	if payload == nil {
+		return ""
+	}
+	if auth, ok := payload[o.cfg.AccountClaim].(map[string]any); ok {
+		if p, ok := auth["chatgpt_plan_type"].(string); ok && p != "" {
+			return p
+		}
+	}
+	if p, ok := payload["chatgpt_plan_type"].(string); ok && p != "" {
+		return p
+	}
+	return ""
+}
+
 func (o *chatGPTOAuth) readRecord() map[string]any {
 	rec := o.store.get(codexProvider)
 	if rec == nil || rec["type"] != "oauth" {

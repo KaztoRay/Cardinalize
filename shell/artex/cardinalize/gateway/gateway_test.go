@@ -33,6 +33,15 @@ func jwtWithAccount(account string) string {
 	return h + "." + p + ".sig"
 }
 
+func jwtWithPlan(account, plan string) string {
+	h := base64.RawURLEncoding.EncodeToString([]byte(`{"alg":"none"}`))
+	payload, _ := json.Marshal(map[string]any{"https://api.openai.com/auth": map[string]any{
+		"chatgpt_account_id": account, "chatgpt_plan_type": plan,
+	}})
+	p := base64.RawURLEncoding.EncodeToString(payload)
+	return h + "." + p + ".sig"
+}
+
 // --- PKCE / redirect ---
 func TestGeneratePKCE(t *testing.T) {
 	v, c := generatePKCE()
@@ -152,6 +161,82 @@ func TestChatGPTExchangeReadsAccountFromJWT(t *testing.T) {
 	tok, acct, err := o.validToken()
 	if err != nil || acct != "acct-123" || tok == "" {
 		t.Fatalf("validToken = (%q,%q,%v)", tok, acct, err)
+	}
+}
+
+func TestChatGPTPlanType(t *testing.T) {
+	o := newChatGPTOAuth(DefaultChatGPTConfig())
+	o.store = newTokenStore(filepath.Join(t.TempDir(), "g.json"))
+	if o.planType() != "" {
+		t.Fatal("no record should give empty plan")
+	}
+	// plan present in the auth claim
+	_ = o.saveRecord(map[string]any{
+		"type": "oauth", "provider": codexProvider,
+		"access": jwtWithPlan("acct-1", "prolite"), "refresh": "r", "account_id": "acct-1",
+		"expires_at": float64(time.Now().Unix() + 3600),
+	})
+	if got := o.planType(); got != "prolite" {
+		t.Fatalf("planType = %q, want prolite", got)
+	}
+	// token without the plan claim → empty (not a crash)
+	_ = o.saveRecord(map[string]any{
+		"type": "oauth", "provider": codexProvider,
+		"access": jwtWithAccount("acct-2"), "refresh": "r", "account_id": "acct-2",
+		"expires_at": float64(time.Now().Unix() + 3600),
+	})
+	if got := o.planType(); got != "" {
+		t.Fatalf("planType = %q, want empty when claim absent", got)
+	}
+}
+
+func TestLooksLikeCodexModelAccessError(t *testing.T) {
+	cases := []struct {
+		status int
+		body   string
+		want   bool
+	}{
+		{400, `{"error":{"code":"model_not_found"}}`, true},
+		{404, `{"detail":"The model is not supported when using Codex with a ChatGPT account"}`, true},
+		{400, `{"error":{"message":"unsupported model with a ChatGPT account"}}`, true},
+		{400, `{"error":{"message":"invalid request: temperature too high"}}`, false},
+		{200, `{"error":{"code":"model_not_found"}}`, false}, // success is never rewritten
+		{500, `{"error":{"code":"model_not_found"}}`, false}, // server errors pass through
+	}
+	for _, c := range cases {
+		if got := looksLikeCodexModelAccessError(c.status, []byte(c.body)); got != c.want {
+			t.Fatalf("looksLike(%d,%q) = %v, want %v", c.status, c.body, got, c.want)
+		}
+	}
+}
+
+func TestEnrichChatGPTError(t *testing.T) {
+	a := NewApp(DefaultConfig())
+	a.chatgpt.store = newTokenStore(filepath.Join(t.TempDir(), "g.json"))
+	_ = a.chatgpt.saveRecord(map[string]any{
+		"type": "oauth", "provider": codexProvider,
+		"access": jwtWithPlan("acct-1", "prolite"), "refresh": "r", "account_id": "acct-1",
+		"expires_at": float64(time.Now().Unix() + 3600),
+	})
+	// a plan-entitlement rejection is rewritten with the plan + a clear notice,
+	// and keeps the original error text for debugging
+	orig := `{"error":{"code":"model_not_found","message":"the model gpt-6 does not exist"}}`
+	out := a.enrichChatGPTError(400, []byte(orig))
+	m := mustJSON(out)
+	msg := m["error"].(map[string]any)["message"].(string)
+	if !strings.Contains(msg, "prolite") || !strings.Contains(msg, "Codex") || !strings.Contains(msg, "업그레이드") {
+		t.Fatalf("enriched message missing plan/notice: %q", msg)
+	}
+	if !strings.Contains(msg, "model_not_found") {
+		t.Fatalf("enriched message should keep the original error: %q", msg)
+	}
+	if m["error"].(map[string]any)["type"] != "codex_plan_not_entitled" {
+		t.Fatalf("enriched error type wrong: %v", m["error"])
+	}
+	// an unrelated error is left byte-for-byte unchanged
+	other := []byte(`{"error":{"message":"temperature too high"}}`)
+	if string(a.enrichChatGPTError(400, other)) != string(other) {
+		t.Fatal("unrelated error should pass through untouched")
 	}
 }
 
