@@ -206,9 +206,15 @@ func cleanScopeToken(raw string) string {
 		s = strings.TrimSpace(s[:i])
 	}
 	// take the first whitespace-separated token (handles "example.com - main site")
-	s = strings.Fields(s)[0]
-	s = strings.Trim(s, "`*,;\"'")
-	s = strings.TrimPrefix(s, "*.")
+	fields := strings.Fields(s)
+	if len(fields) == 0 {
+		return ""
+	}
+	s = fields[0]
+	s = strings.Trim(s, "`,;\"'")    // surrounding quotes/punctuation (keep * and . for now)
+	s = strings.TrimPrefix(s, "*.")  // wildcard scope: "*.example.com" -> "example.com"
+	s = strings.TrimPrefix(s, "*")   // a bare leftover "*"
+	s = strings.TrimLeft(s, ".")     // drop any leading dot ("*.x"/".x" -> "x")
 	return s
 }
 
