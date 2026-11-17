@@ -9,6 +9,7 @@ import {
   ChevronRightIcon,
   FileTextIcon,
   FlaskConicalIcon,
+  GitBranchIcon,
   RotateCcwIcon,
   ShieldAlertIcon,
   Trash2Icon,
@@ -75,6 +76,16 @@ export function findingRowKey(finding: Finding): string {
 
 export function isSameFinding(left: Finding, right: Finding): boolean {
   return findingRowKey(left) === findingRowKey(right);
+}
+
+// shortRepo trims a source-review repo URL to a compact "org/repo" label (drops
+// the scheme/host and a trailing .git); falls back to the raw string for local
+// paths or anything that doesn't parse as a URL.
+export function shortRepo(src: string): string {
+  let s = src.trim().replace(/\.git$/, "");
+  const m = s.match(/^https?:\/\/[^/]+\/(.+)$/);
+  if (m) s = m[1];
+  return s;
 }
 
 export function fmtTime(ts: string) {
@@ -268,6 +279,26 @@ export function FindingsTable({
                       <span className="truncate">{f.task_description}</span>
                       <ArrowUpRightIcon className="size-3 shrink-0" />
                     </Link>
+                  ) : f.source_repo ? (
+                    // 오픈소스 소스리뷰 발견: 소속 작업 대신 발견된 레포(+파일:라인)를 보여준다.
+                    <div className="flex max-w-full flex-col gap-0.5">
+                      <a
+                        href={f.source_repo}
+                        target="_blank"
+                        rel="noreferrer"
+                        onClick={(e) => e.stopPropagation()}
+                        className="inline-flex max-w-full items-center gap-1 text-primary hover:underline"
+                        title={f.source_repo}
+                      >
+                        <GitBranchIcon className="size-3 shrink-0" />
+                        <span className="truncate">{shortRepo(f.source_repo)}</span>
+                      </a>
+                      {f.source_location ? (
+                        <span className="truncate font-mono text-[10px] text-muted-foreground" title={f.source_location}>
+                          {f.source_location}
+                        </span>
+                      ) : null}
+                    </div>
                   ) : (
                     <span className="text-muted-foreground">—</span>
                   )}

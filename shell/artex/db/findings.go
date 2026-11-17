@@ -157,6 +157,9 @@ type FindingFilter struct {
 	TaskID    string // 작업 id(문자열 형식;비움/부적합 = 작업 기준으로 필터링 안 함)
 	Query     string // 이름/유형/요약/증거/보고서 본문의 퍼지 검색 키워드
 	Sort      string // "severity" | "time"
+	// Source 는 발견 출처로 필터링한다: "source" = 오픈소스 소스리뷰(worker='source-review')만,
+	// "engine" = 소스리뷰 제외(엔진·버그바운티 등), 빈 값 = 출처로 필터링 안 함.
+	Source string
 	// AssetScope 자산 트리의 노드 key(a:<id> / c:<id> / r:<domain> / __none__),
 	// 노드 하나 선택은 그 전체 서브트리 선택과 같음. 빈 값 = 자산 기준으로 필터링하지 않음.
 	AssetScope string
@@ -188,6 +191,13 @@ func (f FindingFilter) where() (string, []any) {
 	add("severity", f.Severity)
 	add("status", f.Status)
 	add("vulnclass", f.VulnClass)
+	// 출처 필터: 소스리뷰 발견은 worker='source-review'로 저장된다.
+	switch f.Source {
+	case "source":
+		conds = append(conds, "f.worker = 'source-review'")
+	case "engine":
+		conds = append(conds, "(f.worker IS NULL OR f.worker <> 'source-review')")
+	}
 	// task_id bigint 열이므로 정수 비교(위의 텍스트 경로 사용 불가 add);빈/부정 값 무시.
 	if f.TaskID == FindingUnassignedTask {
 		conds = append(conds, "(f.task_id IS NULL OR t.id IS NULL)")

@@ -10,7 +10,10 @@ import {
   ChevronRightIcon,
   ClockIcon,
   DownloadIcon,
+  GitBranchIcon,
   InfoIcon,
+  Loader2Icon,
+  RotateCcwIcon,
   SearchIcon,
   ShieldAlertIcon,
   TriangleAlertIcon,
@@ -132,6 +135,9 @@ export default function FindingsPage() {
   const t = useTranslations("findings");
   const tStatus = useTranslations("status");
   const [view, setView] = React.useState<FindingView>("flat");
+  // 발견 출처 탭: "engine" = 일반(소스리뷰 제외), "source" = 오픈소스 소스리뷰만.
+  // 기본값은 일반이라 메인 목록이 오픈소스 발견으로 난잡해지지 않는다.
+  const [sourceTab, setSourceTab] = React.useState<"engine" | "source">("engine");
   const [severity, setSeverity] = React.useState<"all" | Severity>("all");
   const [status, setStatus] = React.useState<"all" | FindingStatus>("all");
   const [vulnclass, setVulnclass] = React.useState<string>("all");
@@ -164,7 +170,8 @@ export default function FindingsPage() {
   const retestRefreshVersion = React.useRef(0);
   const [deepenDescription, setDeepenDescription] = React.useState("");
   const [deepening, setDeepening] = React.useState(false);
-  const filterFingerprint = JSON.stringify([severity, status, vulnclass, task, sort, query]);
+  const [retestAllBusy, setRetestAllBusy] = React.useState(false);
+  const filterFingerprint = JSON.stringify([severity, status, vulnclass, task, sort, query, sourceTab]);
   const activeFilterFingerprint = React.useRef(filterFingerprint);
   activeFilterFingerprint.current = filterFingerprint;
 
@@ -205,7 +212,9 @@ export default function FindingsPage() {
           vulnclass?: unknown;
           task?: unknown;
           sort?: unknown;
+          sourceTab?: unknown;
         };
+        if (parsed.sourceTab === "engine" || parsed.sourceTab === "source") setSourceTab(parsed.sourceTab);
         if (FINDING_VIEWS.includes(parsed.view as FindingView)) setView(parsed.view as FindingView);
         if (parsed.severity === "all" || SEVERITIES.includes(parsed.severity as Severity)) {
           setSeverity(parsed.severity as "all" | Severity);
@@ -227,9 +236,9 @@ export default function FindingsPage() {
     if (!preferencesHydrated) return;
     setLocalStorageValue(
       FINDING_LIST_PREFERENCE_KEY,
-      JSON.stringify({ view, severity, status, vulnclass, task, sort }),
+      JSON.stringify({ view, severity, status, vulnclass, task, sort, sourceTab }),
     );
-  }, [preferencesHydrated, severity, sort, status, task, view, vulnclass]);
+  }, [preferencesHydrated, severity, sort, status, task, view, vulnclass, sourceTab]);
 
   React.useEffect(() => {
     const timer = window.setTimeout(() => setQuery(search.trim()), 300);
@@ -288,7 +297,7 @@ export default function FindingsPage() {
       await api.exportFindings({
         format: exportFormat,
         scope: exportScope,
-        filters: { severity, status, vulnclass, task, query, sort },
+        filters: { severity, status, vulnclass, task, query, sort, source: sourceTab },
         ids: [...selectedIds],
       });
       setExportOpen(false);
@@ -332,6 +341,7 @@ export default function FindingsPage() {
         task,
         query,
         sort,
+        source: sourceTab,
         assetScope: activeAssetScope ?? undefined,
       });
       if (request !== flatRequest.current || activeFilterFingerprint.current !== requestFilter) return;
@@ -341,7 +351,7 @@ export default function FindingsPage() {
       // Polling keeps the last successful snapshot visible.
       setFlat((current) => ({ ...current, loading: false }));
     }
-  }, [activeAssetScope, filterFingerprint, flatPage, flatPageSize, severity, status, vulnclass, task, query, sort]);
+  }, [activeAssetScope, filterFingerprint, flatPage, flatPageSize, severity, status, vulnclass, task, query, sort, sourceTab]);
 
   // loadAssetTree 전체 자산 트리 가져옴. 트리는 선택 노드에 따라 변하지 않음(아니면 선택할 때마다 한 체인으로 붕괴),
   // 그래서 여기엔 포함하지 않음 assetScope.
@@ -351,7 +361,7 @@ export default function FindingsPage() {
     const request = ++assetTreeRequest.current;
     setAssetTree((current) => ({ ...current, loading: true }));
     try {
-      const result = await api.findingAssetTree({ severity, status, vulnclass, task, query, sort });
+      const result = await api.findingAssetTree({ severity, status, vulnclass, task, query, sort, source: sourceTab });
       if (request !== assetTreeRequest.current || activeFilterFingerprint.current !== requestFilter) return;
       setAssetTree({
         nodes: result.nodes ?? [],
@@ -366,7 +376,7 @@ export default function FindingsPage() {
       setAssetTree((current) => ({ ...current, loading: false }));
       toast.error(t("toast.assetTreeFailed", { error: (e as Error).message }));
     }
-  }, [filterFingerprint, severity, status, vulnclass, task, query, sort, t]);
+  }, [filterFingerprint, severity, status, vulnclass, task, query, sort, sourceTab, t]);
 
   const refreshGroups = React.useCallback(async () => {
     const requestFilter = filterFingerprint;
@@ -382,6 +392,7 @@ export default function FindingsPage() {
         task,
         query,
         sort,
+        source: sourceTab,
       });
       if (request !== groupsRequest.current || activeFilterFingerprint.current !== requestFilter) return;
       setGroups(result.items);
@@ -390,7 +401,7 @@ export default function FindingsPage() {
     } catch {
       // Polling keeps the last successful snapshot visible.
     }
-  }, [filterFingerprint, page, pageSize, severity, status, vulnclass, task, query, sort]);
+  }, [filterFingerprint, page, pageSize, severity, status, vulnclass, task, query, sort, sourceTab]);
 
   const loadGroup = React.useCallback(
     async (key: string, groupPage: number, groupPageSize: number) => {
@@ -419,6 +430,7 @@ export default function FindingsPage() {
           task: key,
           query,
           sort,
+          source: sourceTab,
         });
         if (groupRequests.current[key] !== request || activeFilterFingerprint.current !== requestFilter) return;
         setGroupFindings((current) => ({
@@ -449,7 +461,7 @@ export default function FindingsPage() {
         }));
       }
     },
-    [filterFingerprint, severity, status, vulnclass, query, sort],
+    [filterFingerprint, severity, status, vulnclass, query, sort, sourceTab],
   );
 
   React.useEffect(() => {
@@ -500,6 +512,19 @@ export default function FindingsPage() {
     },
     [loadAssetTree, loadFlat, loadGroup, refreshGroups, view],
   );
+
+  // 모든 (비기각) 발견을 한 번에 재검증 큐에 올린다. 진행 상태는 기존 재검증 폴링이 갱신한다.
+  const retestAll = React.useCallback(async () => {
+    setRetestAllBusy(true);
+    try {
+      const r = await api.startAllFindingRetests();
+      toast.success(t("source.retestAll") + ": " + t("toast.retestAllStarted", { started: r.started, skipped: r.skipped }));
+    } catch (e) {
+      toast.error(t("toast.retestAllFailed", { error: (e as Error).message }));
+    } finally {
+      setRetestAllBusy(false);
+    }
+  }, [t]);
 
   // Reset every view's pagination and expansion when a shared finding filter changes.
   React.useEffect(() => {
@@ -823,14 +848,31 @@ export default function FindingsPage() {
           <h1 className="text-xl font-semibold tracking-tight">{t("title")}</h1>
           <p className="text-muted-foreground text-sm">{t("subtitle")}</p>
         </div>
-        <Tabs value={view} onValueChange={(v) => setView(v as FindingView)}>
-          <TabsList>
-            <TabsTrigger value="flat">{t("view.flat")}</TabsTrigger>
-            <TabsTrigger value="grouped">{t("view.grouped")}</TabsTrigger>
-            <TabsTrigger value="asset">{t("view.asset")}</TabsTrigger>
-          </TabsList>
-        </Tabs>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="outline" size="sm" onClick={() => void retestAll()} disabled={retestAllBusy}>
+            {retestAllBusy ? <Loader2Icon className="animate-spin" /> : <RotateCcwIcon />}
+            {retestAllBusy ? t("source.retestAllRunning") : t("source.retestAll")}
+          </Button>
+          <Tabs value={view} onValueChange={(v) => setView(v as FindingView)}>
+            <TabsList>
+              <TabsTrigger value="flat">{t("view.flat")}</TabsTrigger>
+              <TabsTrigger value="grouped">{t("view.grouped")}</TabsTrigger>
+              <TabsTrigger value="asset">{t("view.asset")}</TabsTrigger>
+            </TabsList>
+          </Tabs>
+        </div>
       </div>
+
+      {/* 발견 출처 탭: 일반(엔진) vs 오픈소스 소스리뷰 — 오픈소스 발견을 별도로 분리 */}
+      <Tabs value={sourceTab} onValueChange={(v) => setSourceTab(v as "engine" | "source")}>
+        <TabsList>
+          <TabsTrigger value="engine">{t("source.engine")}</TabsTrigger>
+          <TabsTrigger value="source">
+            <GitBranchIcon className="mr-1 size-3.5" />
+            {t("source.open")}
+          </TabsTrigger>
+        </TabsList>
+      </Tabs>
       <div className="flex flex-1 flex-col gap-4 md:gap-6">
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
           {statCards.map((stat) => {

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/Autumn-27/artex/db"
@@ -328,6 +329,12 @@ type FindingDTO struct {
 	Inherited       bool              `json:"inherited,omitempty"`
 	Assets          []FindingAssetDTO `json:"assets,omitempty"`
 	TS              string            `json:"ts"`
+
+	// 발견 출처. Worker='source-review'면 오픈소스 소스리뷰 발견이고, SourceRepo/
+	// SourceLocation 은 증거에서 뽑아낸 레포 URL과 파일:라인(오픈소스 탭 표시용).
+	Worker         string `json:"worker,omitempty"`
+	SourceRepo     string `json:"source_repo,omitempty"`
+	SourceLocation string `json:"source_location,omitempty"`
 }
 
 // FindingAssetDTO is one asset a finding is anchored to, pre-labelled for display.
@@ -437,6 +444,24 @@ func findingAssetDTOs(ids []int64, assets map[int64]*db.Asset) []FindingAssetDTO
 	return out
 }
 
+// sourceReviewOrigin pulls the repo URL and file:line out of a source-review
+// finding's evidence, which persistCodeReviewFindings formats as
+// "소스: <repo>\n위치: <file>:<line>\n...". Empty strings when absent.
+func sourceReviewOrigin(evidence string) (repo, location string) {
+	for _, line := range strings.Split(evidence, "\n") {
+		line = strings.TrimSpace(line)
+		if r, ok := strings.CutPrefix(line, "소스: "); ok && repo == "" {
+			repo = strings.TrimSpace(r)
+		} else if l, ok := strings.CutPrefix(line, "위치: "); ok && location == "" {
+			location = strings.TrimSpace(l)
+		}
+		if repo != "" && location != "" {
+			break
+		}
+	}
+	return repo, location
+}
+
 // findingFromDB converts a standalone DBFinding row to a FindingDTO. task_id and
 // task_description are empty when the originating task has been deleted (NULL).
 func findingFromDB(f *db.DBFinding, assets map[int64]*db.Asset) FindingDTO {
@@ -457,6 +482,10 @@ func findingFromDB(f *db.DBFinding, assets map[int64]*db.Asset) FindingDTO {
 		Evidence:  f.Evidence,
 		Report:    f.Report,
 		TS:        rfc3339(f.CreatedAt),
+		Worker:    f.Worker,
+	}
+	if f.Worker == "source-review" {
+		d.SourceRepo, d.SourceLocation = sourceReviewOrigin(f.Evidence)
 	}
 	d.Assets = findingAssetDTOs(f.AssetIDs, assets)
 	if f.TaskID != nil {

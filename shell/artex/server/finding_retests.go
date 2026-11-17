@@ -127,35 +127,94 @@ func (s *Server) findingRetestReady(w http.ResponseWriter, r *http.Request, pg *
 		writeErr(w, 404, "finding not found")
 		return false
 	}
-	a, err := pg.GetAgentByKey(db.FindingRetestAgentKey)
-	if err != nil {
-		writeErr(w, 500, err.Error())
+	if code, msg := s.retesterInfraError(pg); code != 0 {
+		writeErr(w, code, msg)
 		return false
 	}
+	return true
+}
+
+// retesterInfraError checks the shared retester prerequisites that are not tied to
+// a specific finding — the agent is enabled, its required tools are bound, a chat
+// model is available, and the service is not shutting down. Returns (0, "") when
+// ready, else an HTTP status code and user-facing message. Both the single-finding
+// readiness check and the bulk "retest all" path use it.
+func (s *Server) retesterInfraError(pg *db.DB) (int, string) {
+	a, err := pg.GetAgentByKey(db.FindingRetestAgentKey)
+	if err != nil {
+		return 500, err.Error()
+	}
 	if a == nil || !a.Enabled {
-		writeErr(w, 409, errFindingRetestAgentMissing)
-		return false
+		return 409, errFindingRetestAgentMissing
 	}
 	for _, key := range []string{"get_finding_retest_context", "record_finding_retest_result"} {
 		t, err := pg.GetTool(key)
 		if err != nil {
-			writeErr(w, 500, err.Error())
-			return false
+			return 500, err.Error()
 		}
 		if t == nil || !t.Enabled || !slices.Contains(t.Agents, a.Key) {
-			writeErr(w, 409, errFindingRetestToolRequired+key)
-			return false
+			return 409, errFindingRetestToolRequired + key
 		}
 	}
 	if s.resolveChatAgent(&db.Conversation{AgentKey: a.Key}) == nil {
-		writeErr(w, 503, s.chatUnavailableReason())
-		return false
+		return 503, s.chatUnavailableReason()
 	}
 	if s.ctx.Err() != nil {
-		writeErr(w, 503, errFindingRetestServiceStopping)
-		return false
+		return 503, errFindingRetestServiceStopping
 	}
-	return true
+	return 0, ""
+}
+
+// startAllFindingRetests queues a retest for every actionable finding in one call
+// (the "모두 재검증" button). Dismissed findings (오탐/무시/중복) are skipped since
+// re-verifying them wastes model budget, and any finding that already has an active
+// retest is skipped (CreateFindingRetest returns created=false). Infra is checked
+// once up front. Each queued retest runs asynchronously on the shared retester
+// agent; the provider rate-limiter serializes the model calls.
+func (s *Server) startAllFindingRetests(w http.ResponseWriter, r *http.Request) {
+	pg := s.pg(w)
+	if pg == nil {
+		return
+	}
+	if code, msg := s.retesterInfraError(pg); code != 0 {
+		writeErr(w, code, msg)
+		return
+	}
+	findings, err := pg.ListFindings(2000)
+	if err != nil {
+		writeErr(w, 500, err.Error())
+		return
+	}
+	const maxPerCall = 300
+	started, skipped, eligible := 0, 0, 0
+	for _, f := range findings {
+		switch f.Status {
+		case db.FindingFalsePositive, db.FindingIgnored, db.FindingDuplicate:
+			continue // dismissed — not worth the model budget
+		}
+		eligible++
+		if started >= maxPerCall {
+			skipped++
+			continue
+		}
+		retest, conv, created, cerr := pg.CreateFindingRetest(r.Context(), f.ID, "")
+		if cerr != nil {
+			skipped++
+			continue
+		}
+		if created {
+			s.dispatchFindingRetest(retest, conv)
+			started++
+		} else {
+			skipped++ // already has an active retest
+		}
+	}
+	writeJSON(w, http.StatusAccepted, map[string]any{
+		"started":  started,
+		"skipped":  skipped,
+		"eligible": eligible,
+		"total":    len(findings),
+	})
 }
 
 func (s *Server) dispatchFindingRetest(retest *db.FindingRetest, conv *db.Conversation) {

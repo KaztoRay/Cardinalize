@@ -510,6 +510,9 @@ export interface Finding {
   inherited?: boolean;
   assets?: FindingAsset[];
   ts: string;
+  worker?: string; // 발견을 만든 워커; "source-review" = 오픈소스 소스리뷰 발견
+  source_repo?: string; // 소스리뷰 발견이 발견된 레포 URL(worker=source-review)
+  source_location?: string; // 소스리뷰 발견 위치 file:line
 }
 
 // FindingsPage 발견 목록의 서버 측 페이지네이션 응답.
@@ -581,6 +584,8 @@ export interface FindingQuery {
   sort?: "severity" | "time";
   // 자산 트리 노드 key;노드 하나 선택 = 그것의 전체 서브트리 선택. 비움 = 자산 기준으로 필터링하지 않음.
   assetScope?: string;
+  // 발견 출처: "source" = 오픈소스 소스리뷰만, "engine" = 소스리뷰 제외. 비움 = 전체.
+  source?: "source" | "engine";
 }
 
 // ---- Findings by asset (자산 뷰) ----

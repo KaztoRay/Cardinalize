@@ -259,6 +259,7 @@ function findingFilterParams(q: Omit<FindingQuery, "page" | "pageSize">): URLSea
   if (q.query?.trim()) p.set("q", q.query.trim());
   if (q.sort) p.set("sort", q.sort);
   if (q.assetScope) p.set("asset_scope", q.assetScope);
+  if (q.source) p.set("source", q.source);
   return p;
 }
 
@@ -756,6 +757,12 @@ export const api = {
     post<{ retest: FindingRetest; created: boolean }>(`/exploration/findings/${encodeURIComponent(id)}/retests`, {
       notes,
     }),
+  // 모든 (비기각) 발견에 대해 재검증을 일괄 큐잉한다.
+  startAllFindingRetests: () =>
+    post<{ started: number; skipped: number; eligible: number; total: number }>(
+      "/exploration/findings/retests/all",
+      {},
+    ),
   deepenFinding: (id: string, description: string) =>
     post<FindingDeepenResponse>(`/exploration/findings/${id}/deepen`, { description }),
   intents: (task?: string) => get<TaskNode[]>(`/exploration/intents${tq(task)}`).then(arr),
