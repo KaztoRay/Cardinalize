@@ -38,8 +38,30 @@ export function FindingRetestPanel({
   const [items, setItems] = React.useState<FindingRetest[] | null>(null);
   const [error, setError] = React.useState("");
   const [open, setOpen] = React.useState(false);
+  const [restarting, setRestarting] = React.useState(false);
   const requestSeq = React.useRef(0);
   const previousItems = React.useRef<FindingRetest[]>([]);
+
+  // One-click restart: re-run the vulnerability check in a fresh session without the
+  // notes dialog. Mirrors the dialog's onStarted state update.
+  const restart = React.useCallback(async () => {
+    setRestarting(true);
+    try {
+      const result = await api.startFindingRetest(findingId, "");
+      requestSeq.current++;
+      const rows = [result.retest, ...previousItems.current.filter((item) => item.id !== result.retest.id)];
+      previousItems.current = rows;
+      setItems(rows);
+      setError("");
+      void load();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setRestarting(false);
+    }
+    // load is declared below; it is stable (useCallback) so referencing it here is safe.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [findingId]);
 
   const load = React.useCallback(async () => {
     const seq = ++requestSeq.current;
@@ -86,6 +108,18 @@ export function FindingRetestPanel({
               <Spinner data-icon="inline-start" aria-hidden="true" />
               {t("status.running")}
             </Link>
+          </Button>
+        ) : null}
+        {!running && !readOnly && (items?.length ?? 0) > 0 ? (
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => void restart()}
+            disabled={restarting || items === null || !!error}
+            title={t("restartHint")}
+          >
+            {restarting ? <Spinner data-icon="inline-start" aria-hidden="true" /> : <RotateCcwIcon data-icon="inline-start" />}
+            {t("restart")}
           </Button>
         ) : null}
         {!running && !readOnly ? (
