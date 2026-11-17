@@ -12,7 +12,7 @@ import (
 // into the evidence ZIP. Separate from the detailed report — this is the reproduction
 // artifact a bug-bounty submission attaches.
 
-const pocSystemPrompt = `너는 버그바운티 PoC(개념증명) 작성자다. 주어진 취약점 정보로 제출용 PoC 문서를 Markdown 하나로만 작성한다.
+const pocSystemPrompt = authorizedPreambleKO + `너는 버그바운티 PoC(개념증명) 작성자다. 주어진 취약점 정보로 제출용 PoC 문서를 Markdown 하나로만 작성한다.
 포함할 절(있는 정보로만, 억측 금지):
 - 제목
 - 요약(1~2문장)
@@ -88,7 +88,7 @@ func (s *Server) cardinalizeGeneratePoc(w http.ResponseWriter, r *http.Request) 
 	writeJSON(w, 200, map[string]any{"poc": poc})
 }
 
-const reportSystemPrompt = `너는 취약점 보고서 작성자다. 주어진 취약점 정보로 상세 보고서를 Markdown 하나로만 작성한다.
+const reportSystemPrompt = authorizedPreambleKO + `너는 취약점 보고서 작성자다. 주어진 취약점 정보로 상세 보고서를 Markdown 하나로만 작성한다.
 포함할 절(있는 정보로만, 억측 금지): 제목, 개요(무엇이 어떻게 취약한가), 영향, 재현·검증 절차, 핵심 증거(요청/응답 등 관찰된 사실), 보완 권고.
 원칙: 제공된 증거·대상에 근거해서만 작성하고, 없는 엔드포인트·파라미터·값을 지어내지 않는다. 문서 외 설명이나 사족은 출력하지 않는다.`
 

@@ -127,7 +127,7 @@ func (s *Server) profileCompleter(id int64) codereview.Completer {
 		msg, _, _, err := prov.Complete(ctx, llm.CompletionRequest{
 			System:      []string{system},
 			Messages:    []llm.Message{llm.UserText(user)},
-			MaxTokens:   4096,
+			MaxTokens:   8192, // full submission reports/PoCs can exceed 4096 → truncated JSON
 			Temperature: &temp,
 		})
 		if err != nil {
