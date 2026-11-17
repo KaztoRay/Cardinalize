@@ -107,6 +107,7 @@ export const sidebarItems: NavGroup[] = [
         subItems: [
           { id: "purple-overview", title: "Purple Team overview", url: "/purple", icon: LayoutDashboard },
           { id: "purple", title: "Attack-defense verification", url: "/function/purple", icon: ShieldCheck },
+          { id: "purple-coverage", title: "Emulation coverage", url: "/function/purple/coverage", icon: Crosshair },
         ],
       },
       { id: "closed-loop", title: "Closed-loop", url: "/closed-loop", icon: Workflow },

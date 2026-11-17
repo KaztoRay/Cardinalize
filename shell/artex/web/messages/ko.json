@@ -4419,6 +4419,7 @@
       "closed-loop": "Closed-loop",
       "loop-cycles": "개선·성능 평가",
       "purple": "공격·방어 검증",
+      "purple-coverage": "에뮬레이션 커버리지",
       "purple-team": "Purple Team",
       "purple-overview": "퍼플팀 현황"
     },
@@ -5023,6 +5024,30 @@
     },
     "quick": {
       "forensics": "포렌식 콘솔"
+    }
+  },
+  "bas": {
+    "title": "에뮬레이션 커버리지",
+    "subtitle": "공격·방어 검증 기록을 BAS 커버리지 매트릭스로 재구성합니다 — 어떤 공격 기법이 탐지되고 어떤 기법이 가시성 공백으로 남는지 보여줍니다.",
+    "board": "검증 보드",
+    "summary": {
+      "techniques": "기법 수",
+      "coverage": "탐지 커버리지",
+      "detected": "탐지됨",
+      "gaps": "가시성 공백"
+    },
+    "matrix": {
+      "title": "기법별 탐지 커버리지",
+      "desc": "발견 유형(vulnclass)을 공격 기법으로 보고, 기법별 탐지·차단 결과를 집계합니다.",
+      "empty": "검증된 기법이 없습니다.",
+      "technique": "기법",
+      "tested": "실행",
+      "detected": "탐지",
+      "missed": "미탐지",
+      "blocked": "차단",
+      "coverage": "커버리지",
+      "notTested": "미검증",
+      "footnote": "탐지율 = 탐지 / (탐지 + 미탐지). 미탐지가 있는 기법은 가시성 공백으로 표시됩니다."
     }
   },
   "ops": {
