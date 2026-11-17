@@ -282,8 +282,8 @@ export function FindingSubmitDialog({
               {showCreds && (
                 <div className="grid gap-2 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
                   <div className="grid gap-1">
-                    <Label className="text-[11px]">API username</Label>
-                    <Input value={h1User} onChange={(e) => setH1User(e.target.value)} placeholder="API identifier" />
+                    <Label className="text-[11px]">API username (HackerOne 사용자명)</Label>
+                    <Input value={h1User} onChange={(e) => setH1User(e.target.value)} placeholder="HackerOne 계정 사용자명" />
                   </div>
                   <div className="grid gap-1">
                     <Label className="text-[11px]">API token</Label>
@@ -300,8 +300,9 @@ export function FindingSubmitDialog({
                 </div>
               )}
               <p className="text-[11px] text-muted-foreground">
-                hackerone.com/settings/api_token 에서 발급한 API username·token. 토큰은 저장만 되고 다시 표시되지
-                않습니다.
+                username = HackerOne 계정 사용자명(개인 Hacker 토큰은 별도 identifier 없음). token =
+                hackerone.com/settings/api_token/edit 에서 "Generate API token"으로 발급한 값(한 번만 표시). 토큰은
+                저장만 되고 다시 표시되지 않습니다.
               </p>
             </div>
           )}
