@@ -414,6 +414,12 @@ func submitToHackerOne(ctx context.Context, creds bbSubmitCreds, handle, title, 
 		return "", "", fmt.Errorf("권한 없음(403): 이 토큰/계정으로 '%s' 프로그램에 제출할 수 없습니다(프로그램 참여/약관 동의 필요하거나 API 제출 미허용)", handle)
 	case http.StatusNotFound:
 		return "", "", fmt.Errorf("프로그램을 찾을 수 없음(404): team_handle '%s' 이 올바른지 확인하세요", handle)
+	case http.StatusBadRequest:
+		msg := hackerOneErrText(raw)
+		if strings.Contains(strings.ToLower(msg), "custom field") {
+			return "", "", fmt.Errorf("요청 거부(400): %s — 이 프로그램('%s')은 API로 채울 수 없는 필수 커스텀 필드가 있습니다. 다이얼로그에서 플랫폼을 바꿔 '수동 제출(페이지 열기)'로 진행하거나 HackerOne 웹에서 직접 제출하세요", msg, handle)
+		}
+		return "", "", fmt.Errorf("요청 거부(400): %s", msg)
 	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		return "", "", fmt.Errorf("status %d: %s", resp.StatusCode, hackerOneErrText(raw))
