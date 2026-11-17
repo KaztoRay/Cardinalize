@@ -90,15 +90,16 @@ func validSeverityRating(sev string) string {
 	}
 }
 
-const submissionComposeSystem = `너는 버그바운티 제출 전문가다. 주어진 취약점 정보로 플랫폼에 제출할 신고서를 작성한다.
-STRICT JSON 하나만 출력한다(코드펜스·설명 금지):
+// International platforms (HackerOne/Bugcrowd/Intigriti) require English reports.
+const submissionComposeSystemEN = `You are a bug bounty submission expert. Using the given vulnerability information, write a report for submission to the platform.
+Output ONLY a single STRICT JSON object (no code fences, no prose):
 {
-  "title": "간결하고 구체적인 제목",
+  "title": "concise, specific title",
   "severity_rating": "none|low|medium|high|critical",
-  "impact": "공격자가 얻을 수 있는 보안 영향(한 단락)",
-  "vulnerability_information": "마크다운 본문: 요약, 영향받는 자산/엔드포인트, 재현 절차(번호 단계, 실제 요청/명령), 예상 결과·증거, 보완 권고"
+  "impact": "the security impact an attacker could achieve (one paragraph)",
+  "vulnerability_information": "markdown body: summary, affected asset/endpoint, steps to reproduce (numbered, with real requests/commands), expected result/evidence, remediation"
 }
-원칙: 제공된 증거/대상에 근거해서만 작성하고 없는 엔드포인트·파라미터·값을 지어내지 않는다. 한국어로 작성하되 기술 용어·페이로드·명령은 원문 유지. JSON 외 텍스트를 절대 출력하지 않는다.`
+Rules: base everything only on the provided evidence/targets; do not invent endpoints, parameters, or values. Write the report in English (keep payloads/commands verbatim). Output ONLY the JSON, nothing else.`
 
 // KISA 신고포상제(한국인터넷진흥원)는 "최신 버전 소프트웨어의 신규 취약점"만 대상이며 운영 중
 // 서비스/웹사이트는 제외된다. 소프트웨어·오픈소스 취약점을 KISA 양식으로 작성한다.
@@ -117,13 +118,28 @@ STRICT JSON 하나만 출력한다(코드펜스·설명 금지):
 - 한국어로 작성하되 기술 용어·페이로드·코드는 원문 유지. JSON 외 텍스트를 절대 출력하지 않는다.`
 
 // submissionComposeSystemFor returns the compose system prompt tuned for the target
-// platform. KISA gets the software-vulnerability format; everything else uses the
-// general bug-bounty format.
+// platform. KISA gets the Korean software-vulnerability format; the international
+// platforms (HackerOne/Bugcrowd/Intigriti) get the English format, since those
+// platforms require English reports.
 func submissionComposeSystemFor(platform string) string {
 	if strings.ToLower(strings.TrimSpace(platform)) == "kisa" {
 		return submissionComposeSystemKISA
 	}
-	return submissionComposeSystem
+	return submissionComposeSystemEN
+}
+
+// pocSystemPromptEN is the English PoC author prompt for international platforms.
+const pocSystemPromptEN = `You are a bug bounty PoC author. Using the given vulnerability information, write a submission-ready proof-of-concept as a single Markdown document.
+Include (only from available info, no speculation): Title, Summary (1-2 sentences), Impact, Prerequisites (if any), Steps to Reproduce (numbered, with real requests/commands — copy-pasteable curl/shell where possible), Expected Result (the response/evidence showing the vulnerability), Remediation.
+Rules: base everything only on the provided evidence/targets; do not invent endpoints, parameters, or values. Keep payloads/commands verbatim. Output only the document, no extra commentary.`
+
+// pocPromptFor picks the PoC prompt language for the target platform: Korean for
+// KISA, English for the international platforms.
+func pocPromptFor(platform string) string {
+	if strings.ToLower(strings.TrimSpace(platform)) == "kisa" {
+		return pocSystemPrompt
+	}
+	return pocSystemPromptEN
 }
 
 // composedSubmission is the structured submission the LLM returns.
@@ -187,8 +203,8 @@ func (s *Server) cardinalizeComposeSubmission(w http.ResponseWriter, r *http.Req
 	}
 	context := ctxB.String()
 
-	// 1) Regenerate the PoC with the chosen profile and store it.
-	poc, perr := complete(r.Context(), pocSystemPrompt, context)
+	// 1) Regenerate the PoC with the chosen profile (platform language) and store it.
+	poc, perr := complete(r.Context(), pocPromptFor(body.Platform), context)
 	poc = strings.TrimSpace(poc)
 	if perr == nil && poc != "" {
 		_ = s.m.pg.SetFindingPoc(r.Context(), id, poc)
