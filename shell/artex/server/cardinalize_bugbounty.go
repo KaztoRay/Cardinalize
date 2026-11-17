@@ -368,6 +368,12 @@ func hackerOneHandle(rawURL string) string {
 	return h
 }
 
+// collapseSpaces trims a scope instruction and flattens all runs of whitespace
+// (newlines included) to single spaces so it fits on one scope row.
+func collapseSpaces(s string) string {
+	return strings.Join(strings.Fields(s), " ")
+}
+
 // fetchHackerOneProgram pulls a published HackerOne program's scope + policy from
 // the public GraphQL API (no auth) and formats it as a policy document for the LLM:
 // structured_scopes split into in-/out-of-scope by eligible_for_submission, then the
@@ -421,6 +427,18 @@ func fetchHackerOneProgram(ctx context.Context, handle string) (string, error) {
 	for _, e := range t.StructuredScopes.Edges {
 		n := e.Node
 		line := "- " + n.AssetIdentifier + " (" + n.AssetType + ")"
+		// Programs like IBM express scope as human-readable buckets
+		// ("IBM Websites", asset_type OTHER) whose concrete domains/wildcards
+		// (*.ibm.com, ibmcloud.com) live ONLY in the instruction text. Without
+		// it the extractor sees an unmappable label and derives an empty scope,
+		// so append the instruction (collapsed to one line, capped) to every
+		// scope row.
+		if instr := collapseSpaces(n.Instruction); instr != "" {
+			if len(instr) > 500 {
+				instr = instr[:500]
+			}
+			line += ": " + instr
+		}
 		if n.Eligible {
 			in = append(in, line)
 		} else {
