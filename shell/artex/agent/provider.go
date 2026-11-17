@@ -635,6 +635,9 @@ func IsQuotaExhaustedMessage(message string) bool {
 		"exceeded your current quota", "billing_hard_limit_reached",
 		"billing hard limit", "billing_not_active", "credit balance", "insufficient credit",
 		"insufficient balance", "balance is too low", "payment required", "status 402",
+		// ChatGPT/Codex 구독이 사용량 한도 소진 시 반환하는 본문. 이 한도는 분/시간 레이트가
+		// 아니라 플랜 사용량 소진이므로 다른 프로필(예: Claude)로 failover 해야 한다.
+		"usage_limit_reached", "usage limit has been reached", "usage limit reached",
 		// 중국어 LLM 제공자(DeepSeek/Moonshot/Zhipu 등)가 반환하는 과금 에러 본문과
 		// 매칭하기 위한 외부 응답 매처이므로 번역하지 않고 원문을 유지한다.
 		"余额不足", "额度不足", "额度已用尽", "欠费",
