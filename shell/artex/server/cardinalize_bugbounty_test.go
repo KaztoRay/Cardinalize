@@ -2,6 +2,23 @@ package server
 
 import "testing"
 
+func TestBugcrowdEngagementSlug(t *testing.T) {
+	cases := map[string]string{
+		"https://bugcrowd.com/engagements/nasa-vdp":            "nasa-vdp",
+		"https://bugcrowd.com/engagements/nasa-vdp/":           "nasa-vdp",
+		"https://bugcrowd.com/h/engagements/nasa-vdp/brief":    "nasa-vdp",
+		"https://bugcrowd.com/engagements/acme/changelog":      "acme",
+		"https://hackerone.com/security":                       "",
+		"https://bugcrowd.com/acme-program":                    "", // legacy, non-engagement path
+		"https://example.com/engagements/x":                    "",
+	}
+	for in, want := range cases {
+		if got := bugcrowdEngagementSlug(in); got != want {
+			t.Errorf("bugcrowdEngagementSlug(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
 // cleanScopeToken must normalize the many shapes a bounty policy lists in-scope
 // assets in — especially wildcards (*.example.com), which many programs use as the
 // ONLY scope entry. A leftover leading dot made classifyTarget reject them, so the

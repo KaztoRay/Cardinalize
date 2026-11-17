@@ -8,6 +8,7 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"net/url"
 	"regexp"
 	"strconv"
 	"strings"
@@ -61,21 +62,35 @@ func htmlToText(raw string, maxChars int) string {
 	return s
 }
 
+// browserUA presents the fetcher as a real browser; some policy hosts serve a bare
+// JS shell (or block) to an unknown bot UA. Generic — no user identity attached.
+const browserUA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36"
+
+// setBrowserHeaders applies the browser-like request headers.
+func setBrowserHeaders(req *http.Request, accept string) {
+	req.Header.Set("User-Agent", browserUA)
+	req.Header.Set("Accept", accept)
+	req.Header.Set("Accept-Language", "en-US,en;q=0.9,ko;q=0.8")
+}
+
 // fetchProgramText downloads a program policy page and reduces it to text.
 func fetchProgramText(ctx context.Context, rawURL string) (string, error) {
 	if !strings.HasPrefix(rawURL, "http://") && !strings.HasPrefix(rawURL, "https://") {
 		return "", fmt.Errorf("http(s) URL이 필요합니다")
 	}
+	// Bugcrowd engagement pages load their scope from a JSON API, not the HTML, so a
+	// plain fetch yields no targets. Pull the structured brief+targets directly.
+	if slug := bugcrowdEngagementSlug(rawURL); slug != "" {
+		if txt, err := fetchBugcrowdEngagement(ctx, slug); err == nil && len(strings.TrimSpace(txt)) >= 200 {
+			return txt, nil
+		}
+		// else fall through to the generic fetch below
+	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
 	if err != nil {
 		return "", err
 	}
-	// Present as a real browser: some policy hosts serve a bare JS shell (or block)
-	// to an unknown bot UA but render/SSR for a browser. Generic headers only — no
-	// user identity is attached.
-	req.Header.Set("User-Agent", "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36")
-	req.Header.Set("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
-	req.Header.Set("Accept-Language", "en-US,en;q=0.9,ko;q=0.8")
+	setBrowserHeaders(req, "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
 	client := &http.Client{Timeout: 25 * time.Second}
 	resp, err := client.Do(req)
 	if err != nil {
@@ -164,6 +179,93 @@ func salvageEmbeddedText(raw string, maxChars int) string {
 		s = s[:maxChars]
 	}
 	return s
+}
+
+// bugcrowdEngagementSlug returns the engagement slug when rawURL is a Bugcrowd
+// engagement page (bugcrowd.com[/h]/engagements/<slug>[/...]), else "".
+func bugcrowdEngagementSlug(rawURL string) string {
+	u, err := url.Parse(rawURL)
+	if err != nil {
+		return ""
+	}
+	host := strings.ToLower(u.Hostname())
+	if host != "bugcrowd.com" && !strings.HasSuffix(host, ".bugcrowd.com") {
+		return ""
+	}
+	parts := strings.Split(strings.Trim(u.Path, "/"), "/")
+	for i, p := range parts {
+		if p == "engagements" && i+1 < len(parts) && parts[i+1] != "" {
+			return parts[i+1]
+		}
+	}
+	return ""
+}
+
+// fetchBugcrowdEngagement pulls a Bugcrowd engagement's scope from its public
+// changelog JSON API: the changelog index lists revisions, and the latest one's
+// detail carries the brief plus the in/out-of-scope targets. The raw JSON (which
+// keeps each target's in-scope flag) is handed to the LLM as the policy document.
+func fetchBugcrowdEngagement(ctx context.Context, slug string) (string, error) {
+	base := "https://bugcrowd.com/engagements/" + url.PathEscape(slug)
+	idxBody, err := httpGetBody(ctx, base+"/changelog.json", "application/json")
+	if err != nil {
+		return "", err
+	}
+	var idx struct {
+		Changelogs []struct {
+			ID             string `json:"id"`
+			Tags           string `json:"tags"`
+			ChangelogState string `json:"changelogState"`
+		} `json:"changelogs"`
+	}
+	if err := json.Unmarshal(idxBody, &idx); err != nil || len(idx.Changelogs) == 0 {
+		return "", fmt.Errorf("bugcrowd changelog 없음")
+	}
+	id := ""
+	for _, c := range idx.Changelogs { // prefer the state-marked Latest
+		if c.ChangelogState == "Latest" {
+			id = c.ID
+			break
+		}
+	}
+	if id == "" {
+		for _, c := range idx.Changelogs { // else the newest revision touching targets
+			if strings.Contains(c.Tags, "targets") {
+				id = c.ID
+				break
+			}
+		}
+	}
+	if id == "" {
+		id = idx.Changelogs[0].ID
+	}
+	detail, err := httpGetBody(ctx, base+"/changelog/"+url.PathEscape(id)+".json", "application/json")
+	if err != nil {
+		return "", err
+	}
+	s := strings.TrimSpace(string(detail))
+	if len(s) > 24000 {
+		s = s[:24000]
+	}
+	return s, nil
+}
+
+// httpGetBody does a browser-headed GET and returns the body on 200.
+func httpGetBody(ctx context.Context, u, accept string) ([]byte, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
+	if err != nil {
+		return nil, err
+	}
+	setBrowserHeaders(req, accept)
+	resp, err := (&http.Client{Timeout: 25 * time.Second}).Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("응답 코드 %d", resp.StatusCode)
+	}
+	return io.ReadAll(io.LimitReader(resp.Body, 3<<20))
 }
 
 const bbAnalyzeSystem = `너는 버그바운티 프로그램 정책 분석가다. 주어진 프로그램 정책/스코프 문서에서 범위와 규정을 추출해 STRICT JSON 하나만 출력한다.
