@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"html"
 	"io"
 	"log"
 	"net/http"
@@ -69,8 +70,12 @@ func fetchProgramText(ctx context.Context, rawURL string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	req.Header.Set("User-Agent", "Cardinalize-BugBountyIntake/1.0")
-	req.Header.Set("Accept", "text/html,application/xhtml+xml")
+	// Present as a real browser: some policy hosts serve a bare JS shell (or block)
+	// to an unknown bot UA but render/SSR for a browser. Generic headers only — no
+	// user identity is attached.
+	req.Header.Set("User-Agent", "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36")
+	req.Header.Set("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
+	req.Header.Set("Accept-Language", "en-US,en;q=0.9,ko;q=0.8")
 	client := &http.Client{Timeout: 25 * time.Second}
 	resp, err := client.Do(req)
 	if err != nil {
@@ -82,10 +87,83 @@ func fetchProgramText(ctx context.Context, rawURL string) (string, error) {
 	}
 	body, _ := io.ReadAll(io.LimitReader(resp.Body, 3<<20))
 	text := htmlToText(string(body), 24000)
-	if len(strings.TrimSpace(text)) < 200 {
-		return text, fmt.Errorf("페이지에서 본문을 거의 추출하지 못했습니다(자바스크립트 렌더링일 수 있음) — 정책 본문을 직접 붙여넣어 주세요")
+	if len(strings.TrimSpace(text)) >= 200 {
+		return text, nil
 	}
-	return text, nil
+	// Plain extraction came up short — the page is likely a client-rendered SPA/SSG
+	// (Next.js, Nuxt, etc.). Salvage text embedded in the page's JSON state
+	// (__NEXT_DATA__, JSON-LD, inline initial state) and meta descriptions before
+	// giving up, so many modern policy pages still parse without a headless browser.
+	if sal := salvageEmbeddedText(string(body), 24000); len(strings.TrimSpace(sal)) >= 200 {
+		return sal, nil
+	}
+	return text, fmt.Errorf("페이지에서 본문을 거의 추출하지 못했습니다(자바스크립트 렌더링일 수 있음) — 정책 본문을 직접 붙여넣어 주세요")
+}
+
+var scriptBodyRe = regexp.MustCompile(`(?is)<script[^>]*>(.*?)</\s*script\s*>`)
+var metaDescRe = regexp.MustCompile(`(?is)<meta[^>]+(?:name|property)=["'](?:description|og:description)["'][^>]+content=["']([^"']+)["']`)
+
+// salvageEmbeddedText recovers readable text from a client-rendered page: meta
+// descriptions plus every string value inside JSON embedded in <script> tags
+// (Next.js/Nuxt state, JSON-LD, inline bootstrap data). Non-JSON scripts fail to
+// parse and are skipped. Output is deduplicated and bounded for the LLM.
+func salvageEmbeddedText(raw string, maxChars int) string {
+	var sb strings.Builder
+	seen := map[string]bool{}
+	limit := maxChars
+	if limit <= 0 {
+		limit = 24000
+	}
+	add := func(s string) {
+		s = strings.TrimSpace(s)
+		if len(s) < 3 || seen[s] || sb.Len() > limit {
+			return
+		}
+		seen[s] = true
+		sb.WriteString(s)
+		sb.WriteByte('\n')
+	}
+	var walk func(v any)
+	walk = func(v any) {
+		if sb.Len() > limit {
+			return
+		}
+		switch t := v.(type) {
+		case string:
+			add(t)
+		case []any:
+			for _, x := range t {
+				walk(x)
+			}
+		case map[string]any:
+			for _, x := range t {
+				walk(x)
+			}
+		}
+	}
+	for _, m := range metaDescRe.FindAllStringSubmatch(raw, -1) {
+		add(html.UnescapeString(m[1]))
+	}
+	for _, m := range scriptBodyRe.FindAllStringSubmatch(raw, -1) {
+		body := strings.TrimSpace(m[1])
+		i := strings.IndexAny(body, "{[")
+		if i < 0 {
+			continue
+		}
+		var v any
+		if json.Unmarshal([]byte(body[i:]), &v) != nil {
+			continue
+		}
+		walk(v)
+		if sb.Len() > limit {
+			break
+		}
+	}
+	s := strings.TrimSpace(sb.String())
+	if maxChars > 0 && len(s) > maxChars {
+		s = s[:maxChars]
+	}
+	return s
 }
 
 const bbAnalyzeSystem = `너는 버그바운티 프로그램 정책 분석가다. 주어진 프로그램 정책/스코프 문서에서 범위와 규정을 추출해 STRICT JSON 하나만 출력한다.
