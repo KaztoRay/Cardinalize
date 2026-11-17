@@ -23,6 +23,22 @@ func TestBugcrowdEngagementSlug(t *testing.T) {
 // assets in — especially wildcards (*.example.com), which many programs use as the
 // ONLY scope entry. A leftover leading dot made classifyTarget reject them, so the
 // whole program mapped to an empty scope ("no enforceable web scope").
+func TestHackerOneHandle(t *testing.T) {
+	cases := map[string]string{
+		"https://hackerone.com/security":           "security",
+		"https://hackerone.com/gitlab/policy":       "gitlab",
+		"https://hackerone.com/directory":           "", // reserved section
+		"https://hackerone.com/opportunities/x":     "",
+		"https://bugcrowd.com/engagements/nasa-vdp": "",
+		"https://hackerone.com/":                    "",
+	}
+	for in, want := range cases {
+		if got := hackerOneHandle(in); got != want {
+			t.Errorf("hackerOneHandle(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
 func TestCleanScopeToken(t *testing.T) {
 	cases := map[string]string{
 		"*.example.com":            "example.com",

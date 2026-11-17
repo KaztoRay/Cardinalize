@@ -86,6 +86,14 @@ func fetchProgramText(ctx context.Context, rawURL string) (string, error) {
 		}
 		// else fall through to the generic fetch below
 	}
+	// HackerOne program pages render scope client-side; its public GraphQL returns
+	// the structured scopes + policy for a published program without auth.
+	if handle := hackerOneHandle(rawURL); handle != "" {
+		if txt, err := fetchHackerOneProgram(ctx, handle); err == nil && len(strings.TrimSpace(txt)) >= 200 {
+			return txt, nil
+		}
+		// else fall through to the generic fetch below
+	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
 	if err != nil {
 		return "", err
@@ -243,6 +251,63 @@ func fetchBugcrowdEngagement(ctx context.Context, slug string) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	var d struct {
+		Data struct {
+			Brief struct {
+				Name            string `json:"name"`
+				Tagline         string `json:"tagline"`
+				Description     string `json:"description"`
+				TargetsOverview string `json:"targetsOverview"`
+			} `json:"brief"`
+			Scope []struct {
+				Name    string `json:"name"`
+				InScope bool   `json:"inScope"`
+				Targets []struct {
+					URI      string `json:"uri"`
+					Name     string `json:"name"`
+					Category string `json:"category"`
+				} `json:"targets"`
+			} `json:"scope"`
+		} `json:"data"`
+	}
+	// Parse the structured brief into a scope-first document. The raw detail JSON can
+	// be ~80KB (policy text alone exceeds the LLM budget), so a naive truncation drops
+	// the targets entirely — put the scope list first, then as much policy as fits.
+	if err := json.Unmarshal(detail, &d); err == nil {
+		var in, out []string
+		for _, g := range d.Data.Scope {
+			for _, t := range g.Targets {
+				id := strings.TrimSpace(t.URI)
+				if id == "" {
+					id = strings.TrimSpace(t.Name)
+				}
+				if id == "" {
+					continue
+				}
+				line := "- " + id + " (" + t.Category + ")"
+				if g.InScope {
+					in = append(in, line)
+				} else {
+					out = append(out, line)
+				}
+			}
+		}
+		if len(in)+len(out) > 0 {
+			var sb strings.Builder
+			fmt.Fprintf(&sb, "Program: %s (platform bugcrowd, handle %s)\n\n", d.Data.Brief.Name, slug)
+			sb.WriteString("In-scope assets:\n")
+			sb.WriteString(strings.Join(in, "\n"))
+			sb.WriteString("\n\nOut-of-scope assets:\n")
+			sb.WriteString(strings.Join(out, "\n"))
+			sb.WriteString("\n\nPolicy:\n")
+			if remaining := 24000 - sb.Len(); remaining > 500 {
+				policy := htmlToText(d.Data.Brief.Tagline+"\n"+d.Data.Brief.TargetsOverview+"\n"+d.Data.Brief.Description, remaining)
+				sb.WriteString(policy)
+			}
+			return strings.TrimSpace(sb.String()), nil
+		}
+	}
+	// Fallback: hand the raw (bounded) JSON to the LLM.
 	s := strings.TrimSpace(string(detail))
 	if len(s) > 24000 {
 		s = s[:24000]
@@ -266,6 +331,115 @@ func httpGetBody(ctx context.Context, u, accept string) ([]byte, error) {
 		return nil, fmt.Errorf("응답 코드 %d", resp.StatusCode)
 	}
 	return io.ReadAll(io.LimitReader(resp.Body, 3<<20))
+}
+
+var hackerOneHandleRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]{0,60}$`)
+
+// hackerOneReservedPaths are hackerone.com sections that are not program handles.
+var hackerOneReservedPaths = map[string]bool{
+	"directory": true, "opportunities": true, "hacktivity": true, "leaderboard": true,
+	"users": true, "reports": true, "settings": true, "product": true, "sitemap": true,
+	"bug-bounty-programs": true, "security": false, // "security" IS a real program (HackerOne's own)
+}
+
+// hackerOneHandle returns the program handle when rawURL is a hackerone.com program
+// page (hackerone.com/<handle>[/...]), else "". A false hit falls back to a generic
+// fetch, and a non-program handle is caught later when GraphQL returns a null team.
+func hackerOneHandle(rawURL string) string {
+	u, err := url.Parse(rawURL)
+	if err != nil {
+		return ""
+	}
+	host := strings.ToLower(u.Hostname())
+	if host != "hackerone.com" && !strings.HasSuffix(host, ".hackerone.com") {
+		return ""
+	}
+	parts := strings.Split(strings.Trim(u.Path, "/"), "/")
+	if len(parts) == 0 || parts[0] == "" {
+		return ""
+	}
+	h := parts[0]
+	if reserved, ok := hackerOneReservedPaths[h]; ok && reserved {
+		return ""
+	}
+	if !hackerOneHandleRe.MatchString(h) {
+		return ""
+	}
+	return h
+}
+
+// fetchHackerOneProgram pulls a published HackerOne program's scope + policy from
+// the public GraphQL API (no auth) and formats it as a policy document for the LLM:
+// structured_scopes split into in-/out-of-scope by eligible_for_submission, then the
+// full policy text. Returns an error (→ generic fallback) when the handle is not a
+// public program.
+func fetchHackerOneProgram(ctx context.Context, handle string) (string, error) {
+	query := `query{team(handle:"` + handle + `"){handle name policy structured_scopes(first:100,archived:false){edges{node{asset_identifier asset_type eligible_for_submission instruction}}}}}`
+	reqBody, _ := json.Marshal(map[string]string{"query": query})
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, "https://hackerone.com/graphql", strings.NewReader(string(reqBody)))
+	if err != nil {
+		return "", err
+	}
+	setBrowserHeaders(req, "application/json")
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := (&http.Client{Timeout: 25 * time.Second}).Do(req)
+	if err != nil {
+		return "", err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return "", fmt.Errorf("hackerone graphql 응답 코드 %d", resp.StatusCode)
+	}
+	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 3<<20))
+	var r struct {
+		Data struct {
+			Team *struct {
+				Handle           string `json:"handle"`
+				Name             string `json:"name"`
+				Policy           string `json:"policy"`
+				StructuredScopes struct {
+					Edges []struct {
+						Node struct {
+							AssetIdentifier string `json:"asset_identifier"`
+							AssetType       string `json:"asset_type"`
+							Eligible        bool   `json:"eligible_for_submission"`
+							Instruction     string `json:"instruction"`
+						} `json:"node"`
+					} `json:"edges"`
+				} `json:"structured_scopes"`
+			} `json:"team"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(raw, &r); err != nil {
+		return "", err
+	}
+	t := r.Data.Team
+	if t == nil {
+		return "", fmt.Errorf("hackerone: %q 는 공개 프로그램이 아닙니다", handle)
+	}
+	var in, out []string
+	for _, e := range t.StructuredScopes.Edges {
+		n := e.Node
+		line := "- " + n.AssetIdentifier + " (" + n.AssetType + ")"
+		if n.Eligible {
+			in = append(in, line)
+		} else {
+			out = append(out, line)
+		}
+	}
+	var sb strings.Builder
+	fmt.Fprintf(&sb, "Program: %s (platform hackerone, handle %s)\n\n", t.Name, t.Handle)
+	sb.WriteString("In-scope assets:\n")
+	sb.WriteString(strings.Join(in, "\n"))
+	sb.WriteString("\n\nOut-of-scope assets:\n")
+	sb.WriteString(strings.Join(out, "\n"))
+	sb.WriteString("\n\nPolicy:\n")
+	sb.WriteString(t.Policy)
+	s := strings.TrimSpace(sb.String())
+	if len(s) > 24000 {
+		s = s[:24000]
+	}
+	return s, nil
 }
 
 const bbAnalyzeSystem = `너는 버그바운티 프로그램 정책 분석가다. 주어진 프로그램 정책/스코프 문서에서 범위와 규정을 추출해 STRICT JSON 하나만 출력한다.
