@@ -394,6 +394,14 @@ func submitToHackerOne(ctx context.Context, creds bbSubmitCreds, handle, title, 
 	}
 	defer resp.Body.Close()
 	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	switch resp.StatusCode {
+	case http.StatusUnauthorized:
+		return "", "", fmt.Errorf("인증 실패(401): HackerOne API 자격증명이 올바르지 않습니다. hackerone.com/settings/api_token 에서 발급한 'API identifier'(계정 사용자명이 아님)와 토큰을 '제출 연동 설정'에 정확히 입력했는지 확인하세요")
+	case http.StatusForbidden:
+		return "", "", fmt.Errorf("권한 없음(403): 이 토큰/계정으로 '%s' 프로그램에 제출할 수 없습니다(프로그램 참여/약관 동의 필요하거나 API 제출 미허용)", handle)
+	case http.StatusNotFound:
+		return "", "", fmt.Errorf("프로그램을 찾을 수 없음(404): team_handle '%s' 이 올바른지 확인하세요", handle)
+	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		return "", "", fmt.Errorf("status %d: %s", resp.StatusCode, hackerOneErrText(raw))
 	}
