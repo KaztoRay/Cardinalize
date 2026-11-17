@@ -44,10 +44,10 @@ export function FindingRetestPanel({
 
   // One-click restart: re-run the vulnerability check in a fresh session without the
   // notes dialog. Mirrors the dialog's onStarted state update.
-  const restart = React.useCallback(async () => {
+  const restart = React.useCallback(async (notes = "") => {
     setRestarting(true);
     try {
-      const result = await api.startFindingRetest(findingId, "");
+      const result = await api.startFindingRetest(findingId, notes);
       requestSeq.current++;
       const rows = [result.retest, ...previousItems.current.filter((item) => item.id !== result.retest.id)];
       previousItems.current = rows;
@@ -110,7 +110,7 @@ export function FindingRetestPanel({
             </Link>
           </Button>
         ) : null}
-        {!running && !readOnly && (items?.length ?? 0) > 0 ? (
+        {!running && !readOnly ? (
           <Button
             size="sm"
             variant="outline"
@@ -170,6 +170,19 @@ export function FindingRetestPanel({
                   ) : (
                     <span className="text-muted-foreground text-xs">{t("sessionDeleted")}</span>
                   )}
+                  {!running && !readOnly ? (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className={item.conversation_id != null ? "" : "ml-auto"}
+                      onClick={() => void restart(item.notes || "")}
+                      disabled={restarting}
+                      title={t("rerunHint")}
+                    >
+                      <RotateCcwIcon data-icon="inline-start" />
+                      {t("rerun")}
+                    </Button>
+                  ) : null}
                 </div>
                 {item.status === "completed" && item.summary ? (
                   <p className="whitespace-pre-wrap break-words text-sm">{item.summary}</p>

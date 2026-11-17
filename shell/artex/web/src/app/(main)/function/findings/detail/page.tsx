@@ -57,45 +57,13 @@ function FieldRow({ label, children }: { label: string; children: React.ReactNod
   );
 }
 
-// buildSubmissionMarkdown assembles a bug-bounty-submission-ready PoC report from a
-// finding's existing fields (client-side, no backend): title + metadata, summary,
-// the detailed report, and the evidence as the proof-of-concept block.
-function buildSubmissionMarkdown(f: Finding, title: string): string {
-  const assets = (f.assets ?? []).map((a) => `${a.label} (${a.type})`).join(", ");
-  const parts: string[] = [
-    `# [${f.severity.toUpperCase()}] ${title}`,
-    "",
-    `- Finding ID: #${f.id}`,
-    `- Severity: ${f.severity}`,
-  ];
-  if (f.vulnclass) parts.push(`- Vulnerability class: ${f.vulnclass}`);
-  if (assets) parts.push(`- Affected assets: ${assets}`);
-  if (f.task_description) parts.push(`- Task: ${f.task_description}`);
-  parts.push("", "## Summary", "", f.summary?.trim() || "(none)");
-  if (f.report?.trim()) parts.push("", "## Details", "", f.report.trim());
-  if (f.evidence?.trim()) parts.push("", "## Proof of Concept / Evidence", "", "```", f.evidence.trim(), "```");
-  return `${parts.join("\n")}\n`;
-}
-
-// downloadTextFile saves text as a browser download (no server round-trip).
-function downloadTextFile(name: string, text: string) {
-  const blob = new Blob([text], { type: "text/markdown;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = name;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  URL.revokeObjectURL(url);
-}
-
 function FindingDetailInner() {
   const searchParams = useSearchParams();
   const id = searchParams.get("id") ?? "";
   const contextTaskId = searchParams.get("context_task") ?? "";
   const [finding, setFinding] = React.useState<Finding | null>(null);
   const [loaded, setLoaded] = React.useState(false);
+  const [pocBusy, setPocBusy] = React.useState(false);
   const [tab, setTab] = React.useState(
     ["defense", "investigation"].includes(searchParams.get("tab") ?? "")
       ? (searchParams.get("tab") ?? "overview")
@@ -273,9 +241,17 @@ function FindingDetailInner() {
                     <Button
                       variant="outline"
                       size="sm"
-                      onClick={() => {
-                        downloadTextFile(`poc-${finding.id}.md`, buildSubmissionMarkdown(finding, title));
-                        toast.success(t("detail.pocDownloaded"));
+                      disabled={pocBusy}
+                      onClick={async () => {
+                        setPocBusy(true);
+                        try {
+                          await api.exportFindings({ format: "md-zip", scope: "selected", ids: [finding.id] });
+                          toast.success(t("detail.pocDownloaded"));
+                        } catch (e) {
+                          toast.error(t("detail.pocFailed", { error: (e as Error).message }));
+                        } finally {
+                          setPocBusy(false);
+                        }
                       }}
                       title={t("detail.downloadPocHint")}
                     >
