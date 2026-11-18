@@ -33,22 +33,32 @@ func (d *DB) EnsureFindingDupRiskTable() error {
 	if _, err := tx.Exec(findingDupRiskSchema); err != nil {
 		return err
 	}
+	// 제출 적합성 triage 컬럼(기존 테이블 업그레이드): verdict = submit|review|skip,
+	// na_risk = N/A(정보성·by-design·무영향) 가능성 high|medium|low.
+	if _, err := tx.Exec(`ALTER TABLE finding_dup_risk ADD COLUMN IF NOT EXISTS verdict TEXT NOT NULL DEFAULT ''`); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`ALTER TABLE finding_dup_risk ADD COLUMN IF NOT EXISTS na_risk TEXT NOT NULL DEFAULT ''`); err != nil {
+		return err
+	}
 	return tx.Commit()
 }
 
-// FindingDupRisk is one stored duplicate-risk assessment.
+// FindingDupRisk is one stored submission-triage assessment.
 type FindingDupRisk struct {
-	Risk      string `json:"risk"`
-	Score     int    `json:"score"`
-	Rationale string `json:"rationale"` // JSON {reasons, novelty_tips}
+	Risk      string `json:"risk"`    // 중복 위험 high|medium|low
+	Score     int    `json:"score"`   // 중복 점수 0..100
+	NaRisk    string `json:"na_risk"` // N/A(비수용) 위험 high|medium|low
+	Verdict   string `json:"verdict"` // submit | review | skip
+	Rationale string `json:"rationale"`
 }
 
-// SetFindingDupRisk upserts the duplicate-risk assessment for a finding.
-func (d *DB) SetFindingDupRisk(ctx context.Context, findingID int64, risk string, score int, rationale string) error {
+// SetFindingDupRisk upserts the submission-triage assessment for a finding.
+func (d *DB) SetFindingDupRisk(ctx context.Context, findingID int64, risk string, score int, naRisk, verdict, rationale string) error {
 	_, err := d.ExecContext(ctx, `
-INSERT INTO finding_dup_risk(finding_id, risk, score, rationale, updated_at) VALUES ($1,$2,$3,$4,now())
-ON CONFLICT (finding_id) DO UPDATE SET risk=EXCLUDED.risk, score=EXCLUDED.score, rationale=EXCLUDED.rationale, updated_at=now()`,
-		findingID, risk, score, rationale)
+INSERT INTO finding_dup_risk(finding_id, risk, score, na_risk, verdict, rationale, updated_at) VALUES ($1,$2,$3,$4,$5,$6,now())
+ON CONFLICT (finding_id) DO UPDATE SET risk=EXCLUDED.risk, score=EXCLUDED.score, na_risk=EXCLUDED.na_risk, verdict=EXCLUDED.verdict, rationale=EXCLUDED.rationale, updated_at=now()`,
+		findingID, risk, score, naRisk, verdict, rationale)
 	return err
 }
 
@@ -56,8 +66,8 @@ ON CONFLICT (finding_id) DO UPDATE SET risk=EXCLUDED.risk, score=EXCLUDED.score,
 func (d *DB) GetFindingDupRisk(ctx context.Context, findingID int64) (*FindingDupRisk, error) {
 	r := &FindingDupRisk{}
 	err := d.QueryRowContext(ctx,
-		`SELECT risk, score, rationale FROM finding_dup_risk WHERE finding_id=$1`, findingID,
-	).Scan(&r.Risk, &r.Score, &r.Rationale)
+		`SELECT risk, score, COALESCE(na_risk,''), COALESCE(verdict,''), rationale FROM finding_dup_risk WHERE finding_id=$1`, findingID,
+	).Scan(&r.Risk, &r.Score, &r.NaRisk, &r.Verdict, &r.Rationale)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, nil
@@ -83,19 +93,21 @@ func (d *DB) PopulateFindingDupRisk(ctx context.Context, fs []*DBFinding) {
 	if len(ids) == 0 {
 		return
 	}
-	rows, err := d.QueryContext(ctx, `SELECT finding_id, risk, score FROM finding_dup_risk WHERE finding_id = ANY($1::bigint[])`, ids)
+	rows, err := d.QueryContext(ctx, `SELECT finding_id, risk, score, COALESCE(na_risk,''), COALESCE(verdict,'') FROM finding_dup_risk WHERE finding_id = ANY($1::bigint[])`, ids)
 	if err != nil {
 		return
 	}
 	defer rows.Close()
 	for rows.Next() {
 		var id int64
-		var risk string
+		var risk, naRisk, verdict string
 		var score int
-		if rows.Scan(&id, &risk, &score) == nil {
+		if rows.Scan(&id, &risk, &score, &naRisk, &verdict) == nil {
 			if f := byID[id]; f != nil {
 				f.DupRisk = risk
 				f.DupScore = score
+				f.NaRisk = naRisk
+				f.Verdict = verdict
 			}
 		}
 	}

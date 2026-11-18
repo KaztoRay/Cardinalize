@@ -265,6 +265,7 @@ function findingFilterParams(q: Omit<FindingQuery, "page" | "pageSize">): URLSea
   if (q.sort) p.set("sort", q.sort);
   if (q.assetScope) p.set("asset_scope", q.assetScope);
   if (q.source) p.set("source", q.source);
+  if (q.triage) p.set("triage", q.triage);
   return p;
 }
 
@@ -766,6 +767,8 @@ export const api = {
   // 중복(duplicate) 위험도: 저장값 조회 / LLM 재평가
   getDupRisk: (id: string) => get<DupRiskResult>(`/exploration/findings/${encodeURIComponent(id)}/dup-risk`),
   assessDupRisk: (id: string) => post<DupRiskResult>(`/exploration/findings/${encodeURIComponent(id)}/dup-risk`, {}),
+  // 전체 발견 제출 적합성 일괄 평가(백그라운드)
+  triageAllFindings: () => post<{ queued: number }>("/exploration/findings/triage/all", {}),
   // HackerOne 프로그램의 제출 가능 자산(structured scope) 목록 — 자산 필수 프로그램용
   hackerOneScopes: (handle: string) =>
     get<{ scopes: HackerOneScope[] }>(

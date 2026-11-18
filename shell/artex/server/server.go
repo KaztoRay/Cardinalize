@@ -1078,8 +1078,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/exploration/findings/{id}/poc", s.getFindingPoc)                 // 저장된 PoC 조회
 	mux.HandleFunc("POST /api/exploration/findings/{id}/poc/generate", s.cardinalizeGeneratePoc)      // LLM PoC 생성
 	mux.HandleFunc("POST /api/exploration/findings/{id}/report/regenerate", s.cardinalizeRegenerateReport) // LLM 보고서 재작성
-	mux.HandleFunc("GET /api/exploration/findings/{id}/dup-risk", s.getFindingDupRisk)         // 저장된 중복 위험도
-	mux.HandleFunc("POST /api/exploration/findings/{id}/dup-risk", s.cardinalizeAssessDupRisk) // LLM 중복 위험도 평가
+	mux.HandleFunc("GET /api/exploration/findings/{id}/dup-risk", s.getFindingDupRisk)         // 저장된 제출 적합성 triage
+	mux.HandleFunc("POST /api/exploration/findings/{id}/dup-risk", s.cardinalizeAssessDupRisk) // LLM triage(중복+N/A→verdict)
+	mux.HandleFunc("POST /api/exploration/findings/triage/all", s.cardinalizeTriageAll)        // 전체 일괄 triage
 	// 버그바운티 제출: 제출 자격증명(write-only), 제출문·PoC 재생성(compose), 직접 제출, 제출 이력
 	mux.HandleFunc("GET /api/cardinalize/submit/creds", s.cardinalizeSubmitCredsStatus)
 	mux.HandleFunc("POST /api/cardinalize/submit/creds", s.cardinalizeSubmitCredsSet)
@@ -2194,6 +2195,7 @@ func (s *Server) findings(w http.ResponseWriter, r *http.Request) {
 			writeErr(w, 500, err.Error())
 			return
 		}
+		s.m.pg.PopulateFindingDupRisk(r.Context(), fs) // triage 배지용(평가된 것만)
 		assets := s.resolveFindingAssets(fs)
 		out := make([]FindingDTO, 0, len(fs))
 		for _, f := range fs {

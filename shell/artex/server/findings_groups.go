@@ -42,6 +42,7 @@ func findingFilterFromQuery(q url.Values) db.FindingFilter {
 		Sort:       q.Get("sort"),
 		AssetScope: strings.TrimSpace(q.Get("asset_scope")),
 		Source:     normFilter(q.Get("source")),
+		Triage:     normFilter(q.Get("triage")),
 	}
 }
 

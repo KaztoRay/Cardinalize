@@ -35,6 +35,8 @@ type DBFinding struct {
 	Poc             string // LLM 생성 제출용 PoC(finding_pocs 테이블; PopulateFindingPocs로 채움)
 	DupRisk         string // 중복(duplicate) 위험 등급 high|medium|low(finding_dup_risk; PopulateFindingDupRisk로 채움)
 	DupScore        int    // 중복 위험 점수 0..100(높을수록 중복 가능성↑)
+	NaRisk          string // N/A(비수용) 위험 등급 high|medium|low
+	Verdict         string // 제출 적합성 판정 submit|review|skip
 	CreatedAt       time.Time
 	TaskDescription string // populated via LEFT JOIN on tasks
 }
@@ -162,6 +164,9 @@ type FindingFilter struct {
 	// Source 는 발견 출처로 필터링한다: "source" = 오픈소스 소스리뷰(worker='source-review')만,
 	// "engine" = 소스리뷰 제외(엔진·버그바운티 등), 빈 값 = 출처로 필터링 안 함.
 	Source string
+	// Triage 는 제출 적합성(finding_dup_risk.verdict)으로 필터링한다: "worthy" = skip
+	// 판정 제외(제출 가치 있는 것만), "skip" = skip 판정만, 빈 값 = 필터 안 함.
+	Triage string
 	// AssetScope 자산 트리의 노드 key(a:<id> / c:<id> / r:<domain> / __none__),
 	// 노드 하나 선택은 그 전체 서브트리 선택과 같음. 빈 값 = 자산 기준으로 필터링하지 않음.
 	AssetScope string
@@ -199,6 +204,13 @@ func (f FindingFilter) where() (string, []any) {
 		conds = append(conds, "f.worker = 'source-review'")
 	case "engine":
 		conds = append(conds, "(f.worker IS NULL OR f.worker <> 'source-review')")
+	}
+	// 제출 적합성(triage) 필터: skip 판정 발견을 숨기거나(worthy)만 본다(skip).
+	switch f.Triage {
+	case "worthy":
+		conds = append(conds, "f.id NOT IN (SELECT finding_id FROM finding_dup_risk WHERE verdict = 'skip')")
+	case "skip":
+		conds = append(conds, "f.id IN (SELECT finding_id FROM finding_dup_risk WHERE verdict = 'skip')")
 	}
 	// task_id bigint 열이므로 정수 비교(위의 텍스트 경로 사용 불가 add);빈/부정 값 무시.
 	if f.TaskID == FindingUnassignedTask {

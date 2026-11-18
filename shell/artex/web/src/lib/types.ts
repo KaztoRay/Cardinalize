@@ -513,6 +513,11 @@ export interface Finding {
   worker?: string; // 발견을 만든 워커; "source-review" = 오픈소스 소스리뷰 발견
   source_repo?: string; // 소스리뷰 발견이 발견된 레포 URL(worker=source-review)
   source_location?: string; // 소스리뷰 발견 위치 file:line
+  // 제출 적합성 triage(평가된 경우만)
+  dup_risk?: "high" | "medium" | "low";
+  dup_score?: number;
+  na_risk?: "high" | "medium" | "low";
+  verdict?: "submit" | "review" | "skip";
 }
 
 // FindingsPage 발견 목록의 서버 측 페이지네이션 응답.
@@ -600,8 +605,11 @@ export interface HackerOneScope {
 // 발견의 중복(duplicate) 위험 평가 결과
 export interface DupRiskResult {
   assessed?: boolean;
-  risk?: "high" | "medium" | "low";
+  risk?: "high" | "medium" | "low"; // = dup_risk alias
   score?: number; // 0..100, 높을수록 중복 가능성↑
+  dup_risk?: "high" | "medium" | "low";
+  na_risk?: "high" | "medium" | "low";
+  verdict?: "submit" | "review" | "skip";
   reasons?: string[];
   novelty_tips?: string[];
 }
@@ -631,6 +639,8 @@ export interface FindingQuery {
   assetScope?: string;
   // 발견 출처: "source" = 오픈소스 소스리뷰만, "engine" = 소스리뷰 제외. 비움 = 전체.
   source?: "source" | "engine";
+  // 제출 적합성: "worthy" = skip 판정 숨김(제출 가치만), "skip" = skip만. 비움 = 전체.
+  triage?: "worthy" | "skip";
 }
 
 // ---- Findings by asset (자산 뷰) ----

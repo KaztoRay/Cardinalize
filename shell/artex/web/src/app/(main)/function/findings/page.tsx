@@ -138,6 +138,10 @@ export default function FindingsPage() {
   // 발견 출처 탭: "engine" = 일반(소스리뷰 제외), "source" = 오픈소스 소스리뷰만.
   // 기본값은 일반이라 메인 목록이 오픈소스 발견으로 난잡해지지 않는다.
   const [sourceTab, setSourceTab] = React.useState<"engine" | "source">("engine");
+  // 제출 적합성 필터: all=전체, worthy=skip 숨김(제출 가치만), skip=skip만.
+  const [triageFilter, setTriageFilter] = React.useState<"all" | "worthy" | "skip">("all");
+  const triageQ = triageFilter === "all" ? undefined : triageFilter;
+  const [triageBusy, setTriageBusy] = React.useState(false);
   const [severity, setSeverity] = React.useState<"all" | Severity>("all");
   const [status, setStatus] = React.useState<"all" | FindingStatus>("all");
   const [vulnclass, setVulnclass] = React.useState<string>("all");
@@ -171,7 +175,7 @@ export default function FindingsPage() {
   const [deepenDescription, setDeepenDescription] = React.useState("");
   const [deepening, setDeepening] = React.useState(false);
   const [retestAllBusy, setRetestAllBusy] = React.useState(false);
-  const filterFingerprint = JSON.stringify([severity, status, vulnclass, task, sort, query, sourceTab]);
+  const filterFingerprint = JSON.stringify([severity, status, vulnclass, task, sort, query, sourceTab, triageFilter]);
   const activeFilterFingerprint = React.useRef(filterFingerprint);
   activeFilterFingerprint.current = filterFingerprint;
 
@@ -213,8 +217,11 @@ export default function FindingsPage() {
           task?: unknown;
           sort?: unknown;
           sourceTab?: unknown;
+          triageFilter?: unknown;
         };
         if (parsed.sourceTab === "engine" || parsed.sourceTab === "source") setSourceTab(parsed.sourceTab);
+        if (parsed.triageFilter === "all" || parsed.triageFilter === "worthy" || parsed.triageFilter === "skip")
+          setTriageFilter(parsed.triageFilter);
         if (FINDING_VIEWS.includes(parsed.view as FindingView)) setView(parsed.view as FindingView);
         if (parsed.severity === "all" || SEVERITIES.includes(parsed.severity as Severity)) {
           setSeverity(parsed.severity as "all" | Severity);
@@ -236,9 +243,9 @@ export default function FindingsPage() {
     if (!preferencesHydrated) return;
     setLocalStorageValue(
       FINDING_LIST_PREFERENCE_KEY,
-      JSON.stringify({ view, severity, status, vulnclass, task, sort, sourceTab }),
+      JSON.stringify({ view, severity, status, vulnclass, task, sort, sourceTab, triageFilter }),
     );
-  }, [preferencesHydrated, severity, sort, status, task, view, vulnclass, sourceTab]);
+  }, [preferencesHydrated, severity, sort, status, task, view, vulnclass, sourceTab, triageFilter]);
 
   React.useEffect(() => {
     const timer = window.setTimeout(() => setQuery(search.trim()), 300);
@@ -297,7 +304,7 @@ export default function FindingsPage() {
       await api.exportFindings({
         format: exportFormat,
         scope: exportScope,
-        filters: { severity, status, vulnclass, task, query, sort, source: sourceTab },
+        filters: { severity, status, vulnclass, task, query, sort, source: sourceTab, triage: triageQ },
         ids: [...selectedIds],
       });
       setExportOpen(false);
@@ -341,7 +348,7 @@ export default function FindingsPage() {
         task,
         query,
         sort,
-        source: sourceTab,
+        source: sourceTab, triage: triageQ,
         assetScope: activeAssetScope ?? undefined,
       });
       if (request !== flatRequest.current || activeFilterFingerprint.current !== requestFilter) return;
@@ -351,7 +358,7 @@ export default function FindingsPage() {
       // Polling keeps the last successful snapshot visible.
       setFlat((current) => ({ ...current, loading: false }));
     }
-  }, [activeAssetScope, filterFingerprint, flatPage, flatPageSize, severity, status, vulnclass, task, query, sort, sourceTab]);
+  }, [activeAssetScope, filterFingerprint, flatPage, flatPageSize, severity, status, vulnclass, task, query, sort, sourceTab, triageFilter]);
 
   // loadAssetTree 전체 자산 트리 가져옴. 트리는 선택 노드에 따라 변하지 않음(아니면 선택할 때마다 한 체인으로 붕괴),
   // 그래서 여기엔 포함하지 않음 assetScope.
@@ -361,7 +368,7 @@ export default function FindingsPage() {
     const request = ++assetTreeRequest.current;
     setAssetTree((current) => ({ ...current, loading: true }));
     try {
-      const result = await api.findingAssetTree({ severity, status, vulnclass, task, query, sort, source: sourceTab });
+      const result = await api.findingAssetTree({ severity, status, vulnclass, task, query, sort, source: sourceTab, triage: triageQ });
       if (request !== assetTreeRequest.current || activeFilterFingerprint.current !== requestFilter) return;
       setAssetTree({
         nodes: result.nodes ?? [],
@@ -376,7 +383,7 @@ export default function FindingsPage() {
       setAssetTree((current) => ({ ...current, loading: false }));
       toast.error(t("toast.assetTreeFailed", { error: (e as Error).message }));
     }
-  }, [filterFingerprint, severity, status, vulnclass, task, query, sort, sourceTab, t]);
+  }, [filterFingerprint, severity, status, vulnclass, task, query, sort, sourceTab, triageFilter, t]);
 
   const refreshGroups = React.useCallback(async () => {
     const requestFilter = filterFingerprint;
@@ -392,7 +399,7 @@ export default function FindingsPage() {
         task,
         query,
         sort,
-        source: sourceTab,
+        source: sourceTab, triage: triageQ,
       });
       if (request !== groupsRequest.current || activeFilterFingerprint.current !== requestFilter) return;
       setGroups(result.items);
@@ -401,7 +408,7 @@ export default function FindingsPage() {
     } catch {
       // Polling keeps the last successful snapshot visible.
     }
-  }, [filterFingerprint, page, pageSize, severity, status, vulnclass, task, query, sort, sourceTab]);
+  }, [filterFingerprint, page, pageSize, severity, status, vulnclass, task, query, sort, sourceTab, triageFilter]);
 
   const loadGroup = React.useCallback(
     async (key: string, groupPage: number, groupPageSize: number) => {
@@ -430,7 +437,7 @@ export default function FindingsPage() {
           task: key,
           query,
           sort,
-          source: sourceTab,
+          source: sourceTab, triage: triageQ,
         });
         if (groupRequests.current[key] !== request || activeFilterFingerprint.current !== requestFilter) return;
         setGroupFindings((current) => ({
@@ -461,7 +468,7 @@ export default function FindingsPage() {
         }));
       }
     },
-    [filterFingerprint, severity, status, vulnclass, query, sort, sourceTab],
+    [filterFingerprint, severity, status, vulnclass, query, sort, sourceTab, triageFilter],
   );
 
   React.useEffect(() => {
@@ -525,6 +532,19 @@ export default function FindingsPage() {
       setRetestAllBusy(false);
     }
   }, [t]);
+
+  // 전체 발견 제출 적합성(중복/N-A) 일괄 평가 — 백그라운드로 큐잉.
+  const triageAll = React.useCallback(async () => {
+    setTriageBusy(true);
+    try {
+      const r = await api.triageAllFindings();
+      toast.success(`제출 적합성 평가 ${r.queued}건 시작 — 완료되는 대로 배지·필터에 반영됩니다`);
+    } catch (e) {
+      toast.error(`일괄 평가 실패: ${(e as Error).message}`);
+    } finally {
+      setTriageBusy(false);
+    }
+  }, []);
 
   // Reset every view's pagination and expansion when a shared finding filter changes.
   React.useEffect(() => {
@@ -849,6 +869,10 @@ export default function FindingsPage() {
           <p className="text-muted-foreground text-sm">{t("subtitle")}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <Button variant="outline" size="sm" onClick={() => void triageAll()} disabled={triageBusy}>
+            {triageBusy ? <Loader2Icon className="animate-spin" /> : <ShieldAlertIcon />}
+            {triageBusy ? "평가 시작 중…" : "제출 적합성 평가"}
+          </Button>
           <Button variant="outline" size="sm" onClick={() => void retestAll()} disabled={retestAllBusy}>
             {retestAllBusy ? <Loader2Icon className="animate-spin" /> : <RotateCcwIcon />}
             {retestAllBusy ? t("source.retestAllRunning") : t("source.retestAll")}
@@ -871,6 +895,15 @@ export default function FindingsPage() {
             <GitBranchIcon className="mr-1 size-3.5" />
             {t("source.open")}
           </TabsTrigger>
+        </TabsList>
+      </Tabs>
+
+      {/* 제출 적합성 필터: 중복/N-A(skip)로 평가된 발견을 숨기거나 그것만 본다 */}
+      <Tabs value={triageFilter} onValueChange={(v) => setTriageFilter(v as "all" | "worthy" | "skip")}>
+        <TabsList>
+          <TabsTrigger value="all">전체</TabsTrigger>
+          <TabsTrigger value="worthy">제출 가치만</TabsTrigger>
+          <TabsTrigger value="skip">걸러짐(중복·N/A)</TabsTrigger>
         </TabsList>
       </Tabs>
       <div className="flex flex-1 flex-col gap-4 md:gap-6">

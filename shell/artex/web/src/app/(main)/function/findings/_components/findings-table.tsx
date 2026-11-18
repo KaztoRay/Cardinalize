@@ -227,7 +227,24 @@ export function FindingsTable({
                       <span className="truncate font-medium">{f.name || f.vulnclass || t("table.unclassified")}</span>
                     )}
                     <span className="truncate text-xs text-muted-foreground">{f.summary}</span>
-                    <Badge variant="outline">{t("table.trafficEvidence", { count: f.traffic_count ?? 0 })}</Badge>
+                    <div className="flex flex-wrap items-center gap-1">
+                      <Badge variant="outline">{t("table.trafficEvidence", { count: f.traffic_count ?? 0 })}</Badge>
+                      {f.verdict === "skip" && (
+                        <Badge variant="outline" className="border-destructive/50 text-destructive">
+                          걸러짐{f.na_risk === "high" ? "·N/A" : "·중복"}
+                        </Badge>
+                      )}
+                      {f.verdict === "review" && (
+                        <Badge variant="outline" className="border-amber-500/50 text-amber-600 dark:text-amber-400">
+                          검토 필요
+                        </Badge>
+                      )}
+                      {f.verdict === "submit" && (
+                        <Badge variant="outline" className="border-emerald-500/50 text-emerald-600 dark:text-emerald-400">
+                          제출 가치
+                        </Badge>
+                      )}
+                    </div>
                   </div>
                 </TableCell>
                 <TableCell>

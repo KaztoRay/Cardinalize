@@ -335,6 +335,12 @@ type FindingDTO struct {
 	Worker         string `json:"worker,omitempty"`
 	SourceRepo     string `json:"source_repo,omitempty"`
 	SourceLocation string `json:"source_location,omitempty"`
+
+	// 제출 적합성 triage(finding_dup_risk; 평가된 경우만). verdict=submit|review|skip.
+	DupRisk  string `json:"dup_risk,omitempty"`
+	DupScore int    `json:"dup_score,omitempty"`
+	NaRisk   string `json:"na_risk,omitempty"`
+	Verdict  string `json:"verdict,omitempty"`
 }
 
 // FindingAssetDTO is one asset a finding is anchored to, pre-labelled for display.
@@ -487,6 +493,7 @@ func findingFromDB(f *db.DBFinding, assets map[int64]*db.Asset) FindingDTO {
 	if f.Worker == "source-review" {
 		d.SourceRepo, d.SourceLocation = sourceReviewOrigin(f.Evidence)
 	}
+	d.DupRisk, d.DupScore, d.NaRisk, d.Verdict = f.DupRisk, f.DupScore, f.NaRisk, f.Verdict
 	d.Assets = findingAssetDTOs(f.AssetIDs, assets)
 	if f.TaskID != nil {
 		d.TaskID = i64s(*f.TaskID)
